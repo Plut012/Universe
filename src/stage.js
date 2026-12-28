@@ -1,0 +1,163 @@
+// The seat: one renderer, one loop and the pilot's head. Cockpits are put in and taken out of it.
+import * as THREE from 'three';
+import { Inker } from './look/ink.js';
+import { Hands } from './controls/hands.js';
+import { Spring } from './controls/motion.js';
+import { Sound } from './sound.js';
+import { tuning } from './tuning.js';
+
+THREE.ColorManagement.enabled = false;
+const MOST_PIXELS = 3.2e6; // a frame's budget, before keepUp() has seen how fast the machine is
+
+export class Stage {
+  /** @param {HTMLElement} holder gets the canvas; @param {object} stars from catalogue.js */
+  constructor(holder, stars) {
+    this.holder = holder;
+    this.stars = stars;
+    this.canvas = document.createElement('canvas');
+    this.canvas.style.touchAction = 'none';
+    this.shelf = document.createElement('div');
+    this.shelf.className = 'hands';
+    this.shelf.setAttribute('role', 'group');
+    this.shelf.setAttribute('aria-label', 'Cabin controls');
+    holder.append(this.canvas, this.shelf);
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, alpha: false, powerPreference: 'high-performance' }));
+    r.outputColorSpace = THREE.LinearSRGBColorSpace;
+    r.autoClear = false;
+    r.setClearColor(0x000000, 0);
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.shadowMap.autoUpdate = false;
+    this.inker = new Inker(r);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 60);
+    this.calm = matchMedia('(prefers-reduced-motion: reduce)');
+    this.pointer = { x: 0, y: 0 };
+    this.head = { x: new Spring(0, { speed: 5, ratio: 0.9 }), y: new Spring(0, { speed: 5, ratio: 0.9 }) };
+    this.near = new Spring(0, { speed: 7, ratio: 0.95 });
+    Object.assign(this, { time: 0, quality: 1, slow: 0, settle: 0 });
+    this.off = [];
+    const on = (t, type, fn) => { t.addEventListener(type, fn); this.off.push(() => t.removeEventListener(type, fn)); };
+    on(window, 'pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      this.pointer = { x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 };
+    });
+    on(window, 'keydown', (e) => { if (e.key === 'Escape') this.lean(null); });
+    this.watch = new ResizeObserver(() => this.resize());
+    this.watch.observe(holder);
+    this.resize();
+    this.renderer.setAnimationLoop((t) => this.frame(t));
+  }
+
+  /** Sits down in a cockpit, leaving the current one first. `make(stage)` returns it. */
+  enter(make) {
+    this.leave();
+    this.hands = new Hands(this.canvas, this.camera, this.shelf);
+    this.hands.onEmpty = () => this.lean(null);
+    this.sound = new Sound();
+    Object.assign(this, { time: 0, quality: 1, slow: 0, settle: 0 });
+    this.cockpit = make(this);
+    this.near.set(0);
+    this.resize();
+    this.renderer.shadowMap.needsUpdate = true;
+    return this.cockpit;
+  }
+
+  leave() {
+    if (!this.cockpit) return;
+    this.lean(null);
+    this.hands.dispose();
+    this.sound.dispose();
+    this.cockpit.dispose();
+    this.cockpit = null;
+    this.renderer.renderLists.dispose();
+  }
+
+  /** Leans in to read something, or sits back with null. */
+  lean(page) {
+    this.leaningOn = page;
+    if (page) this.lastPage = page;
+    this.near.target = page ? 1 : 0;
+  }
+
+  resize() {
+    const w = this.holder.clientWidth || 1, h = this.holder.clientHeight || 1;
+    // Fine ink lines want a little more than one sample per pixel.
+    const wanted = Math.max(1.5, Math.min(devicePixelRatio, h < 500 ? 2.5 : 2));
+    const ratio = Math.min(wanted, Math.sqrt(MOST_PIXELS / (w * h))) * this.quality;
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(w, h, false);
+    this.inker.setSize(this.canvas.width, this.canvas.height);
+    this.aspect = w / h;
+    this.short = h < 500;
+  }
+
+  placeCamera(dt) {
+    const c = this.camera, view = this.cockpit.view(this);
+    // Narrow windows see the whole width of the console rather than cropping its ends.
+    const half = Math.tan((view.fov * Math.PI) / 360), needed = view.width / view.reach / 2 / this.aspect;
+    c.fov = (Math.atan(Math.max(half, needed)) * 360) / Math.PI;
+    c.aspect = this.aspect;
+    c.updateProjectionMatrix();
+    const sway = tuning.headMovement * (this.calm.matches ? 0.3 : 1);
+    this.head.x.target = this.pointer.x * 0.42 * sway;
+    this.head.y.target = this.pointer.y * 0.24 * sway;
+    const x = this.head.x.update(dt), y = this.head.y.update(dt);
+    c.position.set(x + (view.at?.[0] ?? 0), y + (view.at?.[1] ?? 0), view.at?.[2] ?? 0);
+    // The eyes stay mostly on the middle of the window as the head moves.
+    c.rotation.set(view.pitch - y * 0.035, x * 0.035, 0, 'YXZ');
+    if (this.calm.matches) this.near.set(this.near.target);
+    const n = this.near.update(dt);
+    if (n > 0.001 && this.lastPage) {
+      const p = this.lastPage, o = p.body;
+      o.updateWorldMatrix(true, false);
+      const face = o.getWorldQuaternion(new THREE.Quaternion());
+      const from = new THREE.Vector3(0, 0, p.distance * Math.max(1, 1.5 / this.aspect)).applyQuaternion(face).add(o.getWorldPosition(new THREE.Vector3()));
+      const roll = new THREE.Quaternion().slerpQuaternions(c.quaternion, face, n * 0.9);
+      c.position.lerp(from, n);
+      c.quaternion.copy(roll);
+    }
+    c.updateMatrixWorld();
+  }
+
+  frame(now) {
+    const dt = Math.min(0.1, Math.max(0, (now - (this.then ?? now)) / 1000));
+    this.then = now;
+    if (!this.cockpit || this.frozen) return;
+    this.step(dt);
+    this.keepUp(dt);
+  }
+
+  /** One frame of the world. Tests freeze the loop and call this with a fixed dt. */
+  step(dt, draw = true) {
+    this.time += dt;
+    this.placeCamera(dt);
+    const moving = this.hands.update(dt);
+    const { look, sky } = this.cockpit;
+    sky.follow(this.camera, this.canvas.width, this.canvas.height);
+    if (this.cockpit.update(dt, this.time) || moving || this.time < 0.5) this.renderer.shadowMap.needsUpdate = true;
+    sky.follow(this.camera, this.canvas.width, this.canvas.height);
+    if (draw) this.inker.render(look, sky, this.camera);
+  }
+
+  /** Drops resolution a little if the machine cannot hold a smooth rate. */
+  keepUp(dt) {
+    if (document.hidden || dt >= 0.1 || this.time < 1.5) return;
+    this.slow = this.slow ? this.slow * 0.95 + dt * 0.05 : dt;
+    this.settle += dt;
+    if (this.slow > 1 / 50 && this.quality > 0.5 && this.settle > 1) {
+      this.quality = Math.max(0.5, this.quality * Math.max(0.7, Math.min(0.9, Math.sqrt(1 / 58 / this.slow))));
+      this.settle = this.slow = 0;
+      this.resize();
+    }
+  }
+
+  dispose() {
+    this.leave();
+    this.renderer.setAnimationLoop(null);
+    this.watch.disconnect();
+    for (const off of this.off) off();
+    this.inker.dispose();
+    this.renderer.dispose();
+    this.holder.replaceChildren();
+  }
+}

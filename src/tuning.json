@@ -1,0 +1,12 @@
+{
+  "knobWeight": 1.0,
+  "knobRun": 0.55,
+  "detentStrength": 1.0,
+  "needleDamping": 0.32,
+  "headMovement": 1.0,
+  "travelSeconds": 8.0,
+  "swingSeconds": 2.2,
+  "longWave": { "knobWeight": 2.6, "turnsPerBand": 5 },
+  "starSight": { "crankWeight": 1.5, "degreesPerTurn": 8, "scopeFieldDegrees": 26 },
+  "prism": { "knobWeight": 1.0, "turnsAcross": 4, "lineWidthNm": 1.6 }
+}

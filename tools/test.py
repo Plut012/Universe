@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Run test/tests.js in headless Chrome and report. Exits 0 only if everything passed.
+
+  test.py            run the tests
+  test.py --prove    also break the code in known ways, in memory, and check that a test notices
+
+Chrome runs with its own throwaway profile, and only the process started here is stopped.
+Set CHROME to use a particular browser.
+"""
+import json, os, shutil, subprocess, sys, tempfile, threading, time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+from serve import Handler, open_server
+
+WINDOWS_CHROME = "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"
+FLAGS = ["--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio",
+         "--enable-unsafe-swiftshader", "--window-size=1000,800"]
+TIMEOUT = 180
+
+# (what goes wrong, file, text, replacement, words from the test that must fail)
+SABOTAGE = [
+    ("mirror the sky", "src/sky/coords.js", "Math.sin(dec * RAD), -c *", "Math.sin(dec * RAD), c *", "East is left"),
+    ("mirror only the drawing", "src/sky/sky.js", "(to / ly), 1.);\n  vec3 past", "(to / ly * vec3(1., 1., -1.)), 1.);\n  vec3 past", "Orion"),
+    ("mirror the Milky Way", "src/sky/sky.js", "textureCube(uCloud, d)", "textureCube(uCloud, vec3(-d.x, d.yz))", "Milky Way"),
+    ("wrong law of distance", "src/sky/coords.js", "absolute + 5 * Math.log10", "absolute + 2.5 * Math.log10", "inverse-square"),
+    ("stars ignore the ship", "src/sky/sky.js", "vec3 to = position - uShip;", "vec3 to = position;", "changes with the ship"),
+    ("year off by one", "src/sky/coords.js", "Math.floor(now - ly)", "Math.ceil(now - ly)", "year on the card"),
+    ("error not compared with the truth", "src/cockpits/sighting.js", "Math.abs(sighted - real)", "Math.abs(a.off - b.off)", "error arithmetic"),
+    ("guard does nothing", "src/cockpits/star-sight.js", "allow: () => guard.state === 1", "allow: () => true", "MARK"),
+    ("sodium in the wrong place", "src/cockpits/spectra.js", "[[589.0, 1]]", "[[598.0, 1]]", "lamps light"),
+    ("helium in Sirius", "src/cockpits/spectra.js", "shows: { H: 0.92 }", "shows: { H: 0.92, He: 0.4 }", "lamps light"),
+    ("lever ignores the lock", "src/cockpits/long-wave.js", "signal > 0.6 && !trip.going : true", "true : true", "needs a lock"),
+    ("textures leak", "src/look/look.js", "for (const t of this.print) t.dispose();", "", "frees everything"),
+]
+
+
+def windows_temp():
+    out = subprocess.run(["powershell.exe", "-NoProfile", "-Command", "$env:TEMP"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    return out.stdout.strip()
+
+
+class Browser:
+    """Starts Chrome and stops exactly that Chrome."""
+
+    def __init__(self, url):
+        chrome = os.environ.get("CHROME") or next((c for c in [WINDOWS_CHROME, *map(shutil.which, ("google-chrome", "chromium", "chrome"))] if c and Path(c).exists()), None)
+        if not chrome:
+            raise SystemExit("No Chrome found. Set CHROME to its path.")
+        self.windows = chrome.endswith(".exe")
+        if self.windows:
+            name = f"space-console-test-{os.getpid()}-{time.time_ns()}"
+            profile = f"{windows_temp()}\\{name}"
+            self.profile = Path(subprocess.check_output(["wslpath", "-u", profile], text=True).strip())
+            exe = subprocess.check_output(["wslpath", "-w", chrome], text=True).strip()
+            args = ",".join(f"'{a}'" for a in [*FLAGS, f"--user-data-dir={profile}", url])
+            script = f"(Start-Process -FilePath '{exe}' -ArgumentList {args} -PassThru).Id"
+            self.pid = subprocess.check_output(["powershell.exe", "-NoProfile", "-Command", script], text=True, stdin=subprocess.DEVNULL).strip()
+        else:
+            self.profile = Path(tempfile.mkdtemp())
+            self.process = subprocess.Popen([chrome, *FLAGS, f"--user-data-dir={self.profile}", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def close(self):
+        if self.windows:
+            subprocess.run(["taskkill.exe", "/T", "/F", "/PID", self.pid], capture_output=True, stdin=subprocess.DEVNULL)
+        else:
+            self.process.terminate()
+            self.process.wait()
+        for _ in range(20):
+            shutil.rmtree(self.profile, ignore_errors=True)
+            if not self.profile.exists():
+                break
+            time.sleep(0.25)
+
+
+def run(change=None):
+    """One run of the page. `change` is (file, text, replacement), applied as the file is served."""
+    done, box = threading.Event(), {}
+
+    class TestHandler(Handler):
+        def do_GET(self):
+            if change and self.path.split("?")[0] == "/" + change[0]:
+                body = (Path(self.directory) / change[0]).read_text().replace(change[1], change[2]).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                super().do_GET()
+
+        def do_POST(self):
+            box.update(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(204)
+            self.end_headers()
+            done.set()
+
+    server = open_server(8180, TestHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    browser = Browser(f"http://localhost:{server.server_address[1]}/test/")
+    try:
+        done.wait(TIMEOUT)
+    finally:
+        browser.close()
+        server.shutdown()
+    return box
+
+
+def main():
+    report = run()
+    if not report:
+        raise SystemExit(f"FAIL  no results after {TIMEOUT} s. Open /test/ in a browser to see why.")
+    failed = [r for r in report["results"] if not r["passed"]]
+    for r in report["results"]:
+        print(f"{'pass' if r['passed'] else 'FAIL'}  {r['name']}" + (f"\n      {r['note']}" if r["note"] else ""))
+    print(f"\n{len(report['results']) - len(failed)} of {len(report['results'])} passed on {report['gl']}")
+    missed = 0
+    if "--prove" in sys.argv and not failed:
+        print("\nBreaking things on purpose:")
+        root = Path(__file__).resolve().parent.parent
+        for what, file, text, other, expect in SABOTAGE:
+            if text not in (root / file).read_text():
+                raise SystemExit(f"FAIL  cannot '{what}': the text to change is no longer in {file}")
+            results = run((file, text, other)).get("results", [])
+            caught = [r["name"] for r in results if not r["passed"]]
+            good = any(expect in name for name in caught)
+            missed += not good
+            print(f"{'caught' if good else 'MISSED'}  {what}" + (f" -> {'; '.join(caught)}" if caught else ""))
+        print(f"\n{len(SABOTAGE) - missed} of {len(SABOTAGE)} breakages caught")
+    sys.exit(bool(failed or missed))
+
+
+main()

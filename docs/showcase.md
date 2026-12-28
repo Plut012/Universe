@@ -1,0 +1,50 @@
+# Showcase: three cockpits
+
+Three directions for one project, built to be compared. The user will play each and give feedback, so each must be a strong, distinct answer, not one design in three colours. Later they may choose one or mix them.
+
+**The bar:** a seat in a small ship you want to stay in. A hand on a control that feels heavy and real. Something true learned by using it.
+
+## Shared by all three
+- **You are seated in a 3D cabin,** looking over a console and out through a window. Moving the pointer shifts your head slightly, so depth is felt. The console has thickness, and parts sit at different depths.
+- **Look:** flat colour, dark ink outlines, hard-edged shadows, one warm key light with cool shadows. Lamps light what is near them. No photoreal textures, neon glow, soft app cards or clean blue-and-white sci-fi.
+- **Mid-century:** 1950s and 60s equipment. No LCDs, no pixels.
+- **Few controls, each one works.** Nothing decorative that looks usable. Knobs have weight and overshoot a little, switches snap, needles swing and settle, lamps warm up and fade.
+- **No overlays.** Everything the user learns is on an object in the cabin: a dial, card, counter, lamp or paper tape. Text on objects must be readable at 1280×720.
+- **Sound** is made in the browser and starts off, with a physical switch in each cabin. It carries information: static clears as you tune, clicks on detents.
+- **The sky is real.** Star directions, distances and brightness come from `data/`. When the ship moves, recompute brightness from the new distance so constellations truly come apart. Draw the Sun when away from it. Milky Way art may be drawn, but must follow the real galactic plane.
+- **First sight matters.** Each opens on a composed, beautiful view that already shows Orion, with something already alive.
+
+## 1. Long Wave: the lounge
+A 1960s hi-fi that happens to fly. Walnut, cream enamel, brass, amber dial glow; a wide rounded window on deep blue night. Cosy inside, vast outside.
+- **Instrument:** a long lit radio dial with star names where old radios printed cities. Light-years along the top; the year that light left along the bottom. Three band keys: near (4–28 ly), middle (30–150), far (200–2,000), each a log scale. One large flywheel tuning knob, a magic-eye tuning tube that closes on a lock, and a drive lever.
+- **Play:** turn through static. Close to a station the tone rises, the eye closes, and the sky swings to that star. Pull the lever and travel there through the real star field, stopping just short. Push it back to come home.
+- **Learn:** distance is time. A typed card gives the star's distance, the year its light left, one true sentence, and after arrival how bright the Sun looks from there.
+- **Opens** on the far band, tuned to Rigel, with Orion in the window.
+- **Notice:** does turning the knob feel good with nothing else happening?
+
+## 2. Star Sight: the flight deck
+A working ship. Worn grey-green enamel, stencilled labels, bolts, heavy switches, amber lamps. The closest to Highfleet and Elite.
+- **Instrument:** a big round periscope with a reticle, aimed by two cranks with mechanical number counters: right ascension and declination. A guarded MARK button, a proximity needle, and a paper tape printer.
+- **Play:** aim at a listed star, press MARK, then do a second. The tape prints the angle between your two sightings, the true angle, and the error. Clear and try to beat it.
+- **Learn:** two known stars tell a ship which way it points. Apollo crews did this with a numbered star list. Use these with their Apollo codes (octal): 11 Aldebaran, 12 Rigel, 13 Capella, 15 Sirius, 16 Procyon. A paper finder card shows how Orion's belt points to Sirius one way and Aldebaran the other.
+- **Honesty:** this finds the ship's orientation, not its position. Say it that way.
+- **Opens** on Orion in the scope, near but not on Rigel.
+- **Notice:** does lining up a star by hand feel like skill?
+
+## 3. Prism: the atomic observatory
+Optimistic atomic age. Turquoise, coral, cream, mustard; sunburst rays and a round window ringed by roundels. The most Mucha and the most whimsical, with some of the grave dark outside.
+- **Instrument:** a knob sweeps through a star's light from 380 to 750 nm. A long spectrum strip shows its colours and dark lines, and a pen draws brightness on moving graph paper. The roundels are element lamps. Piano keys choose the star, and a temperature gauge swings to match.
+- **Stars and temperatures (K, rounded):** Rigel 12,100; Sirius 9,900; Sun 5,772; Arcturus 4,300; Betelgeuse 3,600.
+- **Lines (nm):** hydrogen 656.3, 486.1, 434.0, 410.2; helium 587.6, 447.1; sodium 589.0; magnesium 517.3; iron 527.0, 438.3; calcium 393.4, 396.8, 422.7; titanium oxide, broad bands near 616, 665 and 705.
+- **Pattern to respect:** hydrogen is strongest in Sirius; helium shows only in Rigel; calcium, iron, sodium and magnesium matter from the Sun downwards; titanium oxide only in Betelgeuse. Smooth brightness follows the Planck curve for the temperature.
+- **Honesty:** line positions are real; depths are simplified. Say so on a small plate in the cabin.
+- **Learn:** dark lines are how we know what a star is made of without going there.
+- **Opens** on Betelgeuse, with the needle just off a line.
+- **Notice:** does a lamp lighting as you cross a line feel like a discovery?
+
+## The page
+- One quiet strip switches between the three, gives the one line to notice, and offers restart. It stays out of the way, can be hidden, and is plainly not part of the ship.
+- Each exhibit has its own link (`#long-wave`, `#star-sight`, `#prism`) and is one entry in a list.
+- **Tune:** a small drawer, closed by default, for the feel numbers that matter: knob weight, detent strength, needle damping, head movement, travel time. "Copy" gives JSON that can be pasted into the project's one tuning file.
+- Works with mouse, touch and keyboard. Phone landscape should be usable.
+- With reduced motion on, nothing drifts by itself and travel cuts to arrival.

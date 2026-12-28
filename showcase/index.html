@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Three cockpits</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="showcase.css">
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js" } }</script>
+</head>
+<body>
+<header class="strip" id="strip">
+  <nav id="tabs" aria-label="Cockpits"></nav>
+  <p id="notice"></p>
+  <button type="button" id="restart">Restart</button>
+  <button type="button" id="tune" aria-expanded="false" aria-controls="drawer">Tune</button>
+  <button type="button" id="hide" title="Hide this strip (H)">Hide</button>
+</header>
+<button type="button" class="show" id="show" title="Show the strip (H)" hidden>Show strip</button>
+<main id="cabin"></main>
+<aside class="drawer" id="drawer" aria-label="Feel" hidden></aside>
+<p class="trouble" id="trouble" role="alert" hidden></p>
+<script type="module" src="showcase.js"></script>
+</body>
+</html>

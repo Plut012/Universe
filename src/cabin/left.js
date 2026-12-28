@@ -6,7 +6,7 @@ import * as S from '../look/shapes.js';
 import { Lamp } from '../controls/readouts.js';
 import { Spring } from '../controls/motion.js';
 import { tuning } from '../tuning.js';
-import { C, LABEL, NUM, dial, dialFace, holed, jewel, mix, plate, toggle, walnut } from './kit.js';
+import { C, LABEL, NUM, dial, dialFace, holed, jewel, plate, toggle, walnut } from './kit.js';
 import { WALL } from './shell.js';
 
 const WATCH = '#d9952c', BAD = '#cf4a2c';
@@ -102,7 +102,7 @@ export function buildLeft({ look, P, stage, ship, flight }, on) {
     const g = look.group({ on: wall, at: [(i % 2 ? 1 : -1) * 1.33, i < 2 ? 0.95 : -1.42, 0.16] });
     look.mesh(S.cut(holed(S.roundedRect(2.5, 2.2, 0.16), S.roundedHole(2.2, 1.9, 0.1)), 0.14, 0.04), P.cream, { on: g });
     look.mesh(S.face(2.2, 1.9), look.paint(C.soot), { on: g, at: [0, 0, 0.004], cast: false });
-    const make = (paint, into, z) => SHAPES[id]((geometry, at) => look.mesh(geometry, paint, { on: into, at: [at[0], at[1] + 0.2, at[2] + z] }));
+    const make = (paint, into, z) => SHAPES[id]((geometry, at) => look.mesh(geometry, paint, { on: into, at: [at[0], at[1] + 0.24, at[2] + z] }));
     const cover = look.group({ on: g }), part = look.group({ on: g });
     look.mesh(S.slab(2.16, 1.86, 0.1, 0.08, 0.03), steel, { on: cover, at: [0, 0, 0.02] });
     make(steel, cover, 0.1);
@@ -114,9 +114,17 @@ export function buildLeft({ look, P, stage, ship, flight }, on) {
     }, { density: 240 }) }), { cast: false });
     const empty = tag('NOT FITTED', '#23302c'), fitted = tag('FITTED', C.lit);
     empty.position.set(0, -0.66, 0.125); cover.add(empty);
-    fitted.position.set(0, -0.7, 0.01); part.add(fitted);
+    fitted.position.set(0, -0.76, 0.01); part.add(fitted);
     return { id, cover, part };
   });
+
+  // A fire bottle by the knee, where a ship keeps one.
+  const bottle = look.group({ on, at: [-6.2, -2.75, -10.2] });
+  look.mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.9, 20), P.red, { on: bottle });
+  look.mesh(new THREE.SphereGeometry(0.42, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), P.red, { on: bottle, at: [0, 0.95, 0] });
+  look.mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.3, 12), P.brass, { on: bottle, at: [0, 1.45, 0] });
+  look.mesh(S.bar([[0, 1.6, 0], [0.3, 1.75, 0.1], [0.55, 1.5, 0.2]], 0.05, 12), P.soot, { on: bottle });
+  look.mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.16, 20), P.steel, { on: bottle, at: [0, 0.2, 0] });
 
   // --- Out of the window: the wing, its cooling fins, and a red light at the tip --------------------
   const wing = look.group({ on });

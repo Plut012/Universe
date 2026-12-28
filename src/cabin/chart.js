@@ -27,7 +27,7 @@ class Glass extends Control {
 
 export function buildChart({ look, P, stage, flight, ship }) {
   const g = look.group({ at: [0, -2.5, -9.0], turn: [-0.5, 0, 0] });
-  let marks = [], shown = '', said = '', homeNote = 0, ringAt = 0;
+  let marks = [], shown = '', said = '', homeNote = 0, bound = null, started = false;
 
   // The binnacle: a walnut drum, a cream plate, a brass bezel.
   look.mesh(S.turned([[R + 0.5, -1.6], [R + 0.5, -0.1], [R + 0.36, 0]], 64), P.walnut, { on: g });
@@ -38,14 +38,19 @@ export function buildChart({ look, P, stage, flight, ship }) {
   const glass = look.paint('#ffffff', { print: face });
   const disc = look.mesh(S.discFace(R + 0.01, 72), glass, { on: g, at: [0, 0, 0.12], cast: false });
   // The brass ring: as far as she will jump.
-  const ring = look.mesh(S.ring(1, 0.956, 0.035, 0.012, 96), look.paint('#f0c260', { gloss: 1, flat: 0.75 }), { on: g, at: [0, 0, 0.135], cast: false });
+  // (Laid on as lettering is, so that names can be printed over it without its outline cutting them.)
+  const ring = look.mesh(S.discFace(1.04, 96), look.paint('#ffffff', { decal: true, flat: 0.7, print: printed(2.08, 2.08, (pen) => {
+    pen.translate(1.04, 1.04);
+    for (const [r, width, colour] of [[0.978, 0.058, C.ink], [0.978, 0.036, '#f2c45e'], [0.986, 0.008, '#fff0b8']]) { pen.beginPath(); pen.arc(0, 0, r, 0, 7); pen.lineWidth = width; pen.strokeStyle = colour; pen.stroke(); }
+  }, { density: 470 }) }), { on: g, at: [0, 0, 0.14], cast: false });
+  ring.renderOrder = 1;
   const reach = new Spring(0.5, { speed: 5, ratio: 0.7 });
   // One hard reflection, so it reads as glass.
   look.mesh(S.discFace(R, 64), look.paint('#ffffff', { decal: true, flat: 1, print: printed(R * 2, R * 2, (pen) => {
     pen.translate(R, R);
     pen.beginPath(); pen.arc(0, 0, R * 0.9, 3.55, 4.3); pen.arc(0.05, 0.05, R * 0.83, 4.27, 3.58, true); pen.closePath(); pen.fillStyle = 'rgba(214,240,240,.13)'; pen.fill();
     pen.beginPath(); pen.arc(0, 0, R + 0.1, 0, 7); pen.arc(0, 0, R * 0.96, 0, 7, true); pen.fillStyle = 'rgba(2,10,14,.4)'; pen.fill();
-  }, { density: 160 }) }), { on: g, at: [0, 0, 0.18], cast: false });
+  }, { density: 160 }) }), { on: g, at: [0, 0, 0.18], cast: false }).renderOrder = 2;
 
   // The destination blind, on top where the eye already is.
   const blind = look.group({ on: g, at: [0, R + 0.5, 0.2], turn: [0.22, 0, 0] });
@@ -53,14 +58,16 @@ export function buildChart({ look, P, stage, flight, ship }) {
   const BW = 2.5, BH = 0.36;
   const words = printed(BW, BH, (pen) => {
     pen.fillStyle = C.glass; pen.fillRect(0, 0, BW, BH);
-    const t = flight.target;
+    // Through a jump the blind keeps the name it was set to; the flight has let go of its target by then.
+    const t = flight.target ?? (flight.phase === 'jumping' ? bound : null);
+    const plain = (text, how) => pen.text(text, BW / 2 + 0.12, BH * 0.55, { ...LABEL, weight: 600, size: 0.19, fill: C.lit, max: BW - 0.62, ...how });
     pen.text('TO', 0.12, BH * 0.54, { ...LABEL, weight: 700, size: 0.13, align: 'left', fill: C.amber });
-    if (homeNote > 0) pen.text('YOU ARE HOME', BW / 2 + 0.12, BH * 0.55, { ...LABEL, weight: 700, size: 0.2, fill: C.bone });
-    else if (!t) pen.text(flight.phase === 'cruise' ? 'CHOOSE A LIT STAR' : flight.phase === 'towed' ? 'HOME, UNDER TOW' : 'UNDER WAY', BW / 2 + 0.12, BH * 0.55, { ...LABEL, weight: 600, size: 0.19, fill: C.lit, max: BW - 0.7 });
+    if (homeNote > 0) plain('YOU ARE HOME', { weight: 700, fill: C.bone });
+    else if (flight.phase === 'towed') plain('HOME, UNDER TOW');
+    else if (!t) plain(flight.phase !== 'cruise' ? 'UNDER WAY' : marks.some((m) => m.lamp) ? 'CHOOSE A LIT STAR' : 'NONE IN REACH: SKIM FOR FUEL');
     else {
-      const m = marks.find((k) => k.id === t.id);
-      pen.text(m?.home ? 'HOME' : t.name.toUpperCase(), 0.48, BH * 0.55, { ...LABEL, weight: 700, size: 0.21, align: 'left', fill: C.bone, max: BW - 1.6 });
-      if (m) pen.text(`${m.ly.toFixed(1)} LY`, BW - 0.12, BH * 0.56, { ...NUM, size: 0.23, align: 'right', fill: C.lit });
+      pen.text(t.id === 'sun' ? 'HOME' : t.name.toUpperCase(), 0.48, BH * 0.55, { ...LABEL, weight: 700, size: 0.21, align: 'left', fill: C.bone, max: BW - 1.6 });
+      if (bound?.id === t.id) pen.text(`${bound.far.toFixed(1)} LY`, BW - 0.12, BH * 0.56, { ...NUM, size: 0.23, align: 'right', fill: C.lit });
     }
   }, { density: 260 });
   const blindPaint = look.paint('#ffffff', { print: words });
@@ -71,7 +78,7 @@ export function buildChart({ look, P, stage, flight, ship }) {
     pen.fillStyle = C.chart; pen.fillRect(0, 0, R * 2, R * 2);
     pen.translate(R, R);
     marks = planChart({ here, systems: flight.systems.values(), reach: flight.reach(), target: flight.target?.id ?? null, chartLy, radius: R,
-      measure: (text) => pen.width(text, NAME) + 0.03, line: NAME.size, ring: ringAt });
+      measure: (text) => pen.width(text, NAME) + 0.03, line: NAME.size });
     // Rings every two light-years, heavier and numbered every four.
     for (let ly = 2; ly < chartLy; ly += 2) {
       pen.beginPath(); pen.arc(0, 0, ly * k, 0, 7);
@@ -101,16 +108,23 @@ export function buildChart({ look, P, stage, flight, ship }) {
       }
       if (m.chosen) { pen.beginPath(); pen.arc(x, y, 0.15, 0, 7); pen.lineWidth = 0.022; pen.strokeStyle = C.bone; pen.stroke(); }
     }
-    pen.globalAlpha = 0.72; pen.fillStyle = C.chart;
-    for (const m of marks) if (m.label) pen.fillRect(m.label.x - 0.01, -(m.label.y + m.label.h) - 0.005, m.label.w + 0.02, m.label.h + 0.01);
-    pen.globalAlpha = 1;
-    for (const m of marks) if (m.label) pen.text(m.name, m.label.x + 0.015, -(m.label.y + m.label.h / 2) + 0.012, { ...NAME, align: 'left', fill: m.chosen ? '#ffffff' : m.lamp ? C.bone : '#8fbdb8' });
     // You.
     pen.beginPath(); pen.arc(0, 0, 0.07, 0, 7); pen.lineWidth = 0.02; pen.strokeStyle = C.bone; pen.stroke(); pen.disc(0, 0, 0.026, C.bone);
     pen.globalAlpha = 0.85;
     pen.text(here.name.toUpperCase(), 0, 0.2, { ...LABEL, size: 0.085, fill: '#bfe6df' });
     pen.globalAlpha = 1;
   }
+
+  // Names are printed on a second sheet above the brass ring, so the ring slides under them.
+  function drawNames(pen) {
+    pen.translate(R, R);
+    pen.globalAlpha = 0.8; pen.fillStyle = C.chart;
+    for (const m of marks) if (m.label) pen.fillRect(m.label.x - 0.01, -(m.label.y + m.label.h) - 0.005, m.label.w + 0.02, m.label.h + 0.01);
+    pen.globalAlpha = 1;
+    for (const m of marks) if (m.label) pen.text(m.name, m.label.x + 0.015, -(m.label.y + m.label.h / 2) + 0.012, { ...NAME, align: 'left', fill: m.chosen ? '#ffffff' : m.lamp ? C.bone : '#8fbdb8' });
+  }
+  const names = printed(R * 2, R * 2, drawNames, { density: 300 }), namesPaint = look.paint('#ffffff', { decal: true, print: names });
+  look.mesh(S.discFace(R, 64), namesPaint, { on: g, at: [0, 0, 0.19], cast: false }).renderOrder = 3;
 
   // Choosing: a press on the glass goes to the nearest lit star.
   const ray = new THREE.Raycaster();
@@ -142,15 +156,17 @@ export function buildChart({ look, P, stage, flight, ship }) {
     update(dt, s) {
       const sign = `${flight.system.id}|${flight.target?.id}|${flight.phase}|${s.reach.map((x) => x.id + x.there[0]).join()}|${tuning.cabin.chartLy}`;
       reach.target = (Math.min(s.r.rangeLy, tuning.cabin.chartLy) / tuning.cabin.chartLy) * R;
-      // Names keep clear of the brass ring, so they are set again when it has moved far enough to touch one.
-      if (sign !== shown || Math.abs(reach.target - ringAt) > 0.05) { shown = sign; ringAt = reach.target; face.redraw(); }
+      if (sign !== shown) { shown = sign; face.redraw(); names.redraw(); }
       if (homeNote > 0 && (homeNote -= dt) <= 0) said = '';
-      const say = `${flight.target?.id}|${flight.phase}|${flight.system.id}|${homeNote > 0}`;
+      if (flight.target && bound?.id !== flight.target.id) bound = { id: flight.target.id, name: flight.target.name, far: Math.hypot(...flight.target.position.map((v, i) => v - flight.system.position[i])) };
+      if (flight.phase === 'cruise' && !flight.target) bound = null;
+      const say = `${flight.target?.id}|${flight.phase}|${flight.system.id}|${homeNote > 0}|${marks.some((m) => m.lamp)}`;
       if (say !== said) { said = say; words.redraw(); }
-      if (s.calm) reach.set(reach.target); else reach.update(dt);
+      if (s.calm || !started) reach.set(reach.target); else reach.update(dt);
+      started = true;
       const k = Math.max(0.02, reach.value);
       ring.scale.set(k, k, 1);
-      glass.uniforms.uFlat.value = 0.22 + 0.74 * s.power;
+      glass.uniforms.uFlat.value = namesPaint.uniforms.uFlat.value = 0.22 + 0.74 * s.power;
       blindPaint.uniforms.uFlat.value = 0.25 + 0.7 * s.power;
       return !reach.settled;
     },

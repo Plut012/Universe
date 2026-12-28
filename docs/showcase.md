@@ -48,3 +48,8 @@ Optimistic atomic age. Turquoise, coral, cream, mustard; sunburst rays and a rou
 - **Tune:** a small drawer, closed by default, for the feel numbers that matter: knob weight, detent strength, needle damping, head movement, travel time. "Copy" gives JSON that can be pasted into the project's one tuning file.
 - Works with mouse, touch and keyboard. Phone landscape should be usable.
 - With reduced motion on, nothing drifts by itself and travel cuts to arrival.
+
+## The cabin (task 03)
+- `#cabin` **The cabin.** The one ship of this iteration: look left, forward and right in one room. Five states, each a real flight by a scripted pilot, taped and looped: at rest (live, and flyable with W A S D), charging, deep in a dive at Sirius, power sag at Barnard's Star, tripped. Q and E turn the head. **Notice:** glancing forward, can you tell where you can go and whether the ship is all right?
+- `#chart` **The chart.** Leans in on the glass; a slider takes the ship's range from 5 to 16 light-years, through the real ship and flight. **Notice:** is it plain which stars you can reach, at 5 light-years and at 16?
+- Both bring their own second strip of buttons and take it away on leaving. Outside the windows is a stand-in (the catalogue sky and a plain disc) until task 02's space is joined on.

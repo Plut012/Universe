@@ -6,7 +6,7 @@ import { printed } from '../look/print.js';
 import * as S from '../look/shapes.js';
 import { Page } from '../controls/key.js';
 import { Lamp } from '../controls/readouts.js';
-import { C, LABEL, NUM, plate, walnut } from './kit.js';
+import { C, LABEL, NUM, holed, plate, walnut } from './kit.js';
 import { WALL } from './shell.js';
 
 export function buildRight({ look, P, stage }, on, log) {
@@ -40,6 +40,12 @@ export function buildRight({ look, P, stage }, on, log) {
   look.mesh(S.rod([1.9, 1.15, 0.1], [2.02, 1.13, 0.1], 0.03, 8), P.soot, { on: book });
   const page = stage.hands.add(new Page({ name: 'Ship’s log', stage, body: leaf, hit: book, distance: 3.6,
     describe: () => log.map((e, i) => `${i + 1}: ${e.name}${e.note ? `, ${e.note}` : `, ${e.ly.toFixed(1)} light-years`}`).join('; ') }));
+
+  // --- A baize tray for things brought back. Nothing has been, yet. -----------------------------------
+  const tray = look.group({ on: desk, at: [3.05, 0.1, 0] });
+  look.mesh(S.cut(holed(S.roundedRect(2.7, 2.1, 0.14), S.roundedHole(2.4, 1.8, 0.08)), 0.14, 0.04), P.brass, { on: tray });
+  look.mesh(S.face(2.4, 1.8), look.paint('#2f5a48'), { on: tray, at: [0, 0, 0.012], cast: false });
+  look.mesh(S.face(1.6, 0.24), look.paint('#ffffff', { decal: true, print: printed(1.6, 0.24, (pen) => pen.text('KEEPSAKES', 0.8, 0.13, { ...LABEL, weight: 700, size: 0.14, spacing: 0.18, fill: '#d9c08e' })) }), { on: tray, at: [0, -0.7, 0.02], cast: false });
 
   // --- The plate rack: empty until there is a camera -----------------------------------------------
   const rack = look.group({ on, at: [0.9, -1.3, -11.3], turn: [-Math.PI / 2, 0, 0] });

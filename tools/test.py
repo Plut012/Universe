@@ -49,7 +49,7 @@ SABOTAGE = [
     ("chart mirrored", "src/cabin/chart-plan.js", "y: Math.sin(ra) * rho,", "y: -Math.sin(ra) * rho,", "true distance and right ascension"),
     ("chart lights what is out of reach", "src/cabin/chart-plan.js", "lamp: lamps.get(s.id) ?? null,", "lamp: lamps.get(s.id) ?? (ly < 12 ? 'return' : null),", "Chart lamps"),
     ("names printed over one another", "src/cabin/chart-plan.js", "if (!inside || placed.some((p) => hits(box, p))) continue;", "if (!inside) continue;", "names never collide"),
-    ("lever goes without a target", "src/cabin/forward.js", "flight.phase === 'cruise' && !!sense && checks(sense).every(Boolean)", "true", "lever says why not"),
+    ("lever refuses in silence", "src/cabin/forward.js", "else if (why in WHY) flash[WHY[why]] = 1.5;", "", "lever says why not"),
     ("needle shows the wrong heat", "src/cabin/forward.js", "heat.needles[1].update(dt, r.core", "heat.needles[1].update(dt, r.skin", "needles and lamps follow"),
     ("lamps ignore the bus", "src/cabin/cabin.js", "power += (fed * gutter - power)", "power += (1 - power)", "dims with the bus"),
     ("head turns the wrong way", "src/cabin/cabin.js", "const WAYS = { left: 1, forward: 0, right: -1 };", "const WAYS = { left: -1, forward: 0, right: 1 };", "head turns"),

@@ -16,10 +16,9 @@
  * @param {number} o.radius     the glass's radius, in whatever units the drawing uses
  * @param {(text: string) => number} o.measure  width of a name in those units
  * @param {number} o.line       height of a name
- * @param {number} o.ring       radius of the range ring, which names keep clear of; 0 for none
  * @returns {{ id, name, ly, ra, x, y, lamp: 'return'|'skim'|null, home, chosen, label: null|{ x, y, w, h } }[]} y grows upward
  */
-export function planChart({ here, systems, reach, target = null, chartLy, radius, measure, line, ring = 0 }) {
+export function planChart({ here, systems, reach, target = null, chartLy, radius, measure, line }) {
   const lamps = new Map(reach.map((s) => [s.id, s.there])), marks = [];
   for (const s of systems) {
     if (s.id === here.id) continue;
@@ -38,19 +37,13 @@ export function planChart({ here, systems, reach, target = null, chartLy, radius
   const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   for (const m of wanting) {
     const w = measure(m.name), h = line, rim = radius * 0.94, far = dot + gap * 2.5;
-    const near = [[dot + gap, -h / 2], [-dot - gap - w, -h / 2], [-w / 2, dot + gap], [-w / 2, -dot - gap - h],
+    const tries = [[dot + gap, -h / 2], [-dot - gap - w, -h / 2], [-w / 2, dot + gap], [-w / 2, -dot - gap - h],
       [dot, dot], [-dot - w, dot], [dot, -dot - h], [-dot - w, -dot - h],
       [far, far * 0.6], [-far - w, far * 0.6], [far, -far * 0.6 - h], [-far - w, -far * 0.6 - h], [-w * 0.25, far], [-w * 0.75, far], [-w * 0.25, -far - h], [-w * 0.75, -far - h]];
-    // First anywhere clear of the brass ring; failing that, across it, since a name matters more.
-    const tries = [...near.map((t) => [...t, true]), ...near.map((t) => [...t, false])];
-    for (const [ox, oy, clear] of tries) {
+    for (const [ox, oy] of tries) {
       const box = { x: m.x + ox, y: m.y + oy, w, h };
       const inside = [[box.x, box.y], [box.x + w, box.y], [box.x, box.y + h], [box.x + w, box.y + h]].every(([x, y]) => Math.hypot(x, y) < rim);
       if (!inside || placed.some((p) => hits(box, p))) continue;
-      // Clear of the ring: wholly inside it or wholly outside.
-      const nearest = Math.hypot(Math.max(box.x, Math.min(0, box.x + w)), Math.max(box.y, Math.min(0, box.y + h)));
-      const farthest = Math.max(...[[box.x, box.y], [box.x + w, box.y], [box.x, box.y + h], [box.x + w, box.y + h]].map(([x, y]) => Math.hypot(x, y)));
-      if (clear && ring && nearest < ring + line * 0.25 && farthest > ring - line * 0.25) continue;
       if (marks.some((o) => o !== m && hits(box, { x: o.x - dot, y: o.y - dot, w: dot * 2, h: dot * 2 }))) continue;
       if (hits(box, { x: -dot * 1.6, y: -dot * 1.6, w: dot * 3.2, h: dot * 3.2 })) continue; // the ship, at the centre
       m.label = box;

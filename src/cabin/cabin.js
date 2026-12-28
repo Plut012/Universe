@@ -110,10 +110,10 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     const dome = tuning.cabin.domeLight * power, t = clamp((strength - 0.3) / 0.6), share = t * t * (3 - 2 * t);
     lit.star.setRGB(...from.colour);
     lit.key.copy(DOME).lerp(d, share).normalize();
-    lit.tint.copy(DOME_TINT).multiplyScalar(dome).lerp(lit.shade.copy(lit.star).multiplyScalar(Math.min(1.35, 0.55 + strength * 0.6)), share);
+    lit.tint.copy(DOME_TINT).multiplyScalar(dome).lerp(lit.shade.copy(lit.star).multiplyScalar(Math.min(1.2, 0.55 + strength * 0.55)), share);
     // What the key misses: cool at rest; in a dive, the star's own colour thrown back off everything.
-    lit.shade.copy(SHADE).multiplyScalar((0.45 + 0.55 * dome) * (1 - 0.45 * share)).add(lit.star.clone().multiplyScalar(0.2 * strength * share + 0.04 * strength))
-      .add(lit.warm.copy(DOME_TINT).multiplyScalar(0.1 * dome * share));
+    lit.shade.copy(SHADE).multiplyScalar((0.45 + 0.55 * dome) * (1 - 0.5 * share)).add(lit.warm.copy(lit.star).multiplyScalar(0.1 * strength * share + 0.03 * strength))
+      .add(lit.warm.copy(DOME_TINT).multiplyScalar(0.06 * dome * share));
     const u = paint.shared;
     u.uKeyDirection.value.copy(lit.key);
     u.uKeyTint.value.copy(lit.tint);

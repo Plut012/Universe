@@ -19,6 +19,7 @@ export async function spaceOutside({ test, ok, near, stars, renderer }) {
   /** Draws the outside as a view says, after letting `seconds` pass, and hands back a way to read it. */
   function picture(space, v, seconds = 0.5) {
     for (let i = 0; i < seconds * 30; i++) space.update(1 / 30, v);
+    space.update(0, v);
     space.follow(eye, SIZE, SIZE);
     renderer.setRenderTarget(target);
     renderer.setClearColor(0x000000, 1);
@@ -115,12 +116,12 @@ export async function spaceOutside({ test, ok, near, stars, renderer }) {
 
   await test('A flare is seen gathering before it strikes', () => with_((space) => {
     const calm = picture(space, view('Wolf 359', 2.5), 1).px;
-    // Half way through the warning: flight.view.flare is still under 0.3.
-    const gathering = picture(space, view('Wolf 359', 2.5, { flare: 0.2 }), 1).px;
+    // Well into the warning (flight.view.flare is still under 0.3), at the same instant: the star never stops moving.
+    const gathering = picture(space, view('Wolf 359', 2.5, { flare: 0.2 }), 0).px;
     const struck = picture(space, view('Wolf 359', 2.5, { flare: 0.9 }), 0.1).px;
     const bright = (px) => { let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 560) n++; return n / SIZE ** 2; };
     const seen = differing(gathering, calm) / SIZE ** 2;
-    ok(seen > 0.012, `the gathering flare changed only ${(seen * 100).toFixed(1)}% of the window`);
+    ok(seen > 0.035, `the gathering flare changed only ${(seen * 100).toFixed(1)}% of the window`);
     ok(bright(gathering) < 0.05, `the warning should not itself be blinding: ${(bright(gathering) * 100).toFixed(1)}% bright`);
     ok(bright(struck) > bright(gathering) + 0.15, `the strike should whiten the window: ${(bright(struck) * 100).toFixed(0)}% bright against ${(bright(gathering) * 100).toFixed(0)}%`);
     return `warning changes ${(seen * 100).toFixed(1)}% of the window; the strike whitens ${(bright(struck) * 100).toFixed(0)}%`;

@@ -13,7 +13,7 @@ uniform samplerCube uCells;
 uniform mat3 uSpin[2];
 uniform vec3 uCentre, uHot, uBody, uLimb, uDeep, uGlow, uInk, uFlareAt, uRayU, uRayV, uCellWeight, uHalo[3], uHaze;
 uniform float uTime, uBoil, uLevel, uLimbDark, uSpots, uReach, uVeil, uRays, uRayLength, uRound, uShow, uCosExtent;
-uniform float uGasDepth, uShimmer, uFlare, uFlash, uGrain, uIslands, uWash, uPixel, uInkEdge, uClose;
+uniform float uGasDepth, uShimmer, uFlare, uFlash, uGrain, uIslands, uWash, uPixel, uInkEdge, uClose, uFlecks;
 ${NOISE}
 const float TEXEL = .003068; // one texel of the cell cube, in radians
 
@@ -53,7 +53,7 @@ vec4 sheet(vec4 colour, int k, float height, float pace, vec3 d, float tc, float
   vec4 g = textureLod(uCells, uSpin[1 - k] * p.zxy, log2(max(spread / TEXEL, 1.)));
   float wisp = cut(.56 + .02 * float(k), g.a + (g.g - .3) * .22 + speck * .02, spread * 4. + .004);
   float thin = D > rs ? 1. : smoothstep(0., .5, (rs - D) / (uGasDepth * .3)); // none of it in your face
-  return mix(colour, vec4(mix(uGlow, uHot, .35), 1.), wisp * (.2 - .04 * float(k)) * thin);
+  return mix(colour, vec4(mix(uGlow, uHot, .35), 1.), wisp * .2 * thin);
 }
 
 void main() {
@@ -93,10 +93,17 @@ void main() {
       level += uCellWeight.x * (smoothstep(.05, .5, m.r) - .55) * 1.1;
       // Seams are drawn with a loose hand: heavy in one patch, missing in the next.
       float hand = clamp(.2 + (m.a - .3) * 3.2, 0., 1.6);
-      level -= uCellWeight.x * (1. - cut(.035, m.r, spread * 5. + .004)) * .9;
+      level -= uCellWeight.x * (1. - cut(.035, m.r, spread * 5. + .004)) * 1.1 * uInkEdge; // no hard seams on a star too hot to boil
       level += uIslands * cut(.3, m.g + (m.b - .3) * .12, spread * 13. + .004);
       level -= uCellWeight.y * (1. - cut(.05 * hand, m.g, spread * 13. + .004)) * 1.1;
       level -= uCellWeight.z * (1. - cut(.06 * hand, m.b, spread * 36. + .004)) * 1.;
+      // Close to, the face is gritty: dots of brighter and darker paint that stream by underneath.
+      if (spread < .0008) {
+        vec3 grit = n * 420., cell = floor(grit);
+        float lot = hash3(cell), size = .5 * fract(lot * 37.);
+        float dot2 = 1. - smoothstep(size - spread * 420., size, length(grit - cell - .5));
+        level += uFlecks * dot2 * (step(.9, lot) - step(lot, .1)) * (1. - smoothstep(.0004, .0008, spread));
+      }
       if (uSpots > 0.) {
         float blotch = m.a + (m.g - .3) * .07, spotAt = mix(.8, .58, uSpots), w = spread * 4. + .004;
         level -= cut(spotAt, blotch, w) * 1.1 + cut(spotAt + .035, blotch, w) * 1.6;
@@ -125,7 +132,7 @@ void main() {
     float reach = uReach * uClose; // close in, eyes adjust and the glow draws in
     float haze = uVeil * exp(-(r - 1.) / (reach * 1.9));
     vec3 glowColour = uHaze;
-    float glow = step(dot_, haze * .4);
+    float glow = step(dot_, haze * .3);
     float swell = max(build, strike) * smoothstep(.8, .99, dot(q, uFlareAt)) * 2.5; // the corona lifts over a flare
     float h = (r - 1.) / (reach * (1. + swell)) + speck * .03;
     if (h < 3.4) {
@@ -166,10 +173,9 @@ void main() {
     }
   }
 
-  // ---- Gas between you and it: thin sheets at two heights, drifting at their own paces ----------
+  // ---- Gas between you and it: a thin sheet above the face, drifting at its own pace ------------
   if (uGasDepth > 0. && b < 1. + uGasDepth) {
-    colour = sheet(colour, 0, .22, .017, d, tc, b, D, tHit, speck);
-    colour = sheet(colour, 1, .8, -.011, d, tc, b, D, tHit, speck);
+    colour = sheet(colour, 1, .6, -.011, d, tc, b, D, tHit, speck);
   }
 
   // ---- The flare strikes: a fan of fire thrown out from the knot, and everything whites out ------

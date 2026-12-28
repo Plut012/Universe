@@ -47,8 +47,8 @@ void main() {
   // Hoops, on the way home: the same distance apart, coming steadily.
   if (uHoops > 0.) {
     float hoop = fract(s * .22 + uFlow * .35);
-    float line = (1. - cut(.035, abs(hoop - .5))) * open * uHoops;
-    colour = mix(colour, vec4(uMid, 1.), line * step(dot_, .85));
+    float line = (1. - cut(.014, abs(hoop - .5))) * open * step(.5, uHoops);
+    colour = mix(colour, vec4(uMid, 1.), line);
   }
   float far = blades(s, turn, 3.2, 40. + floor(uOwn.y * 14.), .45, .5, 1., speck) * open;
   colour = mix(colour, vec4(uDeepTone, 1.), far);
@@ -61,7 +61,7 @@ void main() {
   if (uPop > 0.) {
     float out_ = acos(clamp(c, -1., 1.)), front = (1. - uPop) * 2.6;
     float ring = (1. - smoothstep(.0, .05 + .2 * (1. - uPop), abs(out_ - front))) * uPop;
-    colour = mix(colour, vec4(uPale, 1.), step(dot_, ring * 1.6 + uPop * uPop * .5 * step(out_, front)));
+    colour = mix(colour, vec4(uPale, 1.), step(dot_, ring * 1.6 + uPop * uPop * .12 * step(out_, front)));
   }
   if (colour.a < .004) discard;
   gl_FragColor = colour;
@@ -90,7 +90,7 @@ export class Tunnel {
    * @param way    unit vector along the trip
    * @param go     0..1, how hard the ship is going
    * @param pace   how fast the walls stream, for this frame
-   * @param own    four numbers of this jump's own
+   * @param own    four numbers of this jump's own; leave out to keep the last jump's colours
    */
   show({ way, go, pace, home, hoops, own, open, dt }) {
     const u = this.uniforms;
@@ -102,9 +102,11 @@ export class Tunnel {
     u.uHome.value = home ? 1 : 0;
     u.uHoops.value = hoops;
     u.uOpen.value = open;
-    u.uOwn.value.set(...own);
-    const tones = home ? HOME : OUT[Math.floor(own[0] * 2.999)];
-    u.uPale.value.set(tones[0]); u.uMid.value.set(tones[1]); u.uDeepTone.value.set(tones[2]);
+    if (own) {
+      u.uOwn.value.set(...own);
+      const tones = home ? HOME : OUT[Math.floor(own[0] * 2.999)];
+      u.uPale.value.set(tones[0]); u.uMid.value.set(tones[1]); u.uDeepTone.value.set(tones[2]);
+    }
     this.mesh.visible = go > 0.002 || hoops > 0.002 || u.uPop.value > 0.002;
   }
 

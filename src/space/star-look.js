@@ -50,7 +50,8 @@ const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
  *   edgeInk   how strongly its edge is inked: a fierce star's edge is lost in its own light
  *   spots     how much of the face dark spots take
  *   halo      the three flat bands of light round it, inner first; haze is the stipple beyond them
- *   reach     how far those bands stand off, in radii
+ *   reach     how far those bands stand off, in radii; closeGlow is how far they draw in when the ship is close
+ *   flecks    how gritty the face is from close to
  *   rays      how many drawn rays, and how long, in radii
  *   loops     how many prominences, and how tall, in radii
  *   loops, fringe  how many prominences and small flames stand on it, over the whole star
@@ -61,23 +62,27 @@ export function lookFor(facts) {
   const ember = 1 - fierce, dwarf = facts.radius < 0.05; // a white dwarf: a bare, smooth, blazing bead
   const restless = facts.flares ? 1 : 0;
   // Embers are cracked, sun-like stars pebbled with bright cells, hot stars smooth and blinding.
-  const lit = clamp((fierce - 0.1) / 0.4);
+  const lit = clamp((fierce - 0.1) / 0.4), calmer = 1 - clamp((fierce - 0.7) / 0.25);
   return {
     ...p, kelvin, fierce,
     level: along([[0, 2.45], [0.56, 2.1], [0.8, 2.6], [1, 3.05]], fierce),
     darkening: along([[0, 2.3], [0.56, 1.5], [1, 0.75]], fierce),
-    cells: dwarf ? [0, 0, 0] : [along([[0, 0.75], [0.56, 0.3], [1, 0.25]], fierce), along([[0, 0.9], [0.56, 0.25], [1, 0]], fierce), along([[0, 0.35], [0.56, 0.3], [1, 0.9]], fierce)],
+    // Hot stars do not boil (true: their outer layers carry heat by light alone), so Sirius is left smooth.
+    cells: dwarf ? [0, 0, 0] : [along([[0, 0.75], [0.56, 0.3], [1, 0.3]], fierce), along([[0, 0.9], [0.56, 0.25], [1, 0]], fierce), along([[0, 0.35], [0.56, 0.3], [1, 0]], fierce)],
+    flecks: dwarf ? 0 : along([[0, 1], [0.56, 0.8], [1, 0.6]], fierce),
     islands: dwarf ? 0 : along([[0, 0.55], [0.56, 1], [0.8, 0.6], [1, 0]], fierce),
     edgeInk: along([[0, 0.8], [0.56, 0.7], [1, 0]], fierce),
     spots: dwarf ? 0 : clamp(0.55 * ember ** 1.5 + 0.15 * restless),
     boil: mix(0.5, 1.5, fierce),
-    halo: [blend(p.limb, blend(p.glow, p.hot, 0.7), lit), blend(p.deep.map((v) => v * 1.3), p.glow, lit), blend(p.deep, blend(p.limb, p.deep, 0.4 * fierce), lit)],
-    haze: blend(p.deep, blend(p.limb, p.deep, 0.6 * fierce), lit),
+    halo: [blend(p.limb, blend(p.glow, p.hot, 0.7 + 0.3 * fierce ** 3), lit), blend(p.deep.map((v) => v * 1.3), blend(p.glow, p.limb, 0.5 * fierce ** 2), lit), blend(p.deep, blend(p.limb, p.deep, 0.8 * fierce ** 3), lit)],
+    haze: blend(p.deep, blend(p.limb, p.deep, fierce), lit),
+    closeGlow: mix(0.45, 0.18, fierce),
     reach: mix(0.14, 1.5, fierce ** 1.6),
     veil: fierce ** 1.3,
     rays: fierce < 0.3 ? 0 : 4 * Math.round(mix(2, 4, fierce)), rayLength: mix(0, 11, clamp((fierce - 0.3) / 0.7) ** 1.2),
-    loops: dwarf ? 0 : Math.round(mix(16, 4, fierce) + 6 * restless), loopHeight: mix(0.3, 0.06, fierce ** 0.6),
-    fringe: dwarf ? 0 : Math.round(mix(110, 70, fierce)), fringeHeight: mix(0.03, 0.04, fierce), fringeLean: mix(1.2, 0.5, fierce),
+    // Loops and flames are held up by the tangled magnetism of a boiling star, so the hottest have none.
+    loops: dwarf ? 0 : Math.round((mix(16, 6, fierce) + 6 * restless) * calmer), loopHeight: mix(0.3, 0.08, fierce ** 0.6),
+    fringe: dwarf ? 0 : Math.round(mix(110, 70, fierce) * calmer), fringeHeight: mix(0.03, 0.04, fierce), fringeLean: mix(1.2, 0.5, fierce),
     flameInk: mix(0.85, 0.25, fierce),
   };
 }

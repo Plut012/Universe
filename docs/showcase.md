@@ -42,6 +42,13 @@ Optimistic atomic age. Turquoise, coral, cream, mustard; sunburst rays and a rou
 - **Opens** on Betelgeuse, with the needle just off a line.
 - **Notice:** does a lamp lighting as you cross a line feel like a discovery?
 
+## Space: the outside, with no cabin in the way (`#space`)
+Everything seen through the windows, from `src/space/`, drawn from a true `flight.view` held by a real `Flight`.
+- **Do:** pick any of the ten stars with published facts; scrub the distance from far off down to skimming; drag to look about; set off a flare; jump to another star or home; "Fly a dive" plays a good pilot's real dive, nose where the pilot's truly was.
+- **Notice:** could you ever mistake Barnard's Star for Sirius? Does arriving at Sirius make you say something out loud? Is the jump home known at a glance?
+- **Tune:** glare, heat shimmer, sparks of gas, star streaks and tunnel speed, in the drawer.
+- **Honesty:** star places, sizes, colours and companions are true; the face of each star, the corona and the tunnel are painted. `src/space/star-look.js` says which is which.
+
 ## The page
 - One quiet strip switches between the three, gives the one line to notice, and offers restart. It stays out of the way, can be hidden, and is plainly not part of the ship.
 - Each exhibit has its own link (`#long-wave`, `#star-sight`, `#prism`) and is one entry in a list.

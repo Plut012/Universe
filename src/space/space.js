@@ -50,7 +50,7 @@ class Body {
       uRayU: v3(), uRayV: v3(), uCellWeight: v3(),
       uTime: { value: 0 }, uBoil: { value: 1 }, uLevel: { value: 3 }, uLimbDark: { value: 1 }, uSpots: { value: 0 }, uReach: { value: 1 },
       uVeil: { value: 0 }, uRays: { value: 0 }, uRayLength: { value: 0 }, uRound: { value: 1 }, uShow: { value: 1 }, uCosExtent: { value: -1 },
-      uGasDepth: { value: 0 }, uShimmer: { value: 0 }, uFlare: { value: 0 }, uFlash: { value: 0 }, uGrain: { value: 900 }, uIslands: { value: 0 }, uWash: { value: 0 }, uPixel: { value: 0.001 }, uInkEdge: { value: 0.8 }, uClose: { value: 1 },
+      uGasDepth: { value: 0 }, uShimmer: { value: 0 }, uFlare: { value: 0 }, uFlash: { value: 0 }, uGrain: { value: 900 }, uIslands: { value: 0 }, uWash: { value: 0 }, uPixel: { value: 0.001 }, uInkEdge: { value: 0.8 }, uClose: { value: 1 }, uFlecks: { value: 0 },
       uHalo: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uHaze: v3(),
     };
     this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: RAY_VERTEX, fragmentShader: STAR_FRAGMENT,
@@ -75,7 +75,7 @@ class Body {
     look.halo.forEach((c, i) => u.uHalo.value[i].set(...c));
     u.uHaze.value.set(...look.haze);
     Object.entries({ uBoil: look.boil, uLevel: look.level, uLimbDark: look.darkening, uSpots: look.spots, uReach: look.reach, uVeil: look.veil,
-      uRays: look.rays, uRayLength: look.rayLength, uIslands: look.islands, uInkEdge: look.edgeInk }).forEach(([k, v]) => (u[k].value = v));
+      uRays: look.rays, uRayLength: look.rayLength, uIslands: look.islands, uInkEdge: look.edgeInk, uFlecks: look.flecks }).forEach(([k, v]) => (u[k].value = v));
     const salt = nameNumber(facts.name) ^ seed;
     const own = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(chance(salt, 1) * 6.28, chance(salt, 2) * 6.28, chance(salt, 3) * 6.28));
     this.own = own;
@@ -98,7 +98,7 @@ class Body {
     // The two layers of cells creep past each other.
     TURNS.forEach((turn, i) => u.uSpin.value[i].setFromMatrix4(m4.multiplyMatrices(turn, drift.makeRotationAxis(DRIFT[i], time * 0.004 * (i ? -1 : 1))).multiply(this.own)));
     u.uWash.value = look.veil * smooth(2.5, 7, distance);
-    u.uClose.value = mix(0.45, 1, smooth(1.2, 4, distance)) * tuning.space.glare;
+    u.uClose.value = mix(look.closeGlow, 1, smooth(1.2, 5, distance)) * tuning.space.glare;
     const toCentre = new THREE.Vector3(...direction);
     u.uRayU.value.set(0.3, 1, 0.2).cross(toCentre).normalize();
     u.uRayV.value.crossVectors(toCentre, u.uRayU.value);
@@ -168,6 +168,7 @@ class Body {
  *                      `direction` points at the light in the cabin's own frame (-Z ahead, +Y up);
  *                      `strength` is 0 in the dark and 1 when the cabin should be flooded.
  *   calm               set true for reduced motion: no shimmer, no rush, a gentler flash
+ *   renderThrough(renderer, camera, target)   the same outside through another eye
  */
 export function makeSpace(renderer, stars) {
   const sky = new Sky(stars, NIGHT);
@@ -237,7 +238,7 @@ export function makeSpace(renderer, stars) {
         sky.starUniforms.uStreak.value.copy(way).multiplyScalar(go * (space.calm ? 0.3 : tuning.space.streak));
       } else {
         if (travelled && !space.calm) tunnel.pop = 1;
-        tunnel.show({ way, go: 0, home: false, dt, pace: 0, hoops: 0, open: 0.3, own: [0, 0, 0, 0] });
+        tunnel.show({ way, go: 0, home: false, dt, pace: 0, hoops: 0, open: 0.3 });
         sky.starUniforms.uStreak.value.set(0, 0, 0);
       }
       tunnel.pop *= Math.exp(-dt / 0.22);
@@ -267,7 +268,10 @@ export function makeSpace(renderer, stars) {
       motes.uniforms.uFrame.value.set(width, height);
     },
 
-    render(target) { sky.render(target); },
+    render(renderer) { sky.render(renderer); },
+
+    /** Draws the outside through a second eye, such as the ship's camera. That eye is turned in the sky's own frame. */
+    renderThrough(renderer, camera, target, options) { sky.renderThrough(renderer, camera, target, options); },
 
     dispose() {
       disposed = true;

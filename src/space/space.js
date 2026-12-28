@@ -238,8 +238,11 @@ export function makeSpace(renderer, stars) {
         sky.starUniforms.uStreak.value.copy(way).multiplyScalar(go * (space.calm ? 0.3 : tuning.space.streak));
       } else {
         if (travelled && !space.calm) tunnel.pop = 1;
-        tunnel.show({ way, go: 0, home: false, dt, pace: 0, hoops: 0, open: 0.3 });
-        sky.starUniforms.uStreak.value.set(0, 0, 0);
+        // Before the lever: as the drive charges the stars begin to lean the way she will go.
+        const strain = view.aim && view.charge ? view.charge ** 3 : 0;
+        if (strain) way.set(...view.aim);
+        tunnel.show({ way, go: 0.07 * strain, home: !!strain && Math.hypot(...view.origin) > NEAR_LY && way.dot(at.set(...view.origin).normalize()) < -0.999, dt, pace: 0.25 * strain, hoops: 0, open: 0.3, own: strain ? [21, 22, 23, 24].map((k) => chance(view.seed + 1, k)) : null });
+        sky.starUniforms.uStreak.value.copy(way).multiplyScalar(space.calm ? 0 : 0.5 * strain);
       }
       tunnel.pop *= Math.exp(-dt / 0.22);
       travelled = travelling;

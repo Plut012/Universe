@@ -134,7 +134,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     lit.key.copy(DOME).lerp(d, share).normalize();
     lit.tint.copy(DOME_TINT).multiplyScalar(dome).lerp(lit.shade.copy(lit.star).multiplyScalar(Math.min(1.2, 0.55 + strength * 0.55)), share);
     // What the key misses: cool at rest; in a dive, the star's own colour thrown back off everything.
-    lit.shade.copy(SHADE).multiplyScalar((0.45 + 0.55 * dome) * (1 - 0.5 * share)).add(lit.warm.copy(lit.star).multiplyScalar(0.1 * strength * share + 0.03 * strength))
+    lit.shade.copy(SHADE).multiplyScalar((0.45 + 0.55 * dome) * (1 - 0.5 * share)).add(lit.warm.copy(lit.star).multiplyScalar(0.46 * strength * share + 0.03 * strength))
       .add(lit.warm.copy(DOME_TINT).multiplyScalar(0.06 * dome * share));
     const u = paint.shared;
     u.uKeyDirection.value.copy(lit.key);
@@ -177,7 +177,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       power += (fed * gutter - power) * Math.min(1, dt * 12);
       s.power = power;
       s.pulse = 0.5 + 0.5 * Math.sin(t * 8.5);
-      shakeNow = r.shake + kick * 0.5;
+      shakeNow = r.shake + kick * 0.5 + (ship.controls.charge ? 0.22 * r.charge ** 3 : 0); // she strains before she goes
       kick = Math.max(0, kick - dt * 2.2);
       const tremor = (s.calm ? 0.3 : 1) * tuning.cabin.needleTremble * (r.shake + kick * 0.6);
       s.tremble = (i) => tremor * wander(t * 27, 11, i);

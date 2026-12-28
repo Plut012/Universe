@@ -122,6 +122,7 @@ export class Look {
     this.print = new Set(); // canvas textures, for disposal
     this.lamps = [];
     this.salt = 0;
+    this.reckon = { ball: new THREE.Sphere(), sight: new THREE.Frustum(), m: new THREE.Matrix4() };
     this.shared = {
       uKeyDirection: { value: new THREE.Vector3(...from).normalize() },
       uKeyTint: { value: colour(key) },
@@ -199,12 +200,15 @@ export class Look {
   }
 
   /** Hands the lit lamps, and only those, to the paint. Called once a frame. */
-  light() {
-    const { uLampAt, uLampColour, uLampsLit } = this.shared, at = new THREE.Vector3();
+  light(camera = null) {
+    const { uLampAt, uLampColour, uLampsLit } = this.shared, { ball, sight, m } = this.reckon, at = ball.center;
+    if (camera) sight.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     let n = 0;
     for (const l of this.lamps) {
       if (l.level < 0.01) continue;
       l.anchor.getWorldPosition(at);
+      ball.radius = l.reach;
+      if (camera && !sight.intersectsSphere(ball)) continue; // its light falls on nothing in view
       uLampAt.value[n].set(at.x, at.y, at.z, l.reach);
       uLampColour.value[n++].copy(l.tint).multiplyScalar(l.level);
     }

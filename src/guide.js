@@ -37,7 +37,10 @@ export class Guide {
   #next() {
     const { ship, flight, state } = this, r = ship.readings, w = ship.warnings, { skim, target } = flight, home = flight.system.id === 'sun';
     if (flight.phase === 'towed') return ['tow', 'OUT OF FUEL', 'A tow has hold of us. It is slow, but it is home.'];
-    if (flight.phase === 'jumping') return ['jump', 'HOLD ON', ''];
+    if (flight.phase === 'jumping') {
+      const { from, to } = flight.trip, ly = to.id === 'sun' ? from.ly : Math.hypot(...to.position.map((v, i) => v - from.position[i]));
+      return ['jump', 'HOLD ON', `${ly.toFixed(1)} light-years to ${to.id === 'sun' ? 'home' : to.name}.`];
+    }
     if (flight.thrown > 0 || state.tripped > 8) return ['thrown', 'THROWN CLEAR', 'Too much for her. The safeties blew, and most of the fuel went with them.'];
 
     const low = skim.close > 0.5, gathering = flight.flare > 0 && skim.height < 2.2;
@@ -49,7 +52,7 @@ export class Guide {
     if (target) {
       const { alignedDegrees } = tuning.flight, name = target.id === 'sun' ? 'home' : target.name;
       if (r.charge >= 1 && flight.offTarget <= alignedDegrees) return ['pull', 'PULL THE LEVER', this.#how('The red one, all the way up', 'lever'), 'lever'];
-      if (flight.offTarget > alignedDegrees) return ['turn', `TURN TO ${name.toUpperCase()}`, `Follow the arrow. Bring the diamond into the ring. ${this.#how('Drag on the glass', 'steer')}`];
+      if (flight.offTarget > alignedDegrees) return ['turn', `TURN TO ${name.toUpperCase()}`, `Bring its diamond into the ring. ${this.#how('Drag on the glass', 'steer')}`];
       if (!ship.controls.charge) return ['charge', 'CHARGE THE DRIVE', this.#how('The switch beside the red lever', 'charge'), 'charge'];
       return ['hold', 'HOLD HER THERE', 'The drive is charging. It takes all the power she has.'];
     }

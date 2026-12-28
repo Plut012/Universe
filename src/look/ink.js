@@ -15,6 +15,16 @@ ${NOISE}
 vec4 surface(vec2 uv) { vec4 s = texture2D(uSurface, uv); if (s.z < .02) s.w = 60.; return s; }
 void main() {
   vec4 paint = texture2D(uPaint, vUv);
+  // Most of the cabin is flat paint. Four looks round say so, and nothing more need be asked of it.
+  vec4 middle = surface(vUv);
+  float busy = 0.;
+  for (int i = 0; i < 4; i++) {
+    float a = float(i) * 1.5707963 + .39;
+    vec2 off = vec2(cos(a), sin(a)) * uPixel * uWeight * 1.45;
+    vec4 one = surface(vUv + off), two = surface(vUv - off);
+    busy += step(.004, abs(one.z - middle.z)) + step(.09, distance(one.xy, middle.xy)) + step(.01, abs(one.w + two.w - 2. * middle.w) / middle.w);
+  }
+  if (busy == 0.) { gl_FragColor = paint; return; }
   // The hand wavers a little.
   vec2 cell = gl_FragCoord.xy * uPixel.y * 26.;
   vec2 waver = (vec2(noise3(vec3(cell, 1.)), noise3(vec3(cell, 9.))) - .5) * uPixel * uWeight * .9;
@@ -95,7 +105,7 @@ export class Inker {
 
   render(look, sky, camera) {
     const r = this.renderer;
-    look.light();
+    look.light(camera);
     r.setRenderTarget(this.target);
     r.clear();
     r.render(look.cabin, camera);

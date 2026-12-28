@@ -86,7 +86,7 @@ export class Stage {
     const w = this.holder.clientWidth || 1, h = this.holder.clientHeight || 1;
     // Fine ink lines want a little more than one sample per pixel.
     const wanted = Math.max(1.5, Math.min(devicePixelRatio, h < 500 ? 2.5 : 2));
-    const ratio = Math.min(wanted, Math.sqrt(MOST_PIXELS / (w * h))) * this.quality;
+    const ratio = Math.min(wanted, Math.sqrt((this.cockpit?.mostPixels ?? MOST_PIXELS) / (w * h))) * this.quality;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.inker.setSize(this.canvas.width, this.canvas.height);
@@ -139,7 +139,10 @@ export class Stage {
     const moving = this.hands.update(dt);
     const { look, sky } = this.cockpit;
     sky.follow(this.camera, ...this.inker.skySize);
-    if (this.cockpit.update(dt, this.time) || moving || this.time < 0.5) this.renderer.shadowMap.needsUpdate = true;
+    if (this.cockpit.update(dt, this.time) || moving || this.time < 0.5) this.shadowsOld = true;
+    // Shadows are redrawn every other frame at most. Nobody has ever seen a shadow be a sixtieth of a second late.
+    this.evenFrame = !this.evenFrame;
+    if (this.shadowsOld && (this.evenFrame || this.time < 0.5)) { this.renderer.shadowMap.needsUpdate = true; this.shadowsOld = false; }
     sky.follow(this.camera, ...this.inker.skySize);
     if (draw) this.inker.render(look, sky, this.camera);
   }
@@ -149,8 +152,8 @@ export class Stage {
     if (document.hidden || dt >= 0.1 || this.time < 1.5) return;
     this.slow = this.slow ? this.slow * 0.95 + dt * 0.05 : dt;
     this.settle += dt;
-    if (this.slow > 1 / 50 && this.settle > 1 && this.cockpit.skyScale && this.inker.skyScale > this.finest * 0.7) {
-      this.inker.setSkyScale(this.inker.skyScale * 0.84); // the outside gives way first
+    if (this.slow > 1 / 50 && this.settle > 1 && this.cockpit.skyScale && this.inker.skyScale > this.finest * 0.75) {
+      this.inker.setSkyScale(this.inker.skyScale * 0.86); // the outside gives way first
       this.settle = this.slow = 0;
     } else if (this.slow > 1 / 50 && this.quality > 0.5 && this.settle > 1) {
       this.quality = Math.max(0.5, this.quality * Math.max(0.7, Math.min(0.9, Math.sqrt(1 / 58 / this.slow))));

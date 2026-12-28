@@ -107,7 +107,7 @@ export function buildRight({ look, P, stage, sound }, on, log) {
   look.mesh(S.face(2.8, 0.34), look.paint('#ffffff', { decal: true, print: printed(2.8, 0.34, (pen) => pen.text('PHOTOGRAPHS', 1.4, 0.18, { ...LABEL, weight: 700, size: 0.2, spacing: 0.2, fill: C.ink })) }), { on: wall, at: [0, 2.32, 0.245], cast: false });
 
   // --- A loudspeaker, and the switch that shuts it up ------------------------------------------------------
-  const speaker = look.group({ on, at: [0.25, 1.35, -WALL + 0.8] });
+  const speaker = look.group({ on, at: [0.25, 1.2, -WALL + 0.8] });
   look.mesh(S.slab(1.5, 1.9, 0.14, 0.12, 0.04), P.cream, { on: speaker });
   look.mesh(S.ring(0.6, 0.5, 0.1, 0.03, 40), P.brass, { on: speaker, at: [0, 0.27, 0.14] });
   look.mesh(S.discFace(0.51, 40), look.paint('#ffffff', { print: printed(1.02, 1.02, (pen, w, h) => {

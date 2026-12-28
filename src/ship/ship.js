@@ -166,6 +166,7 @@ export class Ship {
     s.fuel = clamp(s.fuel - fuel);
     s.charge = 0;
     this.controls.charge = false;
+    this.controls.throttle = 0; // the drive takes the engine's power, and nobody should come out at a star flat out
     s.frame += t.jumpHeat * (1 + 2 * rough);
     s.battery = clamp(s.battery - 0.1);
     s.hull = Math.max(t.hullFloor, s.hull - t.jumpDamage * rough ** 2);

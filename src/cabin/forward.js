@@ -46,7 +46,7 @@ export function buildForward(env) {
   const right = plate(look, desk, { w: 3.6, h: 2.5, at: [3.74, 0.05, 0], colour: C.cream, seed: 9, worn: 0.6, screws: P.brass, art: (pen, w, h) => {
     caption(pen, 'THROTTLE', 1.82, 0.62, { size: 0.1 }); caption(pen, 'CHARGE', 2.5, 0.62, { size: 0.1 });
     for (let i = 0; i <= 4; i++) { pen.line([[1.56, 2.2 - i * 0.34], [1.66, 2.2 - i * 0.34]], 0.016, C.ink); pen.line([[1.98, 2.2 - i * 0.34], [2.08, 2.2 - i * 0.34]], 0.016, C.ink); }
-    caption(pen, 'PUT THE CROSS IN THE RING', 0.72, h - 0.16, { size: 0.08 });
+    caption(pen, 'CROSS IN THE RING', 0.32, h - 0.16, { size: 0.095, align: 'left' });
   } });
   // Cross-pointer: put the cross in the ring and the ship is lined up.
   const cross = dial(look, P, right, { at: [-1.1, -0.2, top], r: 0.54, needles: [], print: dialFace(0.54, { marks: 0, draw: (pen) => {

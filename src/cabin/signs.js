@@ -34,7 +34,7 @@ class Sign extends Control {
 export function buildSigns({ look, P, stage }, gaze, looking) {
   const parts = {};
   for (const [key, side, s, text, name] of [['signLeft', 'left', -1, 'SHIP', 'Look left at the ship, or back'], ['signRight', 'right', 1, 'TRIP', 'Look right at the trip and the log, or back']]) {
-    const at = (s * BAY) / 2, post = look.group({ at: [Math.sin(at) * OUT, -0.98, -Math.cos(at) * OUT], turn: [0, -at, 0] });
+    const at = (s * BAY) / 2, post = look.group({ at: [Math.sin(at) * OUT, -0.8, -Math.cos(at) * OUT], turn: [0, -at, 0] });
     look.mesh(S.rod([0, -0.75, 0], [0, 0.34, 0], 0.07, 12), P.steel, { on: post });
     look.mesh(S.turned([[0.11, 0], [0.11, 0.1], [0, 0.14]], 16), P.brass, { on: post, at: [0, 0.32, 0], turn: [-Math.PI / 2, 0, 0], cast: false });
     const arm = look.group({ on: post });

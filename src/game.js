@@ -55,6 +55,7 @@ export function game(stage, { saved = null, habits = { sound: true, invert: fals
   const { update, dispose } = cabin;
   let since = 0, awake = world.resumed ? 0 : 1; // a saved flight comes back slowly, so nobody lands in a dive with their hands off
   cabin.skyScale = tuning.space.detail;
+  cabin.mostPixels = 2.1e6; // one sample a pixel at 1080p: a steady flight matters more here than the finest line
   cabin.update = (dt, t) => {
     awake = Math.min(1, awake + dt / 2.5);
     pilot.update(dt);

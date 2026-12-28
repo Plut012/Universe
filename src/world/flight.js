@@ -147,7 +147,7 @@ export class Flight {
 
     // Turning is heavy: the stick asks for a rate and the ship comes round to it.
     const held = this.thrown <= 0, steer = held ? [clamp(c.pitch, -1, 1), clamp(c.yaw, -1, 1)] : [0, 0];
-    const loose = gas * (1 - ship.steadiness * 0.85) * t.buffet, soft = 1 - Math.exp(-dt / (t.turnSeconds * ship.mass));
+    const loose = gas * (1 - ship.steadiness * 0.85) * t.buffet, lag = t.turnSeconds * ship.mass;
     const ahead = turned(AHEAD, this.heading), nose = Math.atan2(size(cross(down, ahead)), dot(down, ahead)), below = inShip(down, this.heading);
     const wanted = [0, 1].map((i) => steer[i] * t.turnRate + loose * 0.5 * wander(this.#time, this.seed, 5 + i)), idle = steer.map((v) => clamp(1 - Math.abs(v) * 8));
     // The keel finds the star: a slow roll, until it is underneath.
@@ -165,7 +165,8 @@ export class Flight {
         wanted[1] += x * pull * idle[1];
       }
     }
-    this.turning = this.turning.map((w, i) => w + (wanted[i] - w) * soft);
+    // Let go and she steadies sooner than she turned: heavy to start, not a chore to stop.
+    this.turning = this.turning.map((w, i) => w + (wanted[i] - w) * (1 - Math.exp(-dt / (lag * (1 - 0.45 * (idle[i] ?? 0))))));
     this.heading = spun(this.heading, [this.turning[0] * dt * 0.5, -this.turning[1] * dt * 0.5, this.turning[2] * dt * 0.5, 1]);
 
     // Thrust against drag, gravity, and gusts in the gas. Far out she keeps her station by herself.

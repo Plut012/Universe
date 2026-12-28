@@ -5,8 +5,7 @@
 //   The diamond     the chosen star, named. In the ring, she is lined up.
 //   The arrow       the same star when the glass does not show it: turn that way.
 //   The two bars    beside the ring when she is low: the star's edge belongs level with them.
-// With nothing chosen, the arrow finds the star she is beside, while
-// she needs its fuel.
+// With nothing chosen, the arrow finds the star she is beside, while she needs its fuel.
 import * as THREE from 'three';
 import { printed } from '../look/print.js';
 import { C, LABEL } from './kit.js';

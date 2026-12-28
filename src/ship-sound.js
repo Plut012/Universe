@@ -1,0 +1,100 @@
+// What the ship sounds like. Every level and pitch is read off the ship and the flight; nothing plays
+// because a script says so, and there is no alarm that goes on ringing.
+//
+//   hum      the power bus: it sinks in pitch as the bus sags, and is there whenever she is alive
+//   drive    a rising strain while the drive charges, dragged flat by a weak bus
+//   engine   the throttle; gas: what rushes over the hull; groan: the frame under load
+//   and single sounds: creaks, relays, breakers, one soft gong when a lamp first comes on, the crackle
+//   before a flare, the thump of a jump, and hot metal ticking as it cools in the quiet afterwards.
+const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
+
+export class ShipSound {
+  /** @param sound from src/sound.js; @param parts the cabin's controls, for the noise they make when they move */
+  constructor(sound, { ship, flight, parts = {} }) {
+    Object.assign(this, { sound, ship, flight, parts });
+    this.hum = sound.voice({ kind: 'triangle', pitch: 52, parts: [1, 1.5, 2.007], tremble: [0.23, 6], filter: ['lowpass', 260, 0.4] });
+    this.under = sound.voice({ kind: 'sine', pitch: 38, parts: [1, 1.01] });
+    this.drive = sound.voice({ kind: 'triangle', pitch: 80, parts: [1, 1.498, 2.01], tremble: [5.2, 9], filter: ['lowpass', 620, 0.5] });
+    this.engine = sound.voice({ kind: 'hiss', filter: ['lowpass', 90, 0.5] });
+    this.gas = sound.voice({ kind: 'hiss', filter: ['bandpass', 320, 0.45] });
+    this.groan = sound.voice({ kind: 'sawtooth', pitch: 41, parts: [1, 1.034], tremble: [0.7, 30], filter: ['lowpass', 120, 1.2] });
+    this.rush = sound.voice({ kind: 'hiss', filter: ['bandpass', 200, 0.6] });
+    this.hush = 0; // 1 just after a jump: everything drops away, then comes back
+    this.wait = { gong: 0, tick: 0, crackle: 0 };
+    this.skin = ship.readings.skin;
+    this.was = this.#positions();
+    const hit = (how) => sound.hit(how);
+    this.off = [
+      ship.on('creak', ({ stress }) => {
+        const pitch = 70 + Math.random() * 60, loud = 0.1 + 0.2 * stress;
+        hit({ pitch, fall: 0.62, decay: 0.55 + Math.random() * 0.5, loud, noise: 0.25, kind: 'triangle', parts: [1, 1.37, 2.21], cut: 260 });
+        hit({ pitch: pitch * 1.7, fall: 0.8, decay: 0.2, loud: loud * 0.4, noise: 0.5, kind: 'triangle', cut: 420, after: 0.09 + Math.random() * 0.12 });
+      }),
+      ship.on('charged', () => { hit({ pitch: 120, fall: 0.5, decay: 0.2, loud: 0.34, noise: 0.35, cut: 500 }); hit({ pitch: 294, decay: 1.4, loud: 0.1, parts: [1, 1.5, 2.01], after: 0.1 }); }),
+      ship.on('sag', () => hit({ pitch: 66, fall: 0.5, decay: 0.7, loud: 0.28, noise: 0.2, cut: 220 })),
+      ship.on('warning', ({ level }) => { if (this.wait.gong > 0) return; this.wait.gong = 5; hit({ pitch: level === 'bad' ? 233 : 311, decay: 1.8, loud: level === 'bad' ? 0.2 : 0.12, parts: [1, 2.0, 2.76] }); }),
+      ship.on('tripped', () => {
+        hit({ pitch: 58, fall: 0.4, decay: 1.3, loud: 0.6, noise: 0.4, cut: 180 });
+        for (let i = 0; i < 6; i++) this.#relay(0.3, 0.12 + i * 0.09 + Math.random() * 0.05); // the breakers, one after another
+        this.hush = 1;
+      }),
+      flight.on('departed', ({ rough }) => { hit({ pitch: 74, fall: 0.35, decay: 1.5, loud: 0.62, noise: 0.35, cut: 160 }); if (rough > 0.4) hit({ pitch: 110, fall: 0.5, decay: 0.8, loud: 0.3, noise: 0.5, cut: 300, after: 0.25 }); }),
+      flight.on('arrived', ({ rough }) => { hit({ pitch: 48, fall: 0.6, decay: 1.8, loud: 0.5 + 0.12 * rough, noise: 0.25, cut: 140 }); this.hush = 1; }),
+      flight.on('flare', () => hit({ pitch: 44, fall: 0.6, decay: 2.2, loud: 0.45, noise: 0.6, cut: 210 })),
+      flight.on('home', () => hit({ pitch: 196, decay: 2.6, loud: 0.12, parts: [1, 1.5, 2, 3.01], after: 1.2 })),
+    ];
+  }
+
+  #positions() {
+    const p = this.parts, at = {};
+    for (const k of ['charge', 'cooling', 'stabiliser', 'lever', 'sound']) if (p[k]) at[k] = p[k].state;
+    if (p.homeKey) at.homeKey = p.homeKey.down ? 1 : 0;
+    at.target = this.flight.target?.id ?? '';
+    return at;
+  }
+
+  #relay(loud = 0.22, after = 0) { this.sound.hit({ pitch: 210 + Math.random() * 60, fall: 0.6, decay: 0.045, loud, noise: 0.6, cut: 1500, after }); }
+
+  update(dt) {
+    const { ship, flight, wait } = this, r = ship.readings, view = flight.view, c = ship.controls, jumping = flight.phase === 'jumping';
+    for (const k of Object.keys(wait)) wait[k] = Math.max(0, wait[k] - dt);
+    this.hush *= Math.exp(-dt / 2.6);
+    const open = 1 - 0.85 * this.hush, bus = clamp(r.bus, 0.05, 1), sag = 0.6 + 0.4 * bus;
+
+    // What moved in the cabin since last time.
+    const now = this.#positions();
+    for (const k of Object.keys(now)) {
+      if (now[k] === this.was[k]) continue;
+      if (k === 'lever') this.sound.hit({ pitch: 92, fall: 0.5, decay: 0.24, loud: 0.42, noise: 0.35, cut: 420 });
+      else if (k !== 'target' || now[k]) this.#relay();
+    }
+    this.was = now;
+
+    this.hum.set((0.09 + 0.05 * r.load) * (0.35 + 0.65 * bus) * open, { pitch: 52 * sag });
+    this.under.set(0.1 * open, { pitch: 38 * sag });
+    const charging = c.charge ? 1 : 0;
+    this.drive.set(clamp(r.charge * 1.4) * (0.035 + 0.05 * charging) * open, { pitch: (78 + 118 * r.charge ** 1.3) * sag, cut: 260 + 420 * r.charge });
+    this.engine.set(ship.throttle * 0.34 * open, { cut: 70 + 190 * ship.throttle });
+    const rushing = clamp(r.fuelFlow * 1.6 + r.shake * 0.45 * (flight.skim.close)) * (0.4 + 0.6 * view.speed);
+    this.gas.set(jumping ? 0 : rushing * 0.42 * open, { cut: 210 + 520 * clamp(r.fuelFlow * 1.2) });
+    this.groan.set(clamp((r.stress - 0.35) * 1.6) * 0.1 * open, { pitch: 38 + 9 * r.stress });
+    const go = jumping ? Math.sin(Math.PI * clamp(flight.phaseT * 1.02)) ** 0.5 : 0;
+    this.rush.set(go * 0.4, { cut: 130 + 520 * go });
+
+    // Before a flare, the wireless crackles.
+    if (flight.flare > 0 && flight.flare < 0.3 && wait.crackle <= 0) {
+      const near = Math.sqrt(flight.flare / 0.3);
+      wait.crackle = (0.03 + Math.random() * 0.3) * (1.3 - near);
+      this.sound.hit({ pitch: 300, decay: 0.02 + Math.random() * 0.03, loud: 0.07 + 0.12 * near, noise: 1, cut: 900 + Math.random() * 900 });
+    }
+    // Hot metal, shrinking.
+    const cooling = dt > 0 ? clamp((this.skin - r.skin) / dt * 12) : 0;
+    this.skin = r.skin;
+    if (!jumping && cooling > 0.02 && wait.tick <= 0) {
+      wait.tick = (0.12 + Math.random() * 0.9) / (0.3 + cooling);
+      this.sound.hit({ pitch: 700 + Math.random() * 500, fall: 0.9, decay: 0.03, loud: 0.035 + 0.05 * cooling, noise: 0.35, cut: 1700 });
+    }
+  }
+
+  dispose() { for (const f of this.off) f(); }
+}

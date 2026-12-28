@@ -1,5 +1,5 @@
 // Sliders over src/tuning.json's numbers. Changes apply at once; Copy gives the whole file back.
-import { tuning } from '../src/tuning.js';
+import { tuning } from './tuning.js';
 
 const SLIDERS = [
   ['knobWeight', 'Knob weight', 0.3, 3, 0.05],
@@ -45,16 +45,27 @@ export const CABIN_SLIDERS = [
   ['cabin.needleTremble', 'Needle tremble', 0, 0.2, 0.005],
   ['cabin.chartLy', 'Chart rim (light-years)', 10, 20, 1],
 ];
+// How she flies and how the seat sits.
+export const HANDLING_SLIDERS = [
+  ['flight.keelHeight', 'How far out she starts to ride a star (radii)', 1, 8, 0.25],
+  ['flight.climbDegrees', 'Nose above the edge for a full climb (degrees)', 10, 60, 1],
+  ['flight.rollRate', 'Rolling the star underneath', 0, 2, 0.05],
+  ['flight.settle', 'Settling on what the ring is near', 0, 3, 0.05],
+  ['flight.settleDegrees', 'How near before she settles (degrees)', 0, 25, 1],
+  ['cabin.seatDegrees', 'Seat looks below the nose (degrees)', 0, 14, 0.5],
+  ['cabin.bankDegrees', 'Banking into a turn (degrees)', 0, 25, 1],
+];
 /** Where a key such as 'ship.gasHeat' lives now. Looked up each time, because Reset replaces the groups. */
 function place(key) {
   const path = key.split('.'), last = path.pop();
   return [path.reduce((at, k) => at[k], tuning), last];
 }
+export const GAME_SLIDERS = [...HANDLING_SLIDERS, ...SHIP_SLIDERS, ...SPACE_SLIDERS, ...CABIN_SLIDERS, SLIDERS[2], SLIDERS[3]];
 const read = (key) => { const [at, last] = place(key); return at[last]; };
 const write = (key, value) => { const [at, last] = place(key); at[last] = value; };
 const original = structuredClone(tuning);
 
-export function fillDrawer(drawer, sliders = [...SLIDERS, ...SHIP_SLIDERS, ...SPACE_SLIDERS, ...CABIN_SLIDERS]) {
+export function fillDrawer(drawer, sliders = [...SLIDERS, ...HANDLING_SLIDERS, ...SHIP_SLIDERS, ...SPACE_SLIDERS, ...CABIN_SLIDERS]) {
   const inputs = sliders.map(([key, title, min, max, step]) => {
     const label = document.createElement('label'), value = document.createElement('output');
     const input = Object.assign(document.createElement('input'), { type: 'range', min, max, step, value: read(key) });

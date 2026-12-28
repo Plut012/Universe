@@ -17,7 +17,7 @@
     "skinSeconds": 2.5, "frameSeconds": 24, "coreSeconds": 26, "skinLimit": 2.5,
     "coolingPower": 0.012, "hotFinLoss": 0.45, "hurtHullLeak": 0.6,
     "engineHeat": 0.35, "gasHeat": 1.8, "flareHeat": 5,
-    "scoopPerSecond": 0.056, "scoopHalfGas": 0.15, "burnPerSecond": 0.001, "flareSurge": 0.8,
+    "scoopPerSecond": 0.038, "scoopHalfGas": 0.095, "burnPerSecond": 0.001, "flareSurge": 0.8,
     "chargeSeconds": 5, "chargeFadeSeconds": 4, "chargeHeat": 0.03, "jumpHeat": 0.08, "jumpDamage": 0.12, "jumpStrain": 0.6,
     "gravityStrain": 0.95, "gasStrain": 0.7, "tideStrain": 0.25, "hotTurnStrain": 0.35, "hotHullStrain": 0.4, "flareStrain": 0.9, "steadyEases": 0.65, "steadying": 1,
     "creakAt": 0.5, "hurtAt": 0.8, "strainDamage": 0.12, "scorchDamage": 0.05,
@@ -26,12 +26,13 @@
   },
   "flight": {
     "thrust": 0.19, "drag": 0.6, "turnRate": 0.6, "turnSeconds": 0.45, "buffet": 0.35,
-    "heightFloor": 0.1, "arriveDistance": 8, "homeDistance": 12, "edge": 16,
+    "keelHeight": 3.5, "climbDegrees": 25, "rollRate": 0.7, "settle": 1.1, "settleDegrees": 9,
+    "heightFloor": 0.1, "arriveDistance": 8, "homeDistance": 9.5, "edge": 16,
     "gravity": 0.085, "gravityContrast": 0.35, "companionPull": 2.2, "companionSpread": 0.4, "tide": 3,
     "light": 2.4, "lightContrast": 1.6, "gasDepth": 0.36, "gasContrast": 1.4,
     "flareWarningSeconds": 5, "flareSeconds": 2.5, "flareReach": 0.6,
     "alignedDegrees": 4, "jumpSeconds": 5.6, "towSeconds": 12, "thrownSeconds": 3, "thrownSpeed": 1.1
   },
-  "space": { "glare": 1, "shimmer": 1, "sparks": 1, "streak": 3.2, "rush": 2.4 },
-  "cabin": { "chartLy": 17, "lookDegrees": 58, "domeLight": 1.0, "shake": 1.0, "needleTremble": 0.05 }
+  "space": { "glare": 1, "shimmer": 1, "sparks": 1, "streak": 3.2, "rush": 2.4, "detail": 0.75 },
+  "cabin": { "chartLy": 17, "lookDegrees": 58, "domeLight": 1.0, "shake": 1.0, "needleTremble": 0.05, "seatDegrees": 7, "bankDegrees": 7 }
 }

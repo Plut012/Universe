@@ -1,0 +1,102 @@
+// The reflector sight: pale lines of light laid on the forward glass, as in an old gunsight. They are
+// focused far away, so they stay on the sky however the head moves.
+//
+//   The ring        where the nose points. Whatever is in the ring is where she is going.
+//   The diamond     the chosen star, named. In the ring, she is lined up.
+//   The arrow       the same star when the glass does not show it: turn that way.
+//   The two bars    beside the ring when she is low: the star's edge belongs level with them.
+// With nothing chosen, the arrow finds the star she is beside, while
+// she needs its fuel.
+import * as THREE from 'three';
+import { printed } from '../look/print.js';
+import { C, LABEL } from './kit.js';
+import { fromSeat, noseInCabin } from './seat.js';
+import { glassShows } from './shell.js';
+import { tuning } from '../tuning.js';
+
+const FAR = 40, INK = 'rgba(34,16,8,.8)', RAD = Math.PI / 180;
+const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
+
+export function buildSight({ look, stage, flight, pilot }) {
+  const root = new THREE.Group(), unit = FAR * RAD; // one unit is one degree, near enough
+  look.glass.add(root);
+  /** A flat piece of light, `w` by `h` degrees, always facing the eye. */
+  const light = (w, h, draw, density = 40) => {
+    const map = printed(w, h, (pen) => { pen.translate(w / 2, h / 2); draw(pen); }, { density });
+    look.print.add(map);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w * unit, h * unit), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false }));
+    root.add(mesh);
+    return Object.assign(mesh, { map });
+  };
+  // Every line is laid on a dark one, or it would be lost against a white star.
+  const twice = (pen, width, colour, path) => { for (const [w, c] of [[width + 0.13, INK], [width, colour]]) { pen.beginPath(); path(); pen.lineWidth = w; pen.strokeStyle = c; pen.stroke(); } };
+  const R = () => tuning.flight.alignedDegrees;
+  const ring = light(10, 10, (pen) => {
+    twice(pen, 0.15, C.bone, () => pen.arc(0, 0, R(), 0, 7));
+    twice(pen, 0.15, C.bone, () => { for (const a of [0, 1, 2, 3]) { const [x, y] = [Math.cos(a * Math.PI / 2), Math.sin(a * Math.PI / 2)]; pen.moveTo(x * R(), y * R()); pen.lineTo(x * (R() - 0.8), y * (R() - 0.8)); } });
+    pen.disc(0, 0, 0.17, INK); pen.disc(0, 0, 0.11, C.bone);
+  });
+  const locked = light(10, 10, (pen) => twice(pen, 0.3, C.lit, () => pen.arc(0, 0, R(), 0, 7)));
+  const bars = light(26, 1, (pen) => twice(pen, 0.18, C.bone, () => { for (const s of [-1, 1]) { pen.moveTo(s * 5.4, 0); pen.lineTo(s * 9.6, 0); pen.lineTo(s * 9.6, 0.4); } }));
+  let called = '';
+  const mark = light(9, 3.4, (pen) => {
+    const d = 0.75;
+    twice(pen, 0.16, C.bone, () => { pen.moveTo(0, -d); pen.lineTo(d, 0); pen.lineTo(0, d); pen.lineTo(-d, 0); pen.closePath(); });
+    word(pen, 1.32);
+  });
+  const arrow = light(9, 9, (pen) => { for (const [k, a] of [[0, 1], [0.95, 0.65]]) { pen.globalAlpha = a; twice(pen, 0.3, C.bone, () => { pen.moveTo(2.0 + k, -1.15); pen.lineTo(3.1 + k, 0); pen.lineTo(2.0 + k, 1.15); }); } });
+  const name = light(9, 1.6, (pen) => word(pen, 0));
+  const stick = light(9, 9, (pen) => twice(pen, 0.12, C.bone, () => { pen.moveTo(0, 0); pen.lineTo(3.4, 0); }));
+  function word(pen, y) {
+    pen.save();
+    const how = { ...LABEL, weight: 700, size: 0.95 };
+    pen.font = `700 100px "Jost"`; pen.lineJoin = 'round';
+    const w = pen.width(called, how) / 2 + 0.25;
+    pen.fillStyle = 'rgba(20,12,10,.55)'; pen.fillRect(-w, y - 0.55, w * 2, 1.1);
+    pen.text(called, 0, y + 0.04, { ...how, fill: C.bone });
+    pen.restore();
+  }
+
+  const at = new THREE.Vector3(), nose = new THREE.Vector3();
+  const put = (mesh, [x, y, z], turn = 0) => { mesh.position.set(x, y, z).multiplyScalar(FAR / Math.hypot(x, y, z)); mesh.up.set(0, 1, 0); mesh.lookAt(root.position); mesh.rotateZ(turn); };
+  // The star itself is only pointed out while there is something to go down for.
+  const seeking = ({ next, r }) => (next ? next.id === 'approach' || next.id === 'edge' : r.fuel < 0.6);
+  const shown = { ring: 0, bars: 0 };
+  return {
+    /** Where things are on the glass, for tools and tests. */
+    read: () => ({ mark: mark.visible, arrow: arrow.visible, called, locked: locked.visible, bars: bars.visible, ringAt: nose.toArray() }),
+    update(dt, s) {
+      root.position.copy(stage.camera.position);
+      root.updateMatrixWorld();
+      const dir = noseInCabin(), cruising = flight.phase === 'cruise', { close } = flight.skim, power = 0.35 + 0.65 * s.power;
+      nose.set(...dir);
+      const goal = flight.target ?? null, wanted = !cruising ? null : goal ? s.view.aim : seeking(s) ? s.view.star.direction : null;
+      shown.ring += ((cruising ? (goal || close > 0.2 ? 1 : 0.6) : 0) - shown.ring) * Math.min(1, dt * 5);
+      shown.bars += ((cruising && !goal ? clamp((close - 0.35) * 4) : 0) - shown.bars) * Math.min(1, dt * 4);
+      ring.visible = shown.ring > 0.02; ring.material.opacity = shown.ring * power;
+      bars.visible = shown.bars > 0.02; bars.material.opacity = shown.bars * power * 0.95;
+      put(ring, dir); put(bars, dir); put(locked, dir);
+      locked.visible = !!goal && s.aligned;
+      locked.material.opacity = power * (0.75 + 0.25 * Math.sin(s.t * 5));
+
+      const says = goal ? (goal.id === 'sun' ? 'HOME' : goal.name.toUpperCase()) : 'STAR';
+      if (says !== called) { called = says; mark.map.redraw(); name.map.redraw(); }
+      const to = wanted && at.set(...fromSeat(wanted, s.view)).normalize();
+      const seen = !!to && glassShows(to.toArray());
+      // A star beside the ship needs no diamond to be seen by.
+      mark.visible = seen && !!goal;
+      arrow.visible = name.visible = !!to && !seen && (!!goal || Math.asin(1 / Math.max(1, s.view.star.distance)) < to.angleTo(nose) - 0.35);
+      if (mark.visible) { put(mark, to.toArray()); mark.material.opacity = power; }
+      if (arrow.visible) {
+        // Which way round to turn, seen from the nose: right and up of it.
+        const up = [0, Math.cos(Math.asin(dir[1])), dir[1]], y = to.x * up[0] + to.y * up[1] + to.z * up[2], turn = Math.atan2(y, to.x);
+        put(arrow, [dir[0] + Math.cos(turn) * 0.045, dir[1] + Math.sin(turn) * 0.045, dir[2]], turn);
+        put(name, [dir[0], dir[1] - 0.115, dir[2]]);
+        arrow.material.opacity = name.material.opacity = power * (s.calm ? 1 : 0.8 + 0.2 * Math.sin(s.t * 5));
+      }
+      const push = pilot ? Math.hypot(pilot.stick.x, pilot.stick.y) : 0;
+      stick.visible = push > 0.04 && cruising;
+      if (stick.visible) { put(stick, dir, Math.atan2(pilot.stick.y, pilot.stick.x)); stick.scale.setScalar(Math.min(1, push)); stick.material.opacity = 0.8 * power; }
+    },
+  };
+}

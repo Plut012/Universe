@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>space-console</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="src/page.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body class="game">
+<main id="cabin"></main>
+<button type="button" class="show" id="menu" aria-expanded="false" aria-controls="drawer">Menu</button>
+<aside class="drawer" id="drawer" aria-label="Menu" hidden>
+  <h2>Keys</h2>
+  <dl id="keys"></dl>
+  <p>With a mouse or a finger: drag on the glass to steer, press anything else to use it.</p>
+  <label class="tick"><input type="checkbox" id="sound"> Sound</label>
+  <label class="tick"><input type="checkbox" id="invert"> Pull back to climb</label>
+  <button type="button" id="over">Start over</button>
+  <details><summary>Tune how she feels</summary><div id="tune"></div></details>
+</aside>
+<p class="trouble" id="trouble" role="alert" hidden></p>
+<script type="module">
+import { open } from './src/game.js';
+import { KEYS } from './src/pilot.js';
+import { fillDrawer, GAME_SLIDERS } from './src/drawer.js';
+
+const $ = (id) => document.getElementById(id);
+try {
+  const game = await open($('cabin')), { habits } = game;
+  globalThis.game = game; // for the console and for tools
+  for (const [key, does] of KEYS) $('keys').append(Object.assign(document.createElement('dt'), { textContent: key }), Object.assign(document.createElement('dd'), { textContent: does }));
+  fillDrawer($('tune'), GAME_SLIDERS);
+  const menu = (shown) => {
+    $('drawer').hidden = !shown;
+    $('menu').textContent = shown ? 'Close' : 'Menu';
+    $('menu').setAttribute('aria-expanded', String(shown));
+    $('sound').checked = habits.sound; $('invert').checked = habits.invert;
+    $('over').textContent = 'Start over';
+    if (!shown) $('menu').blur();
+  };
+  $('menu').onclick = () => menu($('drawer').hidden);
+  $('sound').onchange = () => { if ($('sound').checked !== habits.sound) game.stage.cockpit.pilot.onSound(); };
+  $('invert').onchange = () => { habits.invert = game.stage.cockpit.pilot.invert = $('invert').checked; };
+  // Asked twice, because it cannot be undone.
+  $('over').onclick = () => { if ($('over').textContent === 'Start over') $('over').textContent = 'Lose this ship’s log and start again?'; else { game.startOver(); menu(false); } };
+} catch (error) {
+  $('trouble').hidden = false;
+  $('trouble').textContent = `The game could not start: ${error.message}`;
+  throw error;
+}
+</script>
+</body>
+</html>

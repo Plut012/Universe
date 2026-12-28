@@ -54,7 +54,12 @@ export class Hands {
   };
 
   pick(x, y, reach = 0) {
-    const box = this.canvas.getBoundingClientRect(), targets = this.controls.map((c) => c.hit);
+    return this.pickFrom(this.controls.filter((c) => !c.backdrop), x, y, reach) ?? this.pickFrom(this.controls.filter((c) => c.backdrop), x, y);
+  }
+
+  pickFrom(controls, x, y, reach = 0) {
+    if (!controls.length) return null;
+    const box = this.canvas.getBoundingClientRect(), targets = controls.map((c) => c.hit);
     const tries = [[0, 0]];
     if (reach) for (let i = 0; i < 8; i++) tries.push([Math.cos(i * 0.785) * reach, Math.sin(i * 0.785) * reach]);
     for (const [ox, oy] of tries) {
@@ -63,7 +68,7 @@ export class Hands {
       const found = this.ray.intersectObjects(targets, true)[0];
       if (!found) continue;
       for (let o = found.object; o; o = o.parent) {
-        const c = this.controls.find((k) => k.hit === o);
+        const c = controls.find((k) => k.hit === o);
         if (c) return c;
       }
     }

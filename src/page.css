@@ -32,6 +32,16 @@ main canvas { display: block; width: 100%; height: 100%; user-select: none; -web
 
 .trouble { position: fixed; inset: auto 0 0; margin: 0; padding: 12px 16px; background: var(--paper); }
 
+/* The game's page: nothing but the cabin, and one quiet button that is plainly not part of the ship. */
+.game .drawer { top: 24px; max-height: calc(100% - 24px); }
+.game .drawer h2 { font-size: 14px; font-weight: 700; margin: 0 0 8px; }
+.game .drawer dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 10px; }
+.game .drawer dt { font-weight: 700; white-space: nowrap; }
+.game .drawer dd { margin: 0; color: var(--quiet); }
+.game .drawer label.tick { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.game .drawer label.tick input { width: auto; }
+.game .drawer summary { cursor: pointer; margin: 14px 0 12px; font-weight: 700; }
+
 @media (max-height: 500px) {
   body { font-size: 12px; }
   .strip, .strip a, .strip button { height: 28px; }

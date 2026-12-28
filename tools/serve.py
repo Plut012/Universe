@@ -43,7 +43,7 @@ def open_server(port=8137, handler=Handler, tries=40):
 
 if __name__ == "__main__":
     server = open_server(int(sys.argv[1]) if len(sys.argv) > 1 else 8137)
-    print(f"http://localhost:{server.server_address[1]}/showcase/", flush=True)
+    print(f"http://localhost:{server.server_address[1]}/", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

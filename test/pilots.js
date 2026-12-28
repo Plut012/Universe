@@ -4,7 +4,7 @@ import { cross, dot, plus, size, times, turned, unit } from '../src/world/near-s
 import { Ship } from '../src/ship/ship.js';
 
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
-const TICK = 1 / 30;
+const TICK = 1 / 30, RAD = Math.PI / 180;
 
 /** Points the nose at a direction in the sky, as a hand on the stick would. */
 export function steer(flight, way) {
@@ -35,20 +35,25 @@ export function jumpTo(flight, id) {
   pass(flight, () => flight.phase === 'cruise');
 }
 
-/** Holds a climb rate (log height a second) by pitching against the horizon. */
+/**
+ * Holds a climb rate (log height a second) as a player does: nose on the star's edge to hold her there,
+ * under it to go down, over it to climb, and never so far that the edge leaves the glass until it is time to go. Far out, straight at the star or straight away from it.
+ */
 class Hands {
   constructor(flight) { this.flight = flight; this.trim = 0; this.climb = 0; this.last = null; }
   height() { return this.flight.view.star.distance - 1; }
-  fly(climb, throttle) {
-    const { view, ship } = this.flight, up = times(view.star.direction, -1), now = Math.log(view.star.distance - 1 + 0.1);
+  fly(climb, throttle, away = false) {
+    const { view, ship } = this.flight, up = times(view.star.direction, -1), height = this.height(), now = Math.log(height + 0.1);
     if (this.last !== null) this.climb += ((now - this.last) / TICK - this.climb) * 0.2;
     this.last = now;
-    this.trim = clamp(this.trim + (climb - this.climb) * 0.6 * TICK, -0.1, 0.3);
-    const rise = Math.asin(clamp((climb + this.trim) / (0.31 * Math.max(0.2, throttle)), -0.97, 0.99));
+    this.trim = clamp(this.trim + (climb - this.climb) * 0.35 * TICK, -0.12, 0.12);
+    const edge = Math.asin(1 / Math.max(1, view.star.distance)), want = clamp((climb + this.trim) / 0.3, -1, 1), low = clamp((5 - height) / 3, 0, 1);
+    const near = edge + clamp(want * 24, -11, away ? 24 : 12) * RAD, far = want > 0 ? Math.PI / 2 + Math.asin(want) * 0.98 : 0;
+    const nose = far + (near - far) * low;
     const ahead = turned([0, 0, -1], view.heading);
     let level = plus(ahead, up, -dot(ahead, up));
     if (size(level) < 0.05) level = cross(up, [0.3, 1, 0.2]);
-    let way = plus(times(unit(level), Math.cos(rise)), up, Math.sin(rise));
+    let way = plus(times(unit(level), Math.sin(nose)), up, -Math.cos(nose));
     for (const c of view.companions) if (c.distance < 4) way = plus(way, c.direction, -1.5 * Math.max(0, dot(way, c.direction)) - 4 / c.distance ** 3); // another star in the way
     steer(this.flight, unit(way));
     ship.controls.throttle = throttle;
@@ -92,7 +97,7 @@ export function dive(flight, { skin = 0.6, stress = 0.6, height = null, throttle
   if (!log.trips.length) log.coreLeaving = log.peak = r.core;
   ship.controls.stabiliser = false;
   pass(flight, (now) => now > 30 || log.trips.length > 0 && now > 5 || flight.phase !== 'cruise', (now) => {
-    if (hands.height() < 6) hands.fly(0.31, 1); else Object.assign(ship.controls, { throttle: 0, pitch: 0, yaw: 0 });
+    if (hands.height() < 6) hands.fly(0.31, 1, true); else Object.assign(ship.controls, { throttle: 0, pitch: 0, yaw: 0 });
     if (r.core > log.peak) { log.peak = r.core; log.peakAfter = now; }
     if (now < 12) log.fuelAway = r.fuel;
     note();

@@ -1,9 +1,9 @@
 #!/bin/sh
-# Serves the project on localhost and opens the showcase in your browser. Ctrl+C stops it.
-# Usage: ./run.sh [port] [--no-open]
+# Serves the project on localhost and opens the game in your browser. Ctrl+C stops it.
+# Usage: ./run.sh [port] [--showcase] [--no-open]
 cd "$(dirname "$0")" || exit 1
-port=8137 open=yes
-for a in "$@"; do case $a in --no-open) open=no ;; *) port=$a ;; esac; done
+port=8137 open=yes page=
+for a in "$@"; do case $a in --no-open) open=no ;; --showcase) page=showcase/ ;; *) port=$a ;; esac; done
 log=$(mktemp) || exit 1
 python3 tools/serve.py "$port" >"$log" &
 server=$!
@@ -14,7 +14,8 @@ until url=$(head -n 1 "$log") && [ -n "$url" ]; do
   if [ $tries -gt 50 ] || ! kill -0 $server 2>/dev/null; then echo "The server did not start." >&2; exit 1; fi
   sleep 0.1
 done
-echo "Showcase: $url  (Ctrl+C to stop)"
+url=$url$page
+echo "Open at: $url  (Ctrl+C to stop)"
 if [ $open = yes ]; then
   if command -v powershell.exe >/dev/null; then powershell.exe -NoProfile -Command "Start-Process '$url'" </dev/null
   elif command -v xdg-open >/dev/null; then xdg-open "$url"

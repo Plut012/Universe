@@ -149,14 +149,14 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
     near(yaw(), 0, 1.5, 'looking forward');
     const seen = (x, y, z) => new THREE.Vector3(x, y, z).project(stage.camera);
     for (const [way, sign] of [['left', 1], ['right', -1]]) {
-      cabin.look(way);
+      cabin.gaze(way);
       run(0.25);
       ok(Math.abs(yaw()) > 12, `a quarter of a second after looking ${way} the head has turned only ${yaw().toFixed(1)}°`);
       run(1.0);
       near(yaw(), sign * tuning.cabin.lookDegrees, 1.5, `settled looking ${way}`);
       const pane = seen(-sign * 6.2, 1.5, -13.4); // the outer half of the forward window's pane on that side
       ok(Math.abs(pane.x) < 1 && Math.abs(pane.y) < 1 && pane.z < 1, `looking ${way}, the forward window has left the view: ${pane.x.toFixed(2)}`);
-      cabin.look('forward');
+      cabin.gaze('forward');
       run(1.0);
       near(yaw(), 0, 1.5, `back from ${way} within a second`);
     }
@@ -164,7 +164,7 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
 
   await test('Leaving the cabin frees everything it made', () => {
     const count = () => { const { geometries, textures } = stage.renderer.info.memory; return `${geometries} geometries, ${textures} textures, ${stage.shelf.children.length} controls`; };
-    const visit = () => { const { cabin } = seated(); for (const way of ['left', 'right', 'forward']) { cabin.look(way, true); run(0.1, true); } };
+    const visit = () => { const { cabin } = seated(); for (const way of ['left', 'right', 'forward']) { cabin.gaze(way, true); run(0.1, true); } };
     visit(); stage.leave();
     const first = count();
     for (let i = 0; i < 3; i++) visit();

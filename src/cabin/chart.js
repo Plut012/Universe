@@ -13,8 +13,9 @@ export const LAMP = { return: '#ffb545', skim: '#ff5038' };
 const R = 1.6, NAME = { ...NUM, size: 0.14 };
 
 class Glass extends Control {
-  constructor({ pick, step, ...rest }) { super({ role: 'slider', cursor: 'pointer', ...rest }); Object.assign(this, { pick, step }); }
-  grab(p) { this.pick(p.x, p.y); }
+  constructor({ pick, step, stage, ...rest }) { super({ role: 'slider', cursor: 'pointer', ...rest }); Object.assign(this, { pick, step, stage }); }
+  // On a phone the names are too small to read from the seat, so the first press leans in.
+  grab(p) { if (this.stage.short && !this.stage.leaningOn) this.stage.lean({ body: this.body, distance: 4.3 }); else this.pick(p.x, p.y); }
   drag() {}
   release() {}
   key(name, fine, down) {
@@ -128,7 +129,7 @@ export function buildChart({ look, P, stage, flight, ship }) {
 
   // Choosing: a press on the glass goes to the nearest lit star.
   const ray = new THREE.Raycaster();
-  const control = stage.hands.add(new Glass({ name: 'Chart: choose a lit star', body: disc,
+  const control = stage.hands.add(new Glass({ name: 'Chart: choose a lit star', body: disc, stage,
     describe: () => (flight.target ? `${flight.target.name} chosen` : 'nothing chosen') + `, ${marks.filter((m) => m.lamp).length} in reach`,
     pick: (px, py) => {
       const box = stage.canvas.getBoundingClientRect();
@@ -136,7 +137,7 @@ export function buildChart({ look, P, stage, flight, ship }) {
       const hit = ray.intersectObject(disc)[0];
       if (!hit) return;
       const at = disc.worldToLocal(hit.point), m = markAt(marks, at.x, at.y, 0.28);
-      if (m) flight.choose(m.id);
+      if (m && flight.choose(m.id) && stage.short) stage.lean(null);
     },
     step: (way) => {
       const lit = marks.filter((m) => m.lamp).sort((a, b) => a.ly - b.ly);

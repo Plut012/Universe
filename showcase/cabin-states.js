@@ -14,7 +14,7 @@ function tape(flight) {
   const { ship } = flight, frames = [], waiting = [];
   for (const [of, names] of Object.entries(HEARD)) for (const name of names) (of === 'ship' ? ship : flight).on(name, (detail) => waiting.push({ of, name, detail }));
   const take = () => frames.push({ readings: { ...ship.readings }, warnings: { ...ship.warnings }, controls: { ...ship.controls }, view: flight.view,
-    phase: flight.phase, phaseT: flight.phaseT, offTarget: flight.offTarget, system: flight.system, target: flight.target, reach: flight.reach(), events: waiting.splice(0) });
+    phase: flight.phase, phaseT: flight.phaseT, offTarget: flight.offTarget, skim: { ...flight.skim }, system: flight.system, target: flight.target, reach: flight.reach(), events: waiting.splice(0) });
   const find = (name) => frames.findIndex((f) => f.events.some((e) => e.name === name));
   return { frames, take, find, cut: (middle, before, after) => frames.slice(Math.max(0, middle - before * RATE), middle + after * RATE) };
 }
@@ -29,7 +29,7 @@ class Replay {
     this.ship = { readings: { ...first.readings }, warnings: { ...first.warnings }, controls: { ...first.controls }, parts: [], on: (name, fn) => heard.ship.on(name, fn) };
     const now = () => frames[Math.max(0, this.at)];
     this.flight = { systems: flight.systems, on: (name, fn) => heard.flight.on(name, fn), reach: () => now().reach, choose: () => false, pullLever: () => 'busy', goHome: () => 'busy',
-      get system() { return now().system; }, get target() { return now().target; }, get phase() { return now().phase; }, get phaseT() { return now().phaseT; }, get offTarget() { return now().offTarget; },
+      get system() { return now().system; }, get target() { return now().target; }, get phase() { return now().phase; }, get phaseT() { return now().phaseT; }, get offTarget() { return now().offTarget; }, get skim() { return now().skim; },
       view: first.view };
     this.step(0);
   }

@@ -61,6 +61,15 @@ export class Inker {
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, -1., 1.); }',
       fragmentShader: 'uniform sampler2D uPaint; varying vec2 vUv; void main(){ if (texture2D(uPaint, vUv).a < .999) discard; gl_FragColor = vec4(0.); }',
     });
+    // The outside is painted smaller than the cabin and laid in behind it: it is most of the work, and
+    // has no lettering or fine line to lose.
+    this.outside = new THREE.WebGLRenderTarget(4, 4);
+    this.skyScale = 1;
+    this.copyMaterial = new THREE.ShaderMaterial({
+      uniforms: { uFrom: { value: this.outside.texture } }, depthWrite: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: 'uniform sampler2D uFrom; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(uFrom, vUv).rgb, 1.); }',
+    });
     this.scene = new THREE.Scene();
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
     quad.frustumCulled = false;
@@ -71,8 +80,17 @@ export class Inker {
 
   setSize(width, height) {
     this.target.setSize(width, height);
+    this.size = [width, height];
+    this.setSkyScale(this.skyScale);
     this.material.uniforms.uPixel.value.set(1 / width, 1 / height);
     this.material.uniforms.uWeight.value = Math.max(1.1, (height / 720) * 1.35);
+  }
+
+  /** How finely the outside is painted, against the cabin: 1 the same, 0.5 half as many pixels each way. */
+  setSkyScale(scale) {
+    this.skyScale = scale;
+    this.skySize = this.size.map((v) => Math.max(1, Math.round(v * scale)));
+    this.outside.setSize(...(scale < 1 ? this.skySize : [4, 4]));
   }
 
   render(look, sky, camera) {
@@ -81,10 +99,17 @@ export class Inker {
     r.setRenderTarget(this.target);
     r.clear();
     r.render(look.cabin, camera);
+    const small = this.skyScale < 1;
+    if (small) {
+      r.setRenderTarget(this.outside);
+      r.clear();
+      this.pass(this.maskMaterial);
+      sky.render(r);
+    }
     r.setRenderTarget(null);
     r.clear();
     this.pass(this.maskMaterial);
-    sky.render(r);
+    if (small) this.pass(this.copyMaterial); else sky.render(r);
     r.render(look.glass, camera);
     this.material.uniforms.uInk.value.copy(look.ink);
     this.pass(this.material);
@@ -100,6 +125,8 @@ export class Inker {
     this.target.dispose();
     this.material.dispose();
     this.maskMaterial.dispose();
+    this.outside.dispose();
+    this.copyMaterial.dispose();
     this.quad.geometry.dispose();
   }
 }

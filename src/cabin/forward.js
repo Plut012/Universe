@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { printed } from '../look/print.js';
 import * as S from '../look/shapes.js';
 import { Lever } from '../controls/lever.js';
-import { Key } from '../controls/key.js';
+import { Key, Page } from '../controls/key.js';
 import { Slide } from '../controls/slide.js';
 import { Spring } from '../controls/motion.js';
 import { turned } from '../world/near-star.js';
@@ -15,7 +15,7 @@ const WATCH = '#d9952c', BAD = '#cf4a2c';
 const WHY = { target: 0, align: 1, charge: 2, fuel: 3 }; // which interlock lamp answers each refusal
 
 export function buildForward(env) {
-  const { look, P, stage, ship, flight } = env, { hands } = stage;
+  const { look, P, stage, ship, flight, guide } = env, { hands } = stage;
   const chart = buildChart(env);
   const desk = look.group({ at: [0, -2.58, -9.1], turn: [-0.44, 0, 0] });
   look.mesh(S.slab(11.5, 3.6, 0.5, 0.1), P.umber, { on: desk, at: [0, -0.1, -0.5] });
@@ -125,20 +125,43 @@ export function buildForward(env) {
   look.mesh(S.discFace(0.165, 28), capPaint, { on: cap, at: [0, 0, 0.181], cast: false });
   const homeKey = hands.add(new Key({ name: 'Home: the one long jump back', body: cap, pose: (p) => { cap.position.z = 0.1 - p * 0.09; }, onPress: () => refuse(flight.goHome()) }));
 
-  // A card clipped to the canopy. Nothing is wanted of you yet.
-  const card = look.group({ at: [-5.3, 1.75, -11.4], turn: [-0.04, 0.3, 0.03] });
-  look.mesh(S.slab(2.0, 2.5, 0.04, 0.04, 0.01), P.paper, { on: card, at: [0, 0, -0.045] });
-  look.mesh(S.face(2.0, 2.5, 0.04), look.paint('#ffffff', { print: printed(2.0, 2.5, (pen, w, h) => {
+  // A card clipped to the canopy, with the next thing to do typed on it. Without a guide it is blank.
+  const CW = 2.2, CH = 2.62, card = look.group({ at: [-4.72, 1.72, -11.5], turn: [-0.04, 0.3, 0.02] });
+  let step = null;
+  look.mesh(S.slab(CW, CH, 0.04, 0.04, 0.01), P.paper, { on: card, at: [0, 0, -0.045] });
+  const typed = printed(CW, CH, (pen, w, h) => {
     pen.fillStyle = C.paper; pen.fillRect(0, 0, w, h);
     pen.fillStyle = '#e2d3a8'; pen.beginPath(); pen.moveTo(w, h); pen.lineTo(w - 0.3, h); pen.lineTo(w, h - 0.3); pen.fill();
-    for (let y = 0.62; y < h - 0.2; y += 0.27) pen.line([[0.16, y], [w - 0.16, y]], 0.008, '#c9b98e');
-    pen.line([[0.16, 0.4], [w - 0.16, 0.4]], 0.014, '#b5381f');
-  }, { density: 160 }) }), { on: card, cast: false });
-  look.mesh(S.slab(0.7, 0.3, 0.16, 0.05), P.brass, { on: card, at: [0, 1.22, -0.06] });
+    if (!step) {
+      for (let y = 0.62; y < h - 0.2; y += 0.27) pen.line([[0.16, y], [w - 0.16, y]], 0.008, '#c9b98e');
+      pen.line([[0.16, 0.4], [w - 0.16, 0.4]], 0.014, '#b5381f');
+      return;
+    }
+    const red = '#b5381f', head = { ...LABEL, weight: 800, size: 0.29, spacing: 0.02 }, body = { font: 'Courier Prime', weight: 700, size: 0.215 };
+    let y = 0.5;
+    for (const line of pen.wrap(step.title, w - 0.3, head)) { pen.text(line, 0.15, y, { ...head, align: 'left', fill: step.urgent ? red : C.ink }); y += 0.3; }
+    pen.line([[0.15, y - 0.08], [w - 0.15, y - 0.08]], 0.016, red);
+    y += 0.12;
+    for (const line of pen.wrap(step.text, w - 0.28, body)) { pen.text(line, 0.15, y, { ...body, align: 'left', fill: '#33302c' }); y += 0.235; }
+  }, { density: 200 });
+  const cardPaint = look.paint('#ffffff', { print: typed }), leaf = look.mesh(S.face(CW, CH, 0.04), cardPaint, { on: card, cast: false });
+  look.mesh(S.slab(0.7, 0.3, 0.16, 0.05), P.brass, { on: card, at: [0, CH / 2 - 0.03, -0.06] });
+  const page = guide && hands.add(new Page({ name: 'Card: what to do next', stage, body: leaf, hit: card, distance: 3.4, describe: () => (step ? `${step.title}. ${step.text}` : '') }));
+  // The other clip is for what somebody wants from you. Nobody does, yet.
+  const wanted = look.group({ at: [5.15, 2.6, -11.4], turn: [-0.04, -0.3, 0] });
+  look.mesh(S.slab(1.5, 0.36, 0.08, 0.06, 0.02), P.brass, { on: wanted });
+  look.mesh(S.face(1.44, 0.3), look.paint('#ffffff', { decal: true, print: printed(1.44, 0.3, (pen) => pen.text('WANTED', 0.72, 0.16, { ...LABEL, weight: 700, size: 0.18, spacing: 0.14, fill: C.ink })) }), { on: wanted, at: [0, 0, 0.085], cast: false });
+  look.mesh(S.slab(0.7, 0.24, 0.16, 0.05), P.brass, { on: wanted, at: [0, -0.32, 0] });
+
+  // One amber lamp goes to whatever the card is talking about.
+  const pointer = look.group(), pointAt = look.lamp(pointer, C.amber, 2.2);
+  const parts = { lever, throttle, charge, homeKey, chart: chart.control, ...(page && { card: page }) };
+  let hinted = null, beat = 0;
 
   const local = new THREE.Vector3();
   return {
-    chart, parts: { lever, throttle, charge, homeKey, chart: chart.control }, card,
+    chart, parts, card,
+    get step() { return step; },
     readouts: { heat, fuel, power, well, warn, locks, cross: bars },
     /** What the instruments are showing, for tools and tests. */
     read: () => ({ skin: heat.needles[0].spring.value, core: heat.needles[1].spring.value, fuel: fuel.needles[0].spring.value, bus: power.needles[0].spring.value,
@@ -148,6 +171,16 @@ export function buildForward(env) {
       sense = s;
       const { r, w } = s;
       let moving = chart.update(dt, s);
+      if (guide) {
+        const next = guide.step(dt);
+        if (next.id !== step?.id || next.title !== step.title || next.text !== step.text) { step = next; typed.redraw(); }
+        const part = { chart: chart.control, throttle, charge, lever, home: homeKey }[step.light] ?? null;
+        if (part !== hinted) { if (hinted) hinted.hint = 0; if (part) { part.hint = part === chart.control ? 0.35 : 1; part.body.getWorldPosition(pointer.position); pointer.position.z += 0.7; } hinted = part; beat = 0; }
+        beat += dt;
+        pointAt(part && part !== chart.control ? 0.7 * (0.5 - 0.5 * Math.cos(beat * 4)) : 0);
+        // The card can be read whatever the light outside is doing.
+        cardPaint.uniforms.uFlat.value = 0.45;
+      }
 
       heat.needles[0].update(dt, r.skin + s.tremble(1));
       heat.needles[1].update(dt, r.core + s.tremble(2) * 0.6);
@@ -171,7 +204,7 @@ export function buildForward(env) {
       let x = 0.44, y = -0.44;
       s.aligned = false;
       if (flight.target && flight.phase === 'cruise') {
-        const to = flight.target.position.map((v, i) => v - flight.system.position[i]), [qx, qy, qz, qw] = s.view.heading;
+        const to = flight.target.position.map((v, i) => v - flight.system.position[i]), [qx, qy, qz, qw] = s.nose;
         local.set(...turned(to, [-qx, -qy, -qz, qw]));
         const off = flight.offTarget ?? 180, lined = tuning.flight.alignedDegrees, flat = Math.hypot(local.x, local.y) || 1;
         const out = off <= lined ? (0.2 * off) / lined : 0.2 + 0.8 * Math.min(1, Math.log(off / lined) / Math.log(120 / lined));

@@ -16,6 +16,17 @@ const FORWARD_PANES = [
   [[-3.05, -1.1], [-4.4, 4.75], [-6.75, 4.45], [-7.0, 2.2], [-6.85, -1.1]],
   [[3.05, -1.1], [4.4, 4.75], [6.75, 4.45], [7.0, 2.2], [6.85, -1.1]],
 ];
+/** Whether a direction in the cabin's own frame, from the middle of the seat, goes out through the forward glass. */
+export function glassShows([x, y, z]) {
+  if (z >= -0.01) return false;
+  const px = (x / -z) * WALL, py = (y / -z) * WALL;
+  return FORWARD_PANES.some((pane) => {
+    let inside = false;
+    pane.forEach(([ax, ay], i) => { const [bx, by] = pane[(i + 1) % pane.length]; if (ay > py !== by > py && px < ((bx - ax) * (py - ay)) / (by - ay) + ax) inside = !inside; });
+    return inside;
+  });
+}
+
 // A side bay, as built for the left: the window is towards the bow (+x), the wall towards the stern.
 const SIDE_PANES = [[[-0.5, -1.1], [-0.85, 4.5], [2.6, 4.62], [2.75, -1.1]], [[3.4, -1.1], [3.3, 4.64], [6.5, 4.5], [6.85, 2.2], [6.7, -1.1]]];
 

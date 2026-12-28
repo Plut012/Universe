@@ -3,7 +3,7 @@ import { Stage } from '../src/stage.js';
 import { loadCatalogue } from '../src/sky/catalogue.js';
 import { loadFonts } from '../src/look/print.js';
 import { exhibits } from './exhibits.js';
-import { fillDrawer } from './drawer.js';
+import { fillDrawer } from '../src/drawer.js';
 
 const $ = (id) => document.getElementById(id);
 

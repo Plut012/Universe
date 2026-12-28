@@ -6,10 +6,10 @@ import { printed } from '../look/print.js';
 import * as S from '../look/shapes.js';
 import { Page } from '../controls/key.js';
 import { Lamp } from '../controls/readouts.js';
-import { C, LABEL, NUM, holed, plate, walnut } from './kit.js';
+import { C, LABEL, NUM, holed, plate, toggle, walnut } from './kit.js';
 import { WALL } from './shell.js';
 
-export function buildRight({ look, P, stage }, on, log) {
+export function buildRight({ look, P, stage, sound }, on, log) {
   const desk = look.group({ on, at: [0, -2.58, -9.57], turn: [-0.44, 0, 0] });
   look.mesh(S.slab(9.7, 3.6, 0.5, 0.1), P.umber, { on: desk, at: [0, -0.1, -0.5] });
   look.mesh(S.face(9.6, 3.5), look.paint('#ffffff', { gloss: 0.12, print: printed(9.6, 3.5, (pen, w, h) => walnut(pen, w, h, 17), { density: 90 }) }), { on: desk, at: [0, -0.1, 0.004], cast: false });
@@ -106,6 +106,17 @@ export function buildRight({ look, P, stage }, on, log) {
   look.mesh(S.slab(2.9, 0.42, 0.08, 0.08, 0.03), P.brass, { on: wall, at: [0, 2.32, 0.16] });
   look.mesh(S.face(2.8, 0.34), look.paint('#ffffff', { decal: true, print: printed(2.8, 0.34, (pen) => pen.text('PHOTOGRAPHS', 1.4, 0.18, { ...LABEL, weight: 700, size: 0.2, spacing: 0.2, fill: C.ink })) }), { on: wall, at: [0, 2.32, 0.245], cast: false });
 
+  // --- A loudspeaker, and the switch that shuts it up ------------------------------------------------------
+  const speaker = look.group({ on, at: [0.25, 1.35, -WALL + 0.8] });
+  look.mesh(S.slab(1.5, 1.9, 0.14, 0.12, 0.04), P.cream, { on: speaker });
+  look.mesh(S.ring(0.6, 0.5, 0.1, 0.03, 40), P.brass, { on: speaker, at: [0, 0.27, 0.14] });
+  look.mesh(S.discFace(0.51, 40), look.paint('#ffffff', { print: printed(1.02, 1.02, (pen, w, h) => {
+    pen.fillStyle = '#3a2a22'; pen.fillRect(0, 0, w, h);
+    for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) pen.disc(0.05 + i * 0.077 + (j % 2) * 0.038, 0.05 + j * 0.077, 0.021, '#140d0b');
+  }) }), { on: speaker, at: [0, 0.27, 0.15], cast: false });
+  look.mesh(S.face(0.7, 0.2), look.paint('#ffffff', { decal: true, print: printed(0.7, 0.2, (pen) => pen.text('SOUND', 0.35, 0.11, { ...LABEL, weight: 700, size: 0.15, fill: C.ink })) }), { on: speaker, at: [-0.3, -0.62, 0.145], cast: false });
+  const quiet = sound && toggle(look, P, stage.hands, speaker, { at: [0.36, -0.62, 0.14], name: 'Sound', start: sound.on ? 1 : 0, words: ['off', 'on'], size: 0.62, onThrow: (v) => sound.set(!!v) });
+
   // --- The ship's clock, on Universal Time ---------------------------------------------------------------
   const clock = look.group({ on, at: [0.25, 3.15, -WALL + 0.8] }), R = 0.72;
   look.mesh(S.turned([[R + 0.16, 0], [R + 0.16, 0.16], [R + 0.08, 0.26], [R, 0.26], [R, 0.1]], 48), P.brass, { on: clock });
@@ -120,8 +131,9 @@ export function buildRight({ look, P, stage }, on, log) {
 
   let entries = -1, tick = -1;
   return {
-    parts: { page }, tag, cactus,
+    parts: { log: page, ...(quiet && { sound: quiet }) }, tag, cactus,
     update(dt, s) {
+      if (quiet && !quiet.held && quiet.state !== (sound.on ? 1 : 0)) { quiet.state = sound.on ? 1 : 0; quiet.spring.target = quiet.state; }
       if (entries !== log.length) { entries = log.length; pages.redraw(); }
       reading.update(dt, 0.95 * s.power);
       const now = new Date(), sec = now.getUTCSeconds(), m = now.getUTCMinutes() + sec / 60, h = now.getUTCHours() + m / 60;

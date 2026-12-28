@@ -55,7 +55,10 @@ export class Stage {
     this.hands.onEmpty = () => this.lean(null);
     this.sound = new Sound();
     Object.assign(this, { time: 0, quality: 1, slow: 0, settle: 0 });
+    this.inker.skyScale = 1;
     this.cockpit = make(this);
+    this.finest = this.cockpit.skyScale ?? 1; // how finely this cockpit wants its outside painted
+    this.inker.skyScale = this.finest;
     this.near.set(0);
     this.resize();
     this.renderer.shadowMap.needsUpdate = true;
@@ -135,9 +138,9 @@ export class Stage {
     this.placeCamera(dt);
     const moving = this.hands.update(dt);
     const { look, sky } = this.cockpit;
-    sky.follow(this.camera, this.canvas.width, this.canvas.height);
+    sky.follow(this.camera, ...this.inker.skySize);
     if (this.cockpit.update(dt, this.time) || moving || this.time < 0.5) this.renderer.shadowMap.needsUpdate = true;
-    sky.follow(this.camera, this.canvas.width, this.canvas.height);
+    sky.follow(this.camera, ...this.inker.skySize);
     if (draw) this.inker.render(look, sky, this.camera);
   }
 
@@ -146,7 +149,10 @@ export class Stage {
     if (document.hidden || dt >= 0.1 || this.time < 1.5) return;
     this.slow = this.slow ? this.slow * 0.95 + dt * 0.05 : dt;
     this.settle += dt;
-    if (this.slow > 1 / 50 && this.quality > 0.5 && this.settle > 1) {
+    if (this.slow > 1 / 50 && this.settle > 1 && this.cockpit.skyScale && this.inker.skyScale > this.finest * 0.7) {
+      this.inker.setSkyScale(this.inker.skyScale * 0.84); // the outside gives way first
+      this.settle = this.slow = 0;
+    } else if (this.slow > 1 / 50 && this.quality > 0.5 && this.settle > 1) {
       this.quality = Math.max(0.5, this.quality * Math.max(0.7, Math.min(0.9, Math.sqrt(1 / 58 / this.slow))));
       this.settle = this.slow = 0;
       this.resize();

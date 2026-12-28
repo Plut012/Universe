@@ -1,6 +1,7 @@
 // The cabin and the chart, as exhibits. Each brings its own small strip of buttons, which is
 // plainly not part of the ship, and takes it away again when you leave.
 import { makeCabin } from '../src/cabin/cabin.js';
+import { seatView } from '../src/cabin/seat.js';
 import { plainSpace } from '../src/cabin/plain-space.js';
 import { makeSpace } from '../src/space/space.js';
 import { Flight } from '../src/world/flight.js';
@@ -27,7 +28,7 @@ function seat(stage, sim, tidy = () => {}, real = false) {
   const sky = real ? makeSpace(stage.renderer, stage.stars) : plainSpace(stage.stars);
   const cabin = makeCabin(stage, { ship: sim.ship, flight: sim.flight, sky, log: sim.log, light: real ? () => sky.light : null });
   const update = cabin.update, dispose = cabin.dispose;
-  cabin.update = (dt, t) => { sim.step(dt); sky.calm = stage.calm.matches; sky.update(dt, sim.flight.view); return update(dt, t); };
+  cabin.update = (dt, t) => { sim.step(dt); sky.calm = stage.calm.matches; sky.update(dt, seatView(sim.flight.view)); return update(dt, t); };
   cabin.dispose = () => { tidy(); dispose(); };
   cabin.sim = sim;
   return cabin;
@@ -43,8 +44,8 @@ export function cabinExhibit(stage, options = {}) {
     words(sim.live ? 'Live: click a lit star, steer with W A S D, charge, pull the lever.' : `A real flight, recorded: ${sim.seconds.toFixed(0)} s, looping.`),
     button('◀ Left', () => turn(1), 'Q'), button('Forward', () => turn(0)), button('Right ▶', () => turn(-1), 'E'));
   const cabin = seat(stage, sim, () => { bar?.remove(); off.forEach((f) => f()); }, real);
-  const turn = (way) => { const now = { left: 1, forward: 0, right: -1 }[cabin.looking], to = way === 0 ? 0 : Math.max(-1, Math.min(1, now + way)); remembered.gaze = ['right', 'forward', 'left'][to + 1]; cabin.look(remembered.gaze); };
-  cabin.look(options.gaze ?? remembered.gaze, true);
+  const turn = (way) => { const now = { left: 1, forward: 0, right: -1 }[cabin.looking], to = way === 0 ? 0 : Math.max(-1, Math.min(1, now + way)); remembered.gaze = ['right', 'forward', 'left'][to + 1]; cabin.gaze(remembered.gaze); };
+  cabin.gaze(options.gaze ?? remembered.gaze, true);
   const key = (e, down) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();

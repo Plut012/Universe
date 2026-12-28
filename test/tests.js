@@ -14,6 +14,7 @@ import { reduce, takeMark } from '../src/cockpits/sighting.js';
 import { planck } from '../src/cockpits/spectra.js';
 import { BANDS, alongBand } from '../src/cockpits/stations.js';
 import { livingShip } from './living-ship.js';
+import { cabinTests } from './cabin.js';
 
 const results = [];
 const rad = (d) => (d * Math.PI) / 180;
@@ -280,6 +281,7 @@ await test('Leaving a cockpit frees everything it made', () => {
 });
 
 await livingShip({ test, ok, near, stars });
+await cabinTests({ test, ok, near, stars, stage, run });
 
 const report = { results, gl: (() => { const gl = stage.renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; })() };
 document.getElementById('out').textContent = results.map((r) => `${r.passed ? 'pass' : 'FAIL'}  ${r.name}${r.note ? `\n      ${r.note}` : ''}`).join('\n');

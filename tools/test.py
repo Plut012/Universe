@@ -46,6 +46,13 @@ SABOTAGE = [
     ("stick reversed", "src/world/flight.js", "-this.turning[1] * dt", "this.turning[1] * dt", "nose"),
     ("chance not from the seed", "src/world/random.js", "constructor(seed = 1) { this.state = seed >>> 0; }", "constructor() { this.state = Math.random() * 1e9 >>> 0; }", "Same seed"),
     ("save forgets the frame's heat", "src/ship/ship.js", "Object.assign(ship.state, state);", "Object.assign(ship.state, state, { frame: 0 });", "save"),
+    ("chart mirrored", "src/cabin/chart-plan.js", "y: Math.sin(ra) * rho,", "y: -Math.sin(ra) * rho,", "true distance and right ascension"),
+    ("chart lights what is out of reach", "src/cabin/chart-plan.js", "lamp: lamps.get(s.id) ?? null,", "lamp: lamps.get(s.id) ?? (ly < 12 ? 'return' : null),", "Chart lamps"),
+    ("names printed over one another", "src/cabin/chart-plan.js", "if (!inside || placed.some((p) => hits(box, p))) continue;", "if (!inside) continue;", "names never collide"),
+    ("lever goes without a target", "src/cabin/forward.js", "flight.phase === 'cruise' && !!sense && checks(sense).every(Boolean)", "true", "lever says why not"),
+    ("needle shows the wrong heat", "src/cabin/forward.js", "heat.needles[1].update(dt, r.core", "heat.needles[1].update(dt, r.skin", "needles and lamps follow"),
+    ("lamps ignore the bus", "src/cabin/cabin.js", "power += (fed * gutter - power)", "power += (1 - power)", "dims with the bus"),
+    ("head turns the wrong way", "src/cabin/cabin.js", "const WAYS = { left: 1, forward: 0, right: -1 };", "const WAYS = { left: -1, forward: 0, right: 1 };", "head turns"),
 ]
 
 

@@ -102,9 +102,11 @@ export class Stage {
     this.head.x.target = this.pointer.x * 0.42 * sway;
     this.head.y.target = this.pointer.y * 0.24 * sway;
     const x = this.head.x.update(dt), y = this.head.y.update(dt);
-    c.position.set(x + (view.at?.[0] ?? 0), y + (view.at?.[1] ?? 0), view.at?.[2] ?? 0);
+    // A cockpit may turn the head with `view.yaw`; the head's own movement turns with it.
+    const yaw = view.yaw ?? 0, across = x + (view.at?.[0] ?? 0), along = view.at?.[2] ?? 0;
+    c.position.set(across * Math.cos(yaw) + along * Math.sin(yaw), y + (view.at?.[1] ?? 0), along * Math.cos(yaw) - across * Math.sin(yaw));
     // The eyes stay mostly on the middle of the window as the head moves.
-    c.rotation.set(view.pitch - y * 0.035, x * 0.035, 0, 'YXZ');
+    c.rotation.set(view.pitch - y * 0.035, x * 0.035 + yaw, 0, 'YXZ');
     if (this.calm.matches) this.near.set(this.near.target);
     const n = this.near.update(dt);
     if (n > 0.001 && this.lastPage) {

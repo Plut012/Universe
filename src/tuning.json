@@ -31,5 +31,6 @@
     "light": 2.4, "lightContrast": 1.6, "gasDepth": 0.36, "gasContrast": 1.4,
     "flareWarningSeconds": 5, "flareSeconds": 2.5, "flareReach": 0.6,
     "alignedDegrees": 4, "jumpSeconds": 5.6, "towSeconds": 12, "thrownSeconds": 3, "thrownSpeed": 1.1
-  }
+  },
+  "cabin": { "chartLy": 17, "lookDegrees": 58, "domeLight": 1.0, "shake": 1.0, "needleTremble": 0.05 }
 }

@@ -2,9 +2,12 @@
 import { longWave } from '../src/cockpits/long-wave.js';
 import { starSight } from '../src/cockpits/star-sight.js';
 import { prism } from '../src/cockpits/prism.js';
+import { cabinExhibit, chartExhibit } from './cabin-exhibit.js';
 
 export const exhibits = [
   { id: 'long-wave', title: 'Long Wave', make: longWave, notice: 'Notice: does turning the knob feel good with nothing else happening?' },
   { id: 'star-sight', title: 'Star Sight', make: starSight, notice: 'Notice: does lining up a star by hand feel like skill?' },
   { id: 'prism', title: 'Prism', make: prism, notice: 'Notice: does a lamp lighting as you cross a line feel like a discovery?' },
+  { id: 'cabin', title: 'The cabin', make: cabinExhibit, notice: 'Notice: glancing forward, can you tell where you can go and whether the ship is all right? Q and E look left and right.' },
+  { id: 'chart', title: 'The chart', make: chartExhibit, notice: 'Notice: is it plain which stars you can reach, at 5 light-years and at 16?' },
 ];

@@ -1,0 +1,60 @@
+# 01 The living ship
+
+**Goal.** A simulation of one ship among real stars that makes skimming a judgement call every time. No graphics.
+
+**Read:** `docs/vision.md`, `conventions.md`, `docs/research/exploration-game-design.md` (sections on tension and the verdict).
+
+## The world
+- Extend `tools/bake_sky.py` so every catalogue star within 20 light-years is packed, however faint, and catalogue names (such as Gl 65A) are kept for unnamed ones. The source file is `/tmp/claude-1001/s/977916750719/scratchpad/hyg-dl/hyg.csv.gz`. Companions belong to one system: from the Sun there must be 1 system within 5 ly, 2 within 7 and 6 within 9.
+- `src/world/star-facts.js`: temperature, radius and luminosity for any star. Use published values, with sources, for the six systems within 9 ly and for Procyon, Epsilon Eridani, Altair and Vega; estimate the rest from colour and brightness and mark them estimated. Include real companions (Sirius B, Alpha Centauri B) and real flare stars (Proxima, Wolf 359, UV Ceti).
+
+## The ship
+Four things that push on each other: **heat, power, fuel, hull.**
+- **Heat has two parts.** Skin heats fast; core follows late. Core keeps rising after you pull away, so you must leave before it looks necessary. That lag is the heart of the tension.
+- **Closer gives fuel faster than it gives heat, then the reverse.** No fixed sweet spot: it moves with the star, the core heat you arrived with, fuel aboard (weight) and power left.
+- **Power is one bus.** Cooling, stabilising and charging the drive all draw on it. When it sags, everything on it weakens together.
+- **Hull** feels stress from gravity, turbulence near the star and hard turns on a hot hull. It creaks before it is hurt.
+- **The jump** charges over a few seconds, draws heavily and dumps heat. The state you are in when you pull the lever decides how rough it is.
+- **Stars differ.** Sirius: fierce, hot far out, a second mass nearby. Barnard's Star: dim, so you must go very close and gravity is the problem. Flare stars: calm, then a flare with a few seconds of honest warning.
+- **Failure is a setback.** Core past its limit trips the safeties: the ship throws itself clear, scorched, fuel vented. No fuel: a slow tow home. Never the loss of the ship.
+- Parts change the numbers (drive coil, fins, gyro), read from data, though none are earned yet. The first ship jumps 9 ly.
+
+A dive should take about 40–90 seconds from arrival to pulling away. Forgiving to a careful novice, with real reward for nerve.
+
+## Interfaces (pinned)
+```js
+// src/ship/ship.js
+const ship = new Ship({ parts = [], seed });
+ship.controls   // written by the player: { throttle: 0..1, pitch: -1..1, yaw: -1..1, cooling: bool, stabiliser: bool, charge: bool }
+ship.step(dt, surroundings)   // surroundings come from Flight
+ship.readings   // all 0..1 unless noted: skin, core, fuel, fuelFlow, bus, load, charge, hull, stress, shake, finGlow; rangeLy (light-years); rangeHomeLy
+ship.warnings   // { heat, power, fuel, hull }: 'ok' | 'watch' | 'bad'
+ship.on(event, fn)   // returns an unsubscribe. 'creak','sag','charged','tripped','scorched','warning'
+ship.save() / Ship.load(data)
+
+// src/world/flight.js
+const flight = new Flight({ ship, stars, seed });
+flight.step(dt)      // steps the ship too
+flight.phase         // 'cruise' | 'jumping' | 'towed'
+flight.phaseT        // 0..1 through a jump or tow
+flight.system        // where we are: { id, name, ly, facts, companions }
+flight.target        // the chosen system, or null
+flight.choose(id)    // false if out of reach
+flight.reach()       // every system in range: [{ id, name, ly, there: 'return' | 'skim' }]
+flight.pullLever()   // jumps if chosen, lined up and charged; otherwise returns the reason as a short id
+flight.goHome()      // same, for the one long jump home
+flight.offTarget     // degrees between heading and target; null without one
+flight.view          // for the renderer, plain numbers:
+// { origin: [x,y,z] ly, heading: quaternion [x,y,z,w], star: { direction: [x,y,z], distance (in star radii), facts },
+//   companions: [same], speed: 0..1, flare: 0..1, phase, phaseT, from, to, seed }
+flight.on(event, fn) // 'arrived','departed','flareWarning','flare','clear','home'
+```
+Axes match `src/sky/coords.js`. Near-star distances are compressed for play; say how in a comment.
+
+## Prove
+- A scripted timid pilot, a good pilot and a greedy pilot, at Sirius, Barnard's Star and UV Ceti: timid gets little fuel, good gets a full tank, greedy trips. Print the numbers.
+- The best distance differs between stars and between a cool and a hot arrival.
+- Core peaks measurably after pull-away.
+- Same seed, same run. Save and load round-trips. Star counts by range match the plan.
+
+**Out:** graphics, sound, photographs, money.

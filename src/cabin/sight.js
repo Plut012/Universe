@@ -60,10 +60,11 @@ export function buildSight({ look, stage, flight, pilot }) {
   const put = (mesh, [x, y, z], turn = 0) => { mesh.position.set(x, y, z).multiplyScalar(FAR / Math.hypot(x, y, z)); mesh.up.set(0, 1, 0); mesh.lookAt(root.position); mesh.rotateZ(turn); };
   // The star itself is only pointed out while there is something to go down for.
   const seeking = ({ next, r }) => (next ? next.id === 'approach' || next.id === 'edge' : r.fuel < 0.6);
+  let pointing = 0;
   const shown = { ring: 0, bars: 0 };
   return {
     /** Where things are on the glass, for tools and tests. */
-    read: () => ({ mark: mark.visible, arrow: arrow.visible, called, locked: locked.visible, bars: bars.visible, ringAt: nose.toArray() }),
+    read: () => ({ mark: mark.visible, arrow: arrow.visible, called, locked: locked.visible, bars: bars.visible, ringAt: nose.toArray(), pointing: arrow.visible ? Math.cos(pointing) : 0 }), // pointing: -1 left, 1 right
     update(dt, s) {
       root.position.copy(stage.camera.position);
       root.updateMatrixWorld();
@@ -88,7 +89,7 @@ export function buildSight({ look, stage, flight, pilot }) {
       if (mark.visible) { put(mark, to.toArray()); mark.material.opacity = power; }
       if (arrow.visible) {
         // Which way round to turn, seen from the nose: right and up of it.
-        const up = [0, Math.cos(Math.asin(dir[1])), dir[1]], y = to.x * up[0] + to.y * up[1] + to.z * up[2], turn = Math.atan2(y, to.x);
+        const up = [0, Math.cos(Math.asin(dir[1])), dir[1]], y = to.x * up[0] + to.y * up[1] + to.z * up[2], turn = pointing = Math.atan2(y, to.x);
         put(arrow, [dir[0] + Math.cos(turn) * 0.045, dir[1] + Math.sin(turn) * 0.045, dir[2]], turn);
         put(name, [dir[0], dir[1] - 0.115, dir[2]]);
         arrow.material.opacity = name.material.opacity = power * (s.calm ? 1 : 0.8 + 0.2 * Math.sin(s.t * 5));

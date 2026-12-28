@@ -16,9 +16,9 @@ export class ShipSound {
     this.under = sound.voice({ kind: 'sine', pitch: 38, parts: [1, 1.01] });
     this.drive = sound.voice({ kind: 'triangle', pitch: 80, parts: [1, 1.498, 2.01], tremble: [5.2, 9], filter: ['lowpass', 620, 0.5] });
     this.engine = sound.voice({ kind: 'hiss', filter: ['lowpass', 90, 0.5] });
-    this.gas = sound.voice({ kind: 'hiss', filter: ['bandpass', 320, 0.45] });
+    this.gas = sound.voice({ kind: 'hiss', filter: ['lowpass', 260, 0.7] });
     this.groan = sound.voice({ kind: 'sawtooth', pitch: 41, parts: [1, 1.034], tremble: [0.7, 30], filter: ['lowpass', 120, 1.2] });
-    this.rush = sound.voice({ kind: 'hiss', filter: ['bandpass', 200, 0.6] });
+    this.rush = sound.voice({ kind: 'hiss', filter: ['lowpass', 150, 0.9] });
     this.hush = 0; // 1 just after a jump: everything drops away, then comes back
     this.wait = { gong: 0, tick: 0, crackle: 0 };
     this.skin = ship.readings.skin;
@@ -71,15 +71,15 @@ export class ShipSound {
     this.was = now;
 
     this.hum.set((0.09 + 0.05 * r.load) * (0.35 + 0.65 * bus) * open, { pitch: 52 * sag });
-    this.under.set(0.1 * open, { pitch: 38 * sag });
+    this.under.set(0.05 * open, { pitch: 38 * sag });
     const charging = c.charge ? 1 : 0;
     this.drive.set(clamp(r.charge * 1.4) * (0.035 + 0.05 * charging) * open, { pitch: (78 + 118 * r.charge ** 1.3) * sag, cut: 260 + 420 * r.charge });
     this.engine.set(ship.throttle * 0.34 * open, { cut: 70 + 190 * ship.throttle });
     const rushing = clamp(r.fuelFlow * 1.6 + r.shake * 0.45 * (flight.skim.close)) * (0.4 + 0.6 * view.speed);
-    this.gas.set(jumping ? 0 : rushing * 0.42 * open, { cut: 210 + 520 * clamp(r.fuelFlow * 1.2) });
+    this.gas.set(jumping ? 0 : rushing * 1.05 * open, { cut: 240 + 380 * clamp(r.fuelFlow * 1.2) });
     this.groan.set(clamp((r.stress - 0.35) * 1.6) * 0.1 * open, { pitch: 38 + 9 * r.stress });
     const go = jumping ? Math.sin(Math.PI * clamp(flight.phaseT * 1.02)) ** 0.5 : 0;
-    this.rush.set(go * 0.4, { cut: 130 + 520 * go });
+    this.rush.set(go * 0.7, { cut: 110 + 460 * go });
 
     // Before a flare, the wireless crackles.
     if (flight.flare > 0 && flight.flare < 0.3 && wait.crackle <= 0) {

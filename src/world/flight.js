@@ -58,7 +58,7 @@ export class Flight {
     this.flare = 0;
     this.riding = { close: 0, above: null, height: Infinity }; // see `skim`
     this.heading = [0, 0, 0, 1];
-    this.#enter(this.systems.get(HOME), [0, 0, 1], 0);
+    this.#enter(this.systems.get(HOME), [0.39, 0.02, -0.92], 0); // the Sun ahead, and Orion to the left of it
     ship.on('tripped', () => { this.thrown = tuning.flight.thrownSeconds; });
   }
 
@@ -152,7 +152,7 @@ export class Flight {
     const wanted = [0, 1].map((i) => steer[i] * t.turnRate + loose * 0.5 * wander(this.#time, this.seed, 5 + i)), idle = steer.map((v) => clamp(1 - Math.abs(v) * 8));
     // The keel finds the star: a slow roll, until it is underneath.
     const lean = Math.atan2(below[0], -below[1]);
-    wanted.push(held ? clamp(lean, -t.rollRate, t.rollRate) * close * (below[0] ** 2 + below[1] ** 2) : 0);
+    wanted.push(held ? clamp(lean, -t.rollRate, t.rollRate) * close * clamp(6 * (below[0] ** 2 + below[1] ** 2)) : 0); // straight down there is no telling which way is under
     // Hands off, she settles: on to the edge of the star when low, on to her target when far out. It
     // only takes up the last few degrees, and any touch on the stick is stronger.
     if (held) {
@@ -190,7 +190,9 @@ export class Flight {
     // The nose goes round with the horizon, and up or down with the edge as it swells or shrinks.
     // Her own drift is what keeps this from being perfect; the stabiliser takes most of it out.
     const now = this.#keel(), carry = close * (0.9 + 0.1 * ship.steadiness);
-    this.heading = spun(swing(up, unit(between(up, now.up, carry))), this.heading);
+    const round = swing(up, unit(between(up, now.up, carry)));
+    this.heading = spun(round, this.heading);
+    this.velocity = turned(this.velocity, round); // or she would fly off the curve as fast as it falls away
     const sideways = cross(ahead, now.up);
     if (size(sideways) > 1e-3) this.heading = spun(about(unit(sideways), clamp((now.edge - edge) * carry, -dt, dt)), this.heading);
     this.heading = unitQuaternion(this.heading);

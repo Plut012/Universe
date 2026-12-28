@@ -216,7 +216,9 @@ export class Ship {
   }
 
   static load(data) {
-    const { parts, seed, dice, state, controls } = structuredClone(data), ship = new Ship({ parts, seed });
+    const { parts, seed, dice, state, controls } = structuredClone(data);
+    if (!state || !controls || !Number.isInteger(dice)) throw new Error('The saved ship is not all there');
+    const ship = new Ship({ parts, seed });
     ship.dice.state = dice;
     Object.assign(ship.state, state);
     Object.assign(ship.controls, controls);

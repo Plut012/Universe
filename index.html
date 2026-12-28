@@ -10,6 +10,7 @@
 </head>
 <body class="game">
 <main id="cabin"></main>
+<p class="warming" id="warming">Warming up</p>
 <button type="button" class="show" id="menu" aria-expanded="false" aria-controls="drawer">Menu</button>
 <aside class="drawer" id="drawer" aria-label="Menu" hidden>
   <h2>Keys</h2>
@@ -30,6 +31,7 @@ const $ = (id) => document.getElementById(id);
 try {
   const game = await open($('cabin')), { habits } = game;
   globalThis.game = game; // for the console and for tools
+  $('warming').remove();
   for (const [key, does] of KEYS) $('keys').append(Object.assign(document.createElement('dt'), { textContent: key }), Object.assign(document.createElement('dd'), { textContent: does }));
   fillDrawer($('tune'), GAME_SLIDERS);
   const menu = (shown) => {
@@ -46,6 +48,7 @@ try {
   // Asked twice, because it cannot be undone.
   $('over').onclick = () => { if ($('over').textContent === 'Start over') $('over').textContent = 'Lose this ship’s log and start again?'; else { game.startOver(); menu(false); } };
 } catch (error) {
+  $('warming')?.remove();
   $('trouble').hidden = false;
   $('trouble').textContent = `The game could not start: ${error.message}`;
   throw error;

@@ -45,10 +45,10 @@ export function game(stage, { saved = null, habits = { sound: true, invert: fals
   const noise = new ShipSound(stage.sound, { ship, flight, parts: cabin.parts });
   pilot.attach(cabin, stage);
   pilot.onSound = () => sound.set(!habits.sound);
-  // Browsers allow sound only after a press or a key.
-  const wake = () => { if (habits.sound && !stage.sound.on) stage.sound.setOn(true); };
+  // Browsers allow sound only after a press or a key; for a finger, only once it is lifted.
+  const wake = () => { if (habits.sound && !stage.sound.on && (navigator.userActivation?.isActive ?? true)) stage.sound.setOn(true); }, WAKING = ['pointerdown', 'pointerup', 'keydown'];
   const hidden = () => { if (document.hidden) { save(); stage.sound.context?.suspend(); } else if (stage.sound.on) stage.sound.context?.resume(); };
-  addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
+  for (const type of WAKING) addEventListener(type, wake, true);
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', hidden);
   const off = [flight.on('departed', save), flight.on('arrived', save), ship.on('tripped', save)];
 
@@ -69,7 +69,7 @@ export function game(stage, { saved = null, habits = { sound: true, invert: fals
   };
   cabin.dispose = () => {
     save();
-    removeEventListener('pointerdown', wake, true); removeEventListener('keydown', wake, true);
+    for (const type of WAKING) removeEventListener(type, wake, true);
     removeEventListener('pagehide', save); document.removeEventListener('visibilitychange', hidden);
     for (const f of off) f();
     noise.dispose(); guide.dispose(); pilot.dispose(); dispose();

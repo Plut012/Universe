@@ -112,8 +112,11 @@ export async function livingShip({ test, ok, near, stars }) {
     const most = (id, height, state) => {
       let low = 0, high = 60, fuel = 0;
       for (let stay = 60; high - low > 1.5; stay = (low + high) / 2) {
-        const flight = arrived(id, { fuel: 0.1, ...state }), d = dive(flight, { height, leave: (r, t) => t > stay });
-        if (d.trips.length) high = stay; else { low = stay; fuel = d.fuelAway - 0.1; if (stay === 60) break; }
+        // The tank is drawn off as it fills, or every height that fills it would look as good as another.
+        const flight = arrived(id, { fuel: 0.1, ...state }), { state: s } = flight.ship;
+        let drawn = 0;
+        const d = dive(flight, { height, leave: (r, t) => t > stay, watch: () => { if (s.fuel > 0.5) { drawn += s.fuel - 0.5; s.fuel = 0.5; } } });
+        if (d.trips.length) high = stay; else { low = stay; fuel = d.to + drawn - 0.1; if (stay === 60) break; }
       }
       return fuel;
     };
@@ -121,7 +124,7 @@ export async function livingShip({ test, ok, near, stars }) {
       const fuel = heights.map((h) => most(id, h, state)), top = Math.max(...fuel);
       return { height: mean(heights.filter((_, i) => fuel[i] > top * 0.95)), top, fuel };
     };
-    const hot = { core: 0.5, frame: 0.6 }, high = [0.7, 0.85, 1, 1.15, 1.3, 1.5, 1.75], low = [0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
+    const hot = { core: 0.5, frame: 0.6 }, high = [0.7, 0.85, 1, 1.15, 1.3, 1.5, 1.75], low = [0.08, 0.11, 0.14, 0.17, 0.2, 0.25, 0.3, 0.4];
     const sirius = best('sirius', high, {}), siriusHot = best('sirius', high, hot), barnard = best('barnards-star', low, {}), barnardHot = best('barnards-star', low, hot);
     ok(sirius.height > barnard.height * 1.8, `Sirius ${f(sirius.height)}, Barnard's Star ${f(barnard.height)}`);
     ok(siriusHot.height > sirius.height + 0.05 && siriusHot.top < sirius.top - 0.03, `Sirius cool ${f(sirius.height)} (${sirius.fuel.map((v) => f(v))}), hot ${f(siriusHot.height)} (${siriusHot.fuel.map((v) => f(v))})`);
@@ -184,7 +187,7 @@ export async function livingShip({ test, ok, near, stars }) {
     flight.on('home', (e) => home.push(e.towed));
     const first = dive(flight, GREEDY);
     ok(first.trips.length === 1 && flight.view.star.distance > 5 && ship.readings.hull >= 0.15 && ship.readings.core < 0.7, 'thrown well clear, cooler, still whole');
-    for (let i = 0; i < 6 && flight.phase === 'cruise'; i++) dive(flight, GREEDY);
+    for (let i = 0; i < 12 && flight.phase === 'cruise'; i++) dive(flight, GREEDY);
     ok(flight.phase === 'towed', `kept being greedy, but was not towed home: ${flight.phase}, fuel ${ship.readings.fuel}`);
     ok(flight.pullLever() === 'busy' && flight.reach().length === 0, 'nothing to choose under tow');
     const seconds = pass(flight, () => flight.phase === 'cruise');

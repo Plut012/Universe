@@ -18,4 +18,7 @@
 - Keep slow commands short: split independent parts and run them at the same time in one call, without overloading the machine. A script you write to check something should finish in about a minute. Run every check you normally would.
 - Temporary files go in `/tmp/claude-1001/s/977916750719/scratchpad/<task>/`.
 
-**Commits** end with: `Co-Authored-By: Claude <model name> <noreply@anthropic.com>`. Never push. No names, emails or project details in any outside request.
+**Commits** end with these two lines:
+`Co-Authored-By: Claude <model name> <noreply@anthropic.com>`
+`Claude-Session: https://claude.ai/code/session_012VApsUNXjVUnsnNxcJnYRw`
+ Never push. No names, emails or project details in any outside request.

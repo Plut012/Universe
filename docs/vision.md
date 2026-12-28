@@ -29,7 +29,7 @@ If a trip goes badly you lose that trip's plates, never the ship or its parts.
 - **If it's lit, you can go.** Amber: there and back. Red: you must skim to get home. Unlit: not yet.
 - Your range is a brass ring. A better drive physically widens it.
 - One paper card says what is wanted next. Follow it or ignore it.
-- The real sky is the level ladder. In the HYG catalogue the Sun has 1 star within 5 light-years, 2 within 7, 6 within 9, 20 within 12 and 46 within 16.
+- The real sky is the level ladder. In the HYG catalogue the Sun has 1 star within 5 light-years, 2 within 7, 6 within 9, 19 within 12 and 45 within 16 (Proxima counts as part of Alpha Centauri).
 
 ## The cockpit: look left, forward and right
 What each side holds:

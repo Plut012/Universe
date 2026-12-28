@@ -10,6 +10,8 @@ Read `conventions.md` with every task.
 
 **GATE 1: the dive.** Start at the Sun, jump to any of the six nearest systems, skim, pull away, come home. It works when the dive at Sirius is tense, Sirius and Barnard's Star feel like different places, and you go again without being asked.
 
+Before range grows past 12 ly, check the catalogue distances of HIP 58910, 83609, 82724 and 82725: they look wrong.
+
 After gate 1, in outline only, to be written once it has been played:
 - The photograph: plates of the sky from there, spoiled by heat and drift.
 - The card, pay and parts: every upgrade seen and felt, the ring widening.

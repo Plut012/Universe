@@ -170,7 +170,7 @@ export class Flight {
     this.heading = spun(this.heading, [this.turning[0] * dt * 0.5, -this.turning[1] * dt * 0.5, this.turning[2] * dt * 0.5, 1]);
 
     // Thrust against drag, gravity, and gusts in the gas. Far out she keeps her station by herself.
-    const force = (t.thrust * ship.throttle) / ship.mass, weight = 1 / (1 + (here.height / 5) ** 6);
+    const force = (t.thrust * ship.throttle) / ship.mass, weight = 1 / (1 + (here.height / 3) ** 8);
     const hold = Math.asin(Math.min(0.9, (here.gravity * weight) / Math.max(force, 1e-6)));
     let push = times(this.#driven(drivenAngle(nose, edge, hold, close), ahead, down), force);
     push = plus(push, this.velocity, -t.drag);

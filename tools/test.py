@@ -62,7 +62,7 @@ SABOTAGE = [
     ("lamps ignore the bus", "src/cabin/cabin.js", "power += (fed * gutter - power)", "power += (1 - power)", "dims with the bus"),
     ("the star is never rolled underneath", "src/world/flight.js", "wanted.push(held ? clamp(lean,", "wanted.push(held ? 0 * clamp(lean,", "under the keel"),
     ("the drive does not lean on the star", "src/world/flight.js", "return nose + (QUARTER + climb - nose) * close;", "return nose;", "holds her height"),
-    ("the nose is not carried round", "src/world/flight.js", "    this.heading = spun(round, this.heading);\n", "", "in the forward glass"),
+    ("the nose is not carried round", "src/world/flight.js", "    this.heading = spun(round, this.heading);\n", "", "holds her height"),
     ("no settling on the target", "src/world/flight.js", "pull = t.settle *", "pull = 0 *", "settles on it"),
     ("a saved flight forgets its chances", "src/world/flight.js", "    flight.dice.state = d.dice;\n", "", "exactly as it was"),
     ("a spoiled save is believed", "src/ship/ship.js", "if (!state || !controls || !Number.isInteger(dice))", "if (false)", "spoiled save"),

@@ -69,6 +69,9 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     const far = over('sirius', 9, { above: 40, roll: 90 });
     pass(far, (t) => t > 5);
     near(roll(far), roll(over('sirius', 9, { above: 40, roll: 90 })), 12, 'roll after five seconds far out');
+    // Left alone where a jump puts her, she is still there after ten minutes.
+    const left = at('sirius'); pass(left, (t) => t > 10); const parked = left.view.star.distance; pass(left, (t) => t > 600, () => {}, 700);
+    near(left.view.star.distance, parked, 0.4, 'radii from Sirius after ten minutes with nobody at the stick');
     return `upright in ${f(seconds, 1)} s, never faster than ${f(fastest, 0)}° a second`;
   });
 
@@ -87,6 +90,17 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       ok(held > 0.75 && held < 1.3, lines.at(-1));
       ok(under < 0.85 && up > 1.25, lines.at(-1));
     }
+    // It is the keel that carries her nose round, not the settling: without that, it still keeps to the edge.
+    const was = tuning.flight.settle;
+    tuning.flight.settle = 0;
+    try {
+      const flight = over('sirius', 2.1, { state: { fuel: 0.4 } });
+      Object.assign(flight.ship.controls, { throttle: 0.75, stabiliser: true });
+      let round = 0, last = unit(flight.at), off = 0;
+      pass(flight, (t) => t > 12, () => { const now = unit(flight.at); round += Math.acos(Math.min(1, dot(now, last))) / RAD; last = now; off = Math.max(off, Math.abs(flight.skim.above)); });
+      ok(round > 60 && off < 12, `flew ${f(round, 0)}° round the star with the nose up to ${f(off, 0)}° from its edge`);
+      lines.push(`with no settling, ${f(round, 0)}° round Sirius and never more than ${f(off, 0)}° from its edge`);
+    } finally { tuning.flight.settle = was; }
     return lines.join('\n      ');
   });
 
@@ -188,6 +202,9 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     ok(b.has('flare'), `a gathering flare: ${[...b]}`);
     const dry = at('wolf-359', { fuel: 0 }), c = seen({ ship: dry.ship, flight: dry }, (look) => pass(dry, () => dry.system.id === 'sun', () => look()));
     ok(c.has('tow'), `a tow: ${[...c]}`);
+    // Home with a tank too empty to go anywhere: the Sun is a star like any other.
+    const empty = at('sun', { fuel: 0.2 }), d = seen({ ship: empty.ship, flight: empty }, (look) => { look(); dive(empty, { ...GOOD, watch: () => look() }); pass(empty, (t) => t > 25, () => look()); });
+    ok(d.has('approach') && d.has('skim') && d.has('pick'), `low on fuel at home: ${[...d]}`);
   });
 
   // --- The real game, by real events -----------------------------------------------------------------------
@@ -325,6 +342,9 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     const n = noseInCabin();
     near(D(Math.asin(n[1])), tuning.cabin.seatDegrees, 1e-6, 'the nose, degrees above the seat’s line of sight');
     ok(glassShows(n), 'the ring must be on the glass');
+    flight.turning = [0, 0, 0];
+    const ahead = fromSeat(turned([0, 0, -1], flight.heading), seatView(flight.view));
+    ok(dot(ahead, n) > 0.99999, `the ring is not where the nose is: nose at ${ahead.map((v) => f(v))}, ring at ${n.map((v) => f(v))}`);
   });
 
   await test('Ten jumps and ten more leave nothing behind, nobody comes out at a star flat out, and leaving the game frees everything', () => {
@@ -365,20 +385,21 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       for (let t = 0; t < seconds - 0.05; t += 0.1) context.suspend(t).then(() => { each(t, flight); flight.step(0.1); noise.update(0.1); context.resume(); });
       const d = (await context.startRendering()).getChannelData(0).subarray(RATE); // the first second is everything fading up
       noise.dispose();
-      let peak = 0, sum = 0, high = 0, low1 = 0, low2 = 0, ups = 0;
+      let peak = 0, sum = 0, high = 0, low1 = 0, low2 = 0;
       const k = 1 - Math.exp((-2 * Math.PI * 2000) / RATE);
       for (let i = 0; i < d.length; i++) {
         peak = Math.max(peak, Math.abs(d[i])); sum += d[i] ** 2;
         low1 += (d[i] - low1) * k; low2 += (low1 - low2) * k; high += (d[i] - low2) ** 2;
-        if (i && d[i - 1] < 0 && d[i] >= 0) ups++;
       }
-      return { peak, loud: Math.sqrt(sum / d.length), high: high / (sum || 1), pitch: (ups * RATE) / d.length };
+      /** How much of the sound is a tone of about this pitch. */
+      const tone = (hz) => { let most = 0; for (let at = hz - 1; at <= hz + 1; at += 0.25) { let re = 0, im = 0; for (let i = 0; i < d.length; i++) { const a = (2 * Math.PI * at * i) / RATE; re += d[i] * Math.cos(a); im += d[i] * Math.sin(a); } most = Math.max(most, re * re + im * im); } return most / (sum || 1) / d.length; };
+      return { peak, loud: Math.sqrt(sum / d.length), high: high / (sum || 1), tone };
     }
     const says = {}, note = (name, h) => { says[name] = h; ok(h.peak < 0.98, `${name} clips: ${h.peak}`); ok(h.high < 0.12, `${name}: ${f(100 * h.high)}% of its energy is above 2,000 Hz`); return h; };
     const rest = note('at rest', await heard(at('sun'), 5));
     ok(rest.loud > 0.01, `at rest there should be a hum: ${f(rest.loud, 4)}`);
     const flat = at('sun'); const sagged = note('sagging', await heard(flat, 5, () => { flat.ship.state.battery = 0.12; }));
-    ok(sagged.pitch < rest.pitch * 0.93, `a sagging bus should drag the hum down: ${f(rest.pitch, 0)} Hz to ${f(sagged.pitch, 0)}`);
+    ok(rest.tone(52) > 0.05 && sagged.tone(52) < rest.tone(52) * 0.2, `a sagging bus should drag the hum down off its 52 Hz: ${f(rest.tone(52), 3)} of the sound, then ${f(sagged.tone(52), 3)}`);
     const charging = at('sun'); charging.ship.controls.charge = true;
     ok(note('charging', await heard(charging, 8)).loud > rest.loud * 1.1, 'charging should be louder than rest');
     const low = at('sirius'); const skim = over('sirius', 1.9, { above: -3 }); Object.assign(skim.ship.controls, { throttle: 0.8 });

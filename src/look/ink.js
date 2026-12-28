@@ -12,7 +12,7 @@ uniform float uWeight;
 uniform vec3 uInk;
 varying vec2 vUv;
 ${NOISE}
-vec4 surface(vec2 uv) { vec4 s = texture2D(uSurface, uv); if (s.z < .02) s.w = 60.; return s; }
+vec4 surface(vec2 uv) { vec4 s = textureLod(uSurface, uv, 0.); if (s.z < .02) s.w = 60.; return s; }
 void main() {
   vec4 paint = texture2D(uPaint, vUv);
   // Most of the cabin is flat paint. Four looks round say so, and nothing more need be asked of it.

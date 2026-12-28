@@ -38,6 +38,13 @@ export const SPACE_SLIDERS = [
   ['space.streak', 'Star streaks in a jump', 0, 8, 0.2],
   ['space.rush', 'Jump tunnel speed', 0.5, 5, 0.1],
 ];
+export const CABIN_SLIDERS = [
+  ['cabin.lookDegrees', 'Looking aside (degrees)', 40, 75, 1],
+  ['cabin.domeLight', 'Cabin lamp', 0, 1.5, 0.05],
+  ['cabin.shake', 'Cabin shake', 0, 3, 0.1],
+  ['cabin.needleTremble', 'Needle tremble', 0, 0.2, 0.005],
+  ['cabin.chartLy', 'Chart rim (light-years)', 10, 20, 1],
+];
 /** Where a key such as 'ship.gasHeat' lives now. Looked up each time, because Reset replaces the groups. */
 function place(key) {
   const path = key.split('.'), last = path.pop();
@@ -47,7 +54,7 @@ const read = (key) => { const [at, last] = place(key); return at[last]; };
 const write = (key, value) => { const [at, last] = place(key); at[last] = value; };
 const original = structuredClone(tuning);
 
-export function fillDrawer(drawer, sliders = [...SLIDERS, ...SHIP_SLIDERS, ...SPACE_SLIDERS]) {
+export function fillDrawer(drawer, sliders = [...SLIDERS, ...SHIP_SLIDERS, ...SPACE_SLIDERS, ...CABIN_SLIDERS]) {
   const inputs = sliders.map(([key, title, min, max, step]) => {
     const label = document.createElement('label'), value = document.createElement('output');
     const input = Object.assign(document.createElement('input'), { type: 'range', min, max, step, value: read(key) });

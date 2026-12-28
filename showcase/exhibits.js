@@ -3,7 +3,7 @@ import { longWave } from '../src/cockpits/long-wave.js';
 import { starSight } from '../src/cockpits/star-sight.js';
 import { prism } from '../src/cockpits/prism.js';
 import { spaceBench } from './space-exhibit.js';
-import { cabinExhibit, chartExhibit } from './cabin-exhibit.js';
+import { cabinExhibit, chartExhibit, shipExhibit } from './cabin-exhibit.js';
 
 export const exhibits = [
   { id: 'long-wave', title: 'Long Wave', make: longWave, notice: 'Notice: does turning the knob feel good with nothing else happening?' },
@@ -12,4 +12,5 @@ export const exhibits = [
   { id: 'space', title: 'Space', make: spaceBench, notice: 'Notice: could you ever mistake Barnard’s Star for Sirius? Scrub the distance, set off a flare, jump.' },
   { id: 'cabin', title: 'The cabin', make: cabinExhibit, notice: 'Notice: glancing forward, can you tell where you can go and whether the ship is all right? Q and E look left and right.' },
   { id: 'chart', title: 'The chart', make: chartExhibit, notice: 'Notice: is it plain which stars you can reach, at 5 light-years and at 16?' },
+  { id: 'ship', title: 'The ship outside', make: shipExhibit, notice: 'Notice: the cabin with the painted outside behind the glass. Does the star light the cabin from where it truly is?' },
 ];

@@ -49,6 +49,9 @@ Everything seen through the windows, from `src/space/`, drawn from a true `fligh
 - **Tune:** glare, heat shimmer, sparks of gas, star streaks and tunnel speed, in the drawer.
 - **Honesty:** star places, sizes, colours and companions are true; the face of each star, the corona and the tunnel are painted. `src/space/star-look.js` says which is which.
 
+## The ship outside (`#ship`)
+The cabin of `#cabin`, in the same five states, with the outside of `#space` behind the glass and lighting the cabin. **Notice:** does the star light the cabin from where it truly is, and can you see enough of it from the seat?
+
 ## The page
 - One quiet strip switches between the three, gives the one line to notice, and offers restart. It stays out of the way, can be hidden, and is plainly not part of the ship.
 - Each exhibit has its own link (`#long-wave`, `#star-sight`, `#prism`) and is one entry in a list.

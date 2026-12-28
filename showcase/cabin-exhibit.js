@@ -2,6 +2,7 @@
 // plainly not part of the ship, and takes it away again when you leave.
 import { makeCabin } from '../src/cabin/cabin.js';
 import { plainSpace } from '../src/cabin/plain-space.js';
+import { makeSpace } from '../src/space/space.js';
 import { Flight } from '../src/world/flight.js';
 import { Ship } from '../src/ship/ship.js';
 import { tuning } from '../src/tuning.js';
@@ -21,10 +22,12 @@ const button = (text, onclick, title = '') => Object.assign(document.createEleme
 const words = (text) => Object.assign(document.createElement('p'), { textContent: text });
 
 /** Seats a cabin on a simulation and keeps both running. `sim` is { ship, flight, step, log }. */
-function seat(stage, sim, tidy = () => {}) {
-  const sky = plainSpace(stage.stars), cabin = makeCabin(stage, { ship: sim.ship, flight: sim.flight, sky, log: sim.log });
+function seat(stage, sim, tidy = () => {}, real = false) {
+  // `real` puts the painted outside of src/space/ behind the glass, and lets it light the cabin.
+  const sky = real ? makeSpace(stage.renderer, stage.stars) : plainSpace(stage.stars);
+  const cabin = makeCabin(stage, { ship: sim.ship, flight: sim.flight, sky, log: sim.log, light: real ? () => sky.light : null });
   const update = cabin.update, dispose = cabin.dispose;
-  cabin.update = (dt, t) => { sim.step(dt); sky.update(dt, sim.flight.view); return update(dt, t); };
+  cabin.update = (dt, t) => { sim.step(dt); sky.calm = stage.calm.matches; sky.update(dt, sim.flight.view); return update(dt, t); };
   cabin.dispose = () => { tidy(); dispose(); };
   cabin.sim = sim;
   return cabin;
@@ -34,12 +37,12 @@ function seat(stage, sim, tidy = () => {}) {
 export function cabinExhibit(stage, options = {}) {
   const state = STATES.find((s) => s.id === (options.state ?? remembered.state)) ?? STATES[0];
   const sim = state.make(stage.stars), off = [];
-  const again = (change) => { Object.assign(remembered, change); stage.enter(cabinExhibit); };
+  const real = !!options.real, again = (change) => { Object.assign(remembered, change); stage.enter((s) => cabinExhibit(s, { real })); };
   const bar = options.bare ? null : strip(
     ...STATES.map((s) => { const b = button(s.title, () => again({ state: s.id })); if (s === state) b.style.boxShadow = 'inset 0 -3px #23201c'; return b; }),
     words(sim.live ? 'Live: click a lit star, steer with W A S D, charge, pull the lever.' : `A real flight, recorded: ${sim.seconds.toFixed(0)} s, looping.`),
     button('◀ Left', () => turn(1), 'Q'), button('Forward', () => turn(0)), button('Right ▶', () => turn(-1), 'E'));
-  const cabin = seat(stage, sim, () => { bar?.remove(); off.forEach((f) => f()); });
+  const cabin = seat(stage, sim, () => { bar?.remove(); off.forEach((f) => f()); }, real);
   const turn = (way) => { const now = { left: 1, forward: 0, right: -1 }[cabin.looking], to = way === 0 ? 0 : Math.max(-1, Math.min(1, now + way)); remembered.gaze = ['right', 'forward', 'left'][to + 1]; cabin.look(remembered.gaze); };
   cabin.look(options.gaze ?? remembered.gaze, true);
   const key = (e, down) => {
@@ -53,6 +56,9 @@ export function cabinExhibit(stage, options = {}) {
   off.push(() => { removeEventListener('keydown', down); removeEventListener('keyup', up); });
   return cabin;
 }
+
+/** `#ship`: the same cabin and the same five states, with the real outside behind the glass. */
+export const shipExhibit = (stage, options = {}) => cabinExhibit(stage, { ...options, real: true });
 
 /** `#chart`: lean in on the glass and slide the ship's range from 5 to 16 light-years. */
 export function chartExhibit(stage, options = {}) {

@@ -47,6 +47,7 @@ const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
  *   darkening how far the face darkens towards its edge
  *   cells     how strongly the seams between [large, middle, fine] cells are drawn
  *   islands   how strongly the middles of cells stand out bright
+ *   edgeInk   how strongly its edge is inked: a fierce star's edge is lost in its own light
  *   spots     how much of the face dark spots take
  *   halo      the three flat bands of light round it, inner first; haze is the stipple beyond them
  *   reach     how far those bands stand off, in radii
@@ -63,10 +64,11 @@ export function lookFor(facts) {
   const lit = clamp((fierce - 0.1) / 0.4);
   return {
     ...p, kelvin, fierce,
-    level: along([[0, 2.45], [0.56, 2.1], [1, 2.55]], fierce),
-    darkening: along([[0, 2.3], [0.56, 1.5], [1, 1.3]], fierce),
-    cells: dwarf ? [0, 0, 0] : [along([[0, 0.75], [0.56, 0.3], [1, 0.1]], fierce), along([[0, 0.9], [0.56, 0.25], [1, 0.5]], fierce), along([[0, 0.35], [0.56, 0.3], [0.8, 0]], fierce)],
-    islands: dwarf ? 0 : along([[0, 0.55], [0.56, 1], [1, 1]], fierce),
+    level: along([[0, 2.45], [0.56, 2.1], [0.8, 2.6], [1, 3.05]], fierce),
+    darkening: along([[0, 2.3], [0.56, 1.5], [1, 0.75]], fierce),
+    cells: dwarf ? [0, 0, 0] : [along([[0, 0.75], [0.56, 0.3], [1, 0.25]], fierce), along([[0, 0.9], [0.56, 0.25], [1, 0]], fierce), along([[0, 0.35], [0.56, 0.3], [1, 0.9]], fierce)],
+    islands: dwarf ? 0 : along([[0, 0.55], [0.56, 1], [0.8, 0.6], [1, 0]], fierce),
+    edgeInk: along([[0, 0.8], [0.56, 0.7], [1, 0]], fierce),
     spots: dwarf ? 0 : clamp(0.55 * ember ** 1.5 + 0.15 * restless),
     boil: mix(0.5, 1.5, fierce),
     halo: [blend(p.limb, blend(p.glow, p.hot, 0.7), lit), blend(p.deep.map((v) => v * 1.3), p.glow, lit), blend(p.deep, blend(p.limb, p.deep, 0.4 * fierce), lit)],

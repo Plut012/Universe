@@ -32,7 +32,7 @@ void main() {
   gl_FragColor = vec4(seam(d * 3.1) * 1.3, seam(d * 8.3 + 5.) * 1.3, seam(d * 23. + 9.) * 1.3, fbm3(d * 2.7 + 3.));
 }`;
 
-export function bakeCells(renderer, size = 1024) {
+export function bakeCells(renderer, size = 512) {
   const scene = new THREE.Scene(), geometry = new THREE.BoxGeometry(2, 2, 2);
   const material = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: RAY_VERTEX, fragmentShader: FRAGMENT });
   scene.add(new THREE.Mesh(geometry, material));

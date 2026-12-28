@@ -46,6 +46,12 @@ SABOTAGE = [
     ("stick reversed", "src/world/flight.js", "-this.turning[1] * dt", "this.turning[1] * dt", "nose"),
     ("chance not from the seed", "src/world/random.js", "constructor(seed = 1) { this.state = seed >>> 0; }", "constructor() { this.state = Math.random() * 1e9 >>> 0; }", "Same seed"),
     ("save forgets the frame's heat", "src/ship/ship.js", "Object.assign(ship.state, state);", "Object.assign(ship.state, state, { frame: 0 });", "save"),
+    ("star drawn the wrong size", "src/space/space.js", "u.uCentre.value.set(...direction).multiplyScalar(distance);", "u.uCentre.value.set(...direction).multiplyScalar(distance * 1.2);", "as wide as its distance"),
+    ("outside ignores the heading", "src/space/space.js", "sky.attitude.copy(heading);", "", "nose turning right"),
+    ("every star painted alike", "src/space/star-look.js", "const kelvin = facts.temperature, p", "const kelvin = 5772, p", "blue-white"),
+    ("cabin light in the sky's frame", "src/space/space.js", "light.direction.set(...lit.b.direction).applyQuaternion(tilt.copy(heading).invert());", "light.direction.set(...lit.b.direction);", "cabin’s own frame"),
+    ("flares gather unseen", "src/space/star.glsl.js", "float build = clamp(uFlare / .3, 0., 1.)", "float build = 0.", "gathering"),
+    ("home looks like anywhere", "src/space/tunnel.js", "const tones = home ? HOME", "const tones = !home ? HOME", "way home"),
 ]
 
 

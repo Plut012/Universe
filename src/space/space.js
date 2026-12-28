@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { Sky } from '../sky/sky.js';
 import { unpack } from '../sky/catalogue.js';
 import { gasDepth } from '../world/near-star.js';
+import { tuning } from '../tuning.js';
 import { bakeCells, RAY_VERTEX } from './cells.js';
 import { Flames } from './flames.js';
 import { lookFor } from './star-look.js';
@@ -26,7 +27,9 @@ const NEAR_LY = 0.3; // catalogue stars this close are bodies of the system the 
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-const TURNS = [[0, 0, 0], [1.1, 2.3, 0.7], [2.9, 0.6, 1.9]].map((e) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...e)));
+const TURNS = [[0, 0, 0], [1.1, 2.3, 0.7]].map((e) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...e)));
+const DRIFT = [new THREE.Vector3(0.3, 1, 0.1).normalize(), new THREE.Vector3(-0.5, 0.6, 0.6).normalize()];
+const m4 = new THREE.Matrix4(), drift = new THREE.Matrix4();
 
 /** A number from 0 to 1 that depends only on what it is given. */
 function chance(seed, salt = 0) {
@@ -42,12 +45,12 @@ class Body {
   constructor(cells, scene) {
     const v3 = () => ({ value: new THREE.Vector3() });
     this.uniforms = {
-      uCells: { value: cells.texture }, uSpin: { value: [new THREE.Matrix3(), new THREE.Matrix3(), new THREE.Matrix3()] },
+      uCells: { value: cells.texture }, uSpin: { value: [new THREE.Matrix3(), new THREE.Matrix3()] },
       uCentre: v3(), uHot: v3(), uBody: v3(), uLimb: v3(), uDeep: v3(), uGlow: v3(), uInk: v3(), uFlareAt: { value: new THREE.Vector3(0, 1, 0) },
       uRayU: v3(), uRayV: v3(), uCellWeight: v3(),
       uTime: { value: 0 }, uBoil: { value: 1 }, uLevel: { value: 3 }, uLimbDark: { value: 1 }, uSpots: { value: 0 }, uReach: { value: 1 },
       uVeil: { value: 0 }, uRays: { value: 0 }, uRayLength: { value: 0 }, uRound: { value: 1 }, uShow: { value: 1 }, uCosExtent: { value: -1 },
-      uGasDepth: { value: 0 }, uShimmer: { value: 0 }, uFlare: { value: 0 }, uFlash: { value: 0 }, uGrain: { value: 900 }, uIslands: { value: 0 }, uWash: { value: 0 },
+      uGasDepth: { value: 0 }, uShimmer: { value: 0 }, uFlare: { value: 0 }, uFlash: { value: 0 }, uGrain: { value: 900 }, uIslands: { value: 0 }, uWash: { value: 0 }, uPixel: { value: 0.001 }, uInkEdge: { value: 0.8 }, uClose: { value: 1 },
       uHalo: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uHaze: v3(),
     };
     this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: RAY_VERTEX, fragmentShader: STAR_FRAGMENT,
@@ -72,16 +75,16 @@ class Body {
     look.halo.forEach((c, i) => u.uHalo.value[i].set(...c));
     u.uHaze.value.set(...look.haze);
     Object.entries({ uBoil: look.boil, uLevel: look.level, uLimbDark: look.darkening, uSpots: look.spots, uReach: look.reach, uVeil: look.veil,
-      uRays: look.rays, uRayLength: look.rayLength, uIslands: look.islands }).forEach(([k, v]) => (u[k].value = v));
+      uRays: look.rays, uRayLength: look.rayLength, uIslands: look.islands, uInkEdge: look.edgeInk }).forEach(([k, v]) => (u[k].value = v));
     const salt = nameNumber(facts.name) ^ seed;
     const own = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(chance(salt, 1) * 6.28, chance(salt, 2) * 6.28, chance(salt, 3) * 6.28));
-    TURNS.forEach((turn, i) => u.uSpin.value[i].setFromMatrix4(new THREE.Matrix4().multiplyMatrices(turn, own)));
+    this.own = own;
     this.flames.grow(look, (n) => chance(salt, 100 + n));
     this.flames.uniforms.uOwn.value.setFromMatrix4(own);
     this.flames.uniforms.uInk.value.copy(u.uInk.value);
     this.depth = gasDepth(facts);
     this.flaring = false;
-    this.flash = 0;
+    this.flash = this.struck = 0;
   }
 
   /** Places it for this frame. `pixel` is the angle one pixel covers. Returns how much it dazzles, 0 to 1. */
@@ -91,7 +94,11 @@ class Body {
     u.uCentre.value.set(...direction).multiplyScalar(distance);
     u.uRound.value = round;
     u.uTime.value = time;
+    u.uPixel.value = pixel;
+    // The two layers of cells creep past each other.
+    TURNS.forEach((turn, i) => u.uSpin.value[i].setFromMatrix4(m4.multiplyMatrices(turn, drift.makeRotationAxis(DRIFT[i], time * 0.004 * (i ? -1 : 1))).multiply(this.own)));
     u.uWash.value = look.veil * smooth(2.5, 7, distance);
+    u.uClose.value = mix(0.45, 1, smooth(1.2, 4, distance)) * tuning.space.glare;
     const toCentre = new THREE.Vector3(...direction);
     u.uRayU.value.set(0.3, 1, 0.2).cross(toCentre).normalize();
     u.uRayV.value.crossVectors(toCentre, u.uRayU.value);
@@ -104,19 +111,21 @@ class Body {
     }
     this.flaring = flare > 0;
     const strike = clamp((flare - 0.3) / 0.7);
-    // The white-out leaps with the strike, then sinks to a glare that lasts as long as the flare does.
-    this.flash = Math.max(strike * (calm ? 0.35 : 1), this.flash) * (strike > 0.99 ? Math.exp(-dt / 0.9) : 1);
-    this.flash = flare > 0.3 ? Math.max(this.flash, strike * 0.3) : this.flash * Math.exp(-dt / 0.5);
+    // The white-out leaps with the strike and is gone in a moment; the fire it leaves stays.
+    if (strike > this.struck && strike < 1) this.flash = Math.max(this.flash, strike * (calm ? 0.3 : 1));
+    else this.flash *= Math.exp(-dt / 0.3);
+    this.struck = strike;
     u.uFlare.value = flare;
     u.uFlash.value = this.flash < 0.004 ? 0 : this.flash * Math.exp(-Math.max(0, distance - 1) / 6);
 
     const gas = Math.exp(-Math.max(0, distance - 1) / this.depth);
-    u.uShimmer.value = calm || round > 1 ? 0 : 0.011 * gas;
+    u.uShimmer.value = calm || round > 1 || gas < 0.06 ? 0 : 0.006 * gas * tuning.space.shimmer;
     u.uGasDepth.value = round > 1 || distance * pixel > 0.03 ? 0 : this.depth;
 
     // How far its light reaches across the sky decides whether a small card will do.
     const jet = flare > 0.3 ? 4.5 : 0;
-    const extent = round * (1 + Math.max(look.reach * 2.4, look.reach * 2.6 * Math.log(Math.max(1, look.veil * 40)), look.rayLength * 1.5, jet));
+    const reach = look.reach * tuning.space.glare;
+    const extent = round * (1 + Math.max(reach * 3.1, reach * 1.9 * Math.log(Math.max(1, look.veil * 20)), look.rayLength * 1.5, jet));
     const whole = extent > distance * 0.8 || this.flash > 0.004;
     this.dome.visible = whole;
     this.card.visible = !whole;
@@ -200,7 +209,7 @@ export function makeSpace(renderer, stars) {
         body.flames.mesh.renderOrder = 4 + 2 * order.indexOf(i);
         most = Math.max(most, glare);
         // What it does to the cabin: hotter and nearer is stronger, and a flare floods it.
-        const power = (b.facts.temperature / 5772) ** 1.2 * (b.facts.radius < 0.05 ? 0.02 : 1) / b.distance ** 1.5 + body.flash * 1.5;
+        const power = (b.facts.temperature / 5772) ** 1.5 * (b.facts.radius < 0.05 ? 0.02 : 1) / b.distance ** 1.1 + (body.flash * 1.5 + body.struck * 0.6) * Math.exp(-(b.distance - 1) / 4);
         if (power > best) { best = power; lit = { body, b }; }
       });
       // Eyes adjust: beside a fierce star only the brightest others are left.
@@ -210,7 +219,7 @@ export function makeSpace(renderer, stars) {
       const main = bodies[0], cruising = view.phase === 'cruise';
       const gas = cruising && !space.calm ? Math.exp(-Math.max(0, view.star.distance - 1) / main.depth) : 0;
       at.set(...view.star.direction).multiplyScalar(-view.star.distance);
-      motes.move(at, clamp(gas * 1.6) * (0.3 + 0.7 * view.speed), (view.star.distance - 0.9) * 0.12, dt, main.look);
+      motes.move(at, clamp(gas * 1.6 * (0.3 + 0.7 * view.speed) * tuning.space.sparks), (view.star.distance - 0.9) * 0.12, dt, main.look);
 
       // The jump.
       const travelling = !cruising && !!view.from && !!view.to;
@@ -223,9 +232,9 @@ export function makeSpace(renderer, stars) {
         // Strain, go, and a hard stop: the last of it is over in a blink.
         const held = smooth(0, 0.1, t) * (1 - smooth(0.9, 0.985, t));
         go = towed ? 0 : held;
-        tunnel.show({ way, go, home, dt, pace: space.calm ? 0.1 : towed ? 0.3 : 0.3 + 2.4 * go, hoops: home ? (towed ? 0.8 * held : go) : 0,
+        tunnel.show({ way, go, home, dt, pace: space.calm ? 0.1 : towed ? 0.3 : 0.3 + tuning.space.rush * go, hoops: home ? (towed ? 0.8 * held : go) : 0,
           open: mix(0.07, 0.3, smooth(0.6, 0.95, t)), own: [21, 22, 23, 24].map((k) => chance(view.seed, k)) });
-        sky.starUniforms.uStreak.value.copy(way).multiplyScalar(go * (space.calm ? 0.3 : 3.2));
+        sky.starUniforms.uStreak.value.copy(way).multiplyScalar(go * (space.calm ? 0.3 : tuning.space.streak));
       } else {
         if (travelled && !space.calm) tunnel.pop = 1;
         tunnel.show({ way, go: 0, home: false, dt, pace: 0, hoops: 0, open: 0.3, own: [0, 0, 0, 0] });
@@ -241,7 +250,7 @@ export function makeSpace(renderer, stars) {
       if (lit) {
         light.direction.set(...lit.b.direction).applyQuaternion(tilt.copy(heading).invert());
         light.colour.setRGB(...lit.body.look.body).lerp(new THREE.Color(...lit.body.look.hot), 0.5 + 0.5 * clamp(lit.body.flash));
-        light.strength = clamp(1.6 * best / (1 + best));
+        light.strength = clamp(best ** 0.8);
       }
       if (go * 0.3 > light.strength) {
         light.direction.copy(way).applyQuaternion(tilt.copy(heading).invert());

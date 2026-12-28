@@ -96,6 +96,8 @@ export function spaceBench(stage) {
     const trial = new Flight({ ship: new Ship({ seed: 9 }), stars: stage.stars, seed: 9 }), system = flight.system;
     const way = unit(times(flight.at, -1));
     Object.assign(trial, { system, bodies: flight.bodies, at: times(way, -tuning.flight.arriveDistance), velocity: times(way, 0.06), heading: [...flight.heading], visit: flight.visit });
+    trial.ship.state.fuel = 0.3; // as after a long jump, so there is something to dive for
+    trial.ship.step(1e-3);
     const views = [];
     dive(trial, { ...GOOD, watch: () => views.push(trial.view) });
     playing = { views, t: 0 };
@@ -157,6 +159,8 @@ export function spaceBench(stage) {
     look, sky: space, space, flight,
     view: () => ({ pitch: 0, fov: 45, width: 10, reach: 9, at: [0, 0, 0] }),
     state: () => ({ star: flight.system.id, distance: view.star.distance, phase: view.phase, phaseT: view.phaseT, flare: view.flare, playing: !!playing, jumping,
+      // Where each companion is, in the ship's own frame (-Z ahead).
+      companions: view.companions.map((c) => ({ name: c.facts.name, distance: c.distance, local: new THREE.Vector3(...c.direction).applyQuaternion(new THREE.Quaternion(...view.heading).invert()).toArray() })),
       light: { direction: space.light.direction.toArray(), colour: space.light.colour.toArray(), strength: space.light.strength } }),
     // For tools and tests.
     set(o) { if ('star' in o) go(o.star, o.distance ?? at.distance); Object.assign(at, o); sync(); },
@@ -179,7 +183,12 @@ export function spaceBench(stage) {
         playing.t += dt * 30;
         const i = Math.floor(playing.t), list = playing.views;
         if (i >= list.length - 1) { view = list.at(-1); playing = null; at.distance = view.star.distance; hold(0, true); sync(); }
-        else view = between(list[i], list[i + 1], playing.t - i);
+        else {
+          view = between(list[i], list[i + 1], playing.t - i);
+          // The pilot's nose is where it truly was; dragging turns your head from there.
+          const q = new THREE.Quaternion(...view.heading).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(at.pitch, -at.yaw, 0, 'YXZ')));
+          view.heading = [q.x, q.y, q.z, q.w];
+        }
       } else {
         if (flareAt !== null) {
           flareAt += dt;

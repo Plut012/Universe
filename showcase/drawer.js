@@ -30,6 +30,14 @@ export const SHIP_SLIDERS = [
   ['flight.flareWarningSeconds', 'Flare warning (seconds)', 2, 10, 0.5],
   ['flight.jumpSeconds', 'Jump time (seconds)', 3, 10, 0.2],
 ];
+// What is outside the windows.
+export const SPACE_SLIDERS = [
+  ['space.glare', 'Glare round a star', 0.3, 2, 0.05],
+  ['space.shimmer', 'Heat shimmer', 0, 3, 0.1],
+  ['space.sparks', 'Sparks of gas', 0, 2, 0.05],
+  ['space.streak', 'Star streaks in a jump', 0, 8, 0.2],
+  ['space.rush', 'Jump tunnel speed', 0.5, 5, 0.1],
+];
 /** Where a key such as 'ship.gasHeat' lives now. Looked up each time, because Reset replaces the groups. */
 function place(key) {
   const path = key.split('.'), last = path.pop();
@@ -39,7 +47,7 @@ const read = (key) => { const [at, last] = place(key); return at[last]; };
 const write = (key, value) => { const [at, last] = place(key); at[last] = value; };
 const original = structuredClone(tuning);
 
-export function fillDrawer(drawer, sliders = [...SLIDERS, ...SHIP_SLIDERS]) {
+export function fillDrawer(drawer, sliders = [...SLIDERS, ...SHIP_SLIDERS, ...SPACE_SLIDERS]) {
   const inputs = sliders.map(([key, title, min, max, step]) => {
     const label = document.createElement('label'), value = document.createElement('output');
     const input = Object.assign(document.createElement('input'), { type: 'range', min, max, step, value: read(key) });

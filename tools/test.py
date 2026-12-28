@@ -32,6 +32,20 @@ SABOTAGE = [
     ("helium in Sirius", "src/cockpits/spectra.js", "shows: { H: 0.92 }", "shows: { H: 0.92, He: 0.4 }", "lamps light"),
     ("lever ignores the lock", "src/cockpits/long-wave.js", "signal > 0.6 && !trip.going : true", "true : true", "needs a lock"),
     ("textures leak", "src/look/look.js", "for (const t of this.print) t.dispose();", "", "frees everything"),
+    ("companions counted as systems", "src/world/systems.js", "groups.has(star.system)", "groups.has(star.name)", "Six systems"),
+    ("wrong radius for Sirius", "src/world/star-facts.js", "radius: 1.7144", "radius: 2.7144", "agree with one another"),
+    ("heat arrives at once", "src/ship/ship.js", "s.frame, dt, t.coreSeconds / leak", "s.skin, dt, 0.5", "after pulling away"),
+    ("every star the same", "src/world/near-star.js", "(temperature / SUN_K) ** t.lightContrast", "1", "best height"),
+    ("cooling ignores the bus", "src/ship/ship.js", "this.number('coolingPower') * s.bus ** 2", "this.number('coolingPower')", "One bus"),
+    ("fuel weighs nothing", "src/ship/ship.js", "tuning.ship.fuelMass * this.state.fuel", "0", "full ship"),
+    ("flares without warning", "src/world/flight.js", "if (before > warned && this.nextFlare <= warned) this", "if (false) this", "warned of"),
+    ("flares are harmless", "src/world/flight.js", "flare: burst * near", "flare: 0", "warned of"),
+    ("lever ignores the aim", "src/world/flight.js", "return 'align'", "void 0", "lever"),
+    ("rough state, smooth jump", "src/ship/ship.js", "t.jumpHeat * (1 + 2 * rough)", "0", "rough"),
+    ("no tow", "src/world/flight.js", "ship.readings.fuel <= 0 && this.thrown <= 0", "false", "towed home"),
+    ("stick reversed", "src/world/flight.js", "-this.turning[1] * dt", "this.turning[1] * dt", "nose"),
+    ("chance not from the seed", "src/world/random.js", "constructor(seed = 1) { this.state = seed >>> 0; }", "constructor() { this.state = Math.random() * 1e9 >>> 0; }", "Same seed"),
+    ("save forgets the frame's heat", "src/ship/ship.js", "Object.assign(ship.state, state);", "Object.assign(ship.state, state, { frame: 0 });", "save"),
 ]
 
 

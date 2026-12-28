@@ -1,8 +1,12 @@
 // Loads the packed star catalogue. Format: see tools/bake_sky.py.
 import { absoluteMagnitude, direction } from './coords.js';
 
-// The catalogue uses the official names; dials use the ones people know.
-const FAMILIAR = { 'Rigil Kentaurus': 'Alpha Centauri', Ran: 'Epsilon Eridani' };
+// The catalogue uses official names and plain Gliese numbers; dials use the ones people know.
+const FAMILIAR = { 'Rigil Kentaurus': 'Alpha Centauri', Toliman: 'Alpha Centauri B', Ran: 'Epsilon Eridani',
+  'Gl 65A': 'BL Ceti', 'Gl 65B': 'UV Ceti', 'Gl 244B': 'Sirius B', 'Gl 280B': 'Procyon B', 'Gl 71': 'Tau Ceti',
+  'Gl 820A': '61 Cygni A', 'Gl 820B': '61 Cygni B', 'Gl 845': 'Epsilon Indi', 'Gl 780': 'Delta Pavonis',
+  'Gl 702A': '70 Ophiuchi A', 'Gl 702B': '70 Ophiuchi B', 'Gl 54.1': 'YZ Ceti', 'Gl 388': 'AD Leonis', 'Gl 873': 'EV Lacertae' };
+const familiar = (name) => FAMILIAR[name] ?? name;
 
 export async function loadCatalogue(base = new URL('../../data/', import.meta.url)) {
   const [bin, json] = await Promise.all([
@@ -33,9 +37,9 @@ export function unpack(buffer, named) {
   }
   // Named stars carry finer numbers than the packed file, so they replace it.
   for (const s of named) {
-    const name = FAMILIAR[s.name] ?? s.name;
+    const name = familiar(s.name);
     if (s.ly) put(s.index, s.ra, s.dec, s.ly, s.mag, s.ci);
-    stars.named.set(name, { ...s, name, direction: direction(s.ra, s.dec),
+    stars.named.set(name, { ...s, name, system: s.system && familiar(s.system), direction: direction(s.ra, s.dec),
       absolute: s.ly ? absoluteMagnitude(s.mag, s.ly) : null });
   }
   stars.get = (name) => {

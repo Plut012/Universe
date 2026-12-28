@@ -2,7 +2,7 @@
 
 Read `conventions.md` with every task.
 
-- [ ] **01 The living ship.** The ship and star simulation, no graphics. Depends on: nothing.
+- [x] **01 The living ship.** The ship and star simulation, no graphics. Depends on: nothing.
 - [ ] **02 Space outside.** Real stars up close, the dive and the jump, as seen through any window. Depends on: 01.
 - [ ] **03 The cabin.** One ship, looking left, forward and right, every instrument live. Depends on: 01.
 - [ ] **04 Flying it.** The real game: chart, line up, jump, skim, pull away, home, sound. Depends on: 02, 03.

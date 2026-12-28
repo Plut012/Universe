@@ -1,0 +1,75 @@
+// Space near a star, squeezed so that it can be flown in a minute.
+//
+// TRUE    radius, temperature, mass and companions, from star-facts.js.
+// BENT    1. Lengths are in radii of the main star, so every star is a similar size to fly round.
+//         2. The ship covers ground in proportion to its height: the far approach takes seconds and
+//            the last stretch still has room to be careful. Real speeds would need days, or a crash.
+//         3. A companion d true radii away is put at 1 + companionSpread x ln(d), plus its own
+//            width for room to pass. Sirius B is really about 2,500 Sirius radii out; here it is
+//            about 4. Its size stays true. Which side it is on is chance.
+//         4. The gas you skim follows the real rule for how far a hot atmosphere spreads (temperature
+//            x radius / mass), exaggerated. So a hot star has a deep, thin-edged sea of gas, and a
+//            red dwarf a skin of it. Light and gravity keep the inverse square, with the differences
+//            between stars toned down.
+import { tuning } from '../tuning.js';
+
+const SUN_K = 5772, SUN_RADIUS_AU = 0.0046505;
+
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+export const times = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+export const size = (a) => Math.hypot(a[0], a[1], a[2]);
+export const unit = (a) => times(a, 1 / (size(a) || 1));
+/** Turns vector v by quaternion [x, y, z, w]. */
+export function turned(v, q) {
+  const t = times(cross(q, v), 2);
+  return plus(plus(v, t, q[3]), cross(q, t));
+}
+/** The rotation a followed, in a's own frame, by b. */
+export const spun = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+/** The shortest rotation taking unit vector a to unit vector b. */
+export function swing(a, b) {
+  const w = 1 + dot(a, b);
+  const q = w < 1e-6 ? [...unit(cross(a, Math.abs(a[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])), 0] : [...cross(a, b), w];
+  const n = Math.hypot(...q);
+  return q.map((v) => v / n);
+}
+
+/** The bodies of a system placed for play, main star first, at [0, 0, 0]. `dice` picks the companions' sides. */
+export function placeBodies({ facts, companions }, dice) {
+  const main = { facts, at: [0, 0, 0], radius: 1, mass: 1 };
+  return [main, ...companions.map((c) => {
+    const trueRadii = c.apartAU / SUN_RADIUS_AU / facts.radius, around = dice.roll() * Math.PI * 2, up = dice.between(-0.35, 0.35);
+    const flat = Math.sqrt(1 - up * up);
+    return { facts: c.facts, radius: c.facts.radius / facts.radius, mass: c.facts.mass / facts.mass,
+      at: times([Math.cos(around) * flat, up, Math.sin(around) * flat], 1 + tuning.flight.companionSpread * Math.log(trueRadii) + 2 * (c.facts.radius / facts.radius)) };
+  })];
+}
+
+/** What it is like at `at`: { height above the nearest surface, pull (vector), light, gas, gravity, tide, touching }. */
+export function conditions(bodies, at) {
+  const t = tuning.flight, main = bodies[0].facts;
+  const surface = t.gravity * (main.mass / main.radius ** 2) ** t.gravityContrast;
+  const here = { height: Infinity, nearest: bodies[0], pull: [0, 0, 0], light: 0, gas: 0, tide: 0, gravity: 0, touching: false };
+  for (const body of bodies) {
+    const to = plus(body.at, at, -1), far = size(to), radii = far / body.radius, { temperature, radius, mass } = body.facts;
+    const companion = body !== bodies[0];
+    // Counting companions as a little farther keeps a pass by one brisk: it tugs, but does not hold you.
+    const height = far - body.radius + (companion ? 0.5 : 0);
+    if (height < here.height) { here.height = height; here.nearest = body; }
+    if (radii < 1.01) here.touching = true;
+    here.light += (t.light * (temperature / SUN_K) ** t.lightContrast) / radii ** 2;
+    const depth = t.gasDepth * (((temperature / SUN_K) * radius) / mass) ** t.gasContrast;
+    here.gas += Math.exp(-Math.max(0, radii - 1) / depth);
+    const pull = (surface * body.mass * (companion ? t.companionPull : 1)) / (far * far + (companion ? 0.6 : 0));
+    here.pull = plus(here.pull, to, pull / (far || 1));
+    if (companion) here.tide += (body.mass * t.tide) / (far ** 3 + 0.3);
+  }
+  here.gravity = size(here.pull);
+  here.tide = Math.min(1, here.tide);
+  here.gas = Math.min(1, here.gas);
+  return here;
+}

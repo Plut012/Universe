@@ -8,18 +8,47 @@ const SLIDERS = [
   ['headMovement', 'Head movement', 0, 2.5, 0.05],
   ['travelSeconds', 'Travel time (seconds)', 2, 20, 0.5],
 ];
+// The ship and its flight, for whatever page has them running.
+export const SHIP_SLIDERS = [
+  ['flight.light', 'Starlight heat', 0.5, 6, 0.1],
+  ['ship.gasHeat', 'Heat from gas', 0, 5, 0.1],
+  ['ship.frameSeconds', 'Heat lag (seconds)', 2, 60, 1],
+  ['ship.coreSeconds', 'Core heating time (seconds)', 5, 60, 1],
+  ['ship.coolingPower', 'Cooling power', 0, 0.04, 0.001],
+  ['ship.scoopPerSecond', 'Fuel scooped', 0.01, 0.15, 0.002],
+  ['ship.batterySeconds', 'Battery size', 5, 60, 1],
+  ['flight.gravity', 'Gravity', 0, 0.2, 0.005],
+  ['ship.gravityStrain', 'Hull strain from gravity', 0, 2, 0.05],
+  ['ship.gasStrain', 'Hull strain from gas', 0, 2, 0.05],
+  ['ship.fuelMass', 'Weight of fuel', 0, 1.5, 0.05],
+  ['flight.thrust', 'Engine thrust', 0.08, 0.5, 0.01],
+  ['flight.drag', 'Drift (low) or grip (high)', 0.2, 2, 0.05],
+  ['flight.turnRate', 'Turning speed', 0.1, 2, 0.05],
+  ['flight.turnSeconds', 'Turning weight (seconds)', 0.05, 2, 0.05],
+  ['flight.buffet', 'Buffeting', 0, 1.5, 0.05],
+  ['ship.flareHeat', 'Flare heat', 0, 10, 0.25],
+  ['flight.flareWarningSeconds', 'Flare warning (seconds)', 2, 10, 0.5],
+  ['flight.jumpSeconds', 'Jump time (seconds)', 3, 10, 0.2],
+];
+/** Where a key such as 'ship.gasHeat' lives now. Looked up each time, because Reset replaces the groups. */
+function place(key) {
+  const path = key.split('.'), last = path.pop();
+  return [path.reduce((at, k) => at[k], tuning), last];
+}
+const read = (key) => { const [at, last] = place(key); return at[last]; };
+const write = (key, value) => { const [at, last] = place(key); at[last] = value; };
 const original = structuredClone(tuning);
 
-export function fillDrawer(drawer) {
-  const inputs = SLIDERS.map(([key, title, min, max, step]) => {
+export function fillDrawer(drawer, sliders = [...SLIDERS, ...SHIP_SLIDERS]) {
+  const inputs = sliders.map(([key, title, min, max, step]) => {
     const label = document.createElement('label'), value = document.createElement('output');
-    const input = Object.assign(document.createElement('input'), { type: 'range', min, max, step, value: tuning[key] });
-    const show = () => (value.textContent = String(tuning[key]));
-    input.oninput = () => { tuning[key] = Number(input.value); show(); };
+    const input = Object.assign(document.createElement('input'), { type: 'range', min, max, step, value: read(key) });
+    const show = () => (value.textContent = String(read(key)));
+    input.oninput = () => { write(key, Number(input.value)); show(); };
     label.append(title, value, input);
     drawer.append(label);
     show();
-    return () => { input.value = tuning[key]; show(); };
+    return () => { input.value = read(key); show(); };
   });
   const said = document.createElement('p');
   said.setAttribute('role', 'status');

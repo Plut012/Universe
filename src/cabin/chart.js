@@ -28,7 +28,7 @@ class Glass extends Control {
 
 export function buildChart({ look, P, stage, flight, ship }) {
   const g = look.group({ at: [0, -2.5, -9.0], turn: [-0.5, 0, 0] });
-  let marks = [], shown = '', said = '', homeNote = 0, bound = null, started = false;
+  let riding = false, marks = [], shown = '', said = '', homeNote = 0, bound = null, started = false;
 
   // The binnacle: a walnut drum, a cream plate, a brass bezel.
   look.mesh(S.turned([[R + 0.5, -1.6], [R + 0.5, -0.1], [R + 0.36, 0]], 64), P.walnut, { on: g });
@@ -62,8 +62,10 @@ export function buildChart({ look, P, stage, flight, ship }) {
     // Through a jump the blind keeps the name it was set to; the flight has let go of its target by then.
     const t = flight.target ?? (flight.phase === 'jumping' ? bound : null);
     const plain = (text, how) => pen.text(text, BW / 2 + 0.12, BH * 0.55, { ...LABEL, weight: 600, size: 0.19, fill: C.lit, max: BW - 0.62, ...how });
-    pen.text('TO', 0.12, BH * 0.54, { ...LABEL, weight: 700, size: 0.13, align: 'left', fill: C.amber });
-    if (homeNote > 0) plain('YOU ARE HOME', { weight: 700, fill: C.bone });
+    const low = !t && flight.phase === 'cruise' && homeNote <= 0 && riding; // down at a star, where to go next can wait
+    pen.text(low ? 'AT' : 'TO', 0.12, BH * 0.54, { ...LABEL, weight: 700, size: 0.13, align: 'left', fill: C.amber });
+    if (low) plain(flight.system.name.toUpperCase(), { fill: C.bone });
+    else if (homeNote > 0) plain('YOU ARE HOME', { weight: 700, fill: C.bone });
     else if (flight.phase === 'towed') plain('HOME, UNDER TOW');
     else if (!t) plain(flight.phase !== 'cruise' ? 'UNDER WAY' : marks.some((m) => m.lamp) ? 'CHOOSE A LIT STAR' : 'NONE IN REACH: SKIM FOR FUEL');
     else {
@@ -161,7 +163,8 @@ export function buildChart({ look, P, stage, flight, ship }) {
       if (homeNote > 0 && (homeNote -= dt) <= 0) said = '';
       if (flight.target && bound?.id !== flight.target.id) bound = { id: flight.target.id, name: flight.target.name, far: Math.hypot(...flight.target.position.map((v, i) => v - flight.system.position[i])) };
       if (flight.phase === 'cruise' && !flight.target) bound = null;
-      const say = `${flight.target?.id}|${flight.phase}|${flight.system.id}|${homeNote > 0}|${marks.some((m) => m.lamp)}`;
+      riding = (flight.skim?.close ?? 0) > (riding ? 0.4 : 0.6);
+      const say = `${riding}|${flight.target?.id}|${flight.phase}|${flight.system.id}|${homeNote > 0}|${marks.some((m) => m.lamp)}`;
       if (say !== said) { said = say; words.redraw(); }
       if (s.calm || !started) reach.set(reach.target); else reach.update(dt);
       started = true;

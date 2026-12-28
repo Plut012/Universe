@@ -49,6 +49,9 @@ export function placeBodies({ facts, companions }, dice) {
   })];
 }
 
+/** The height, in a star's own radii, over which its gas thins by e. */
+export const gasDepth = ({ temperature, radius, mass }) => tuning.flight.gasDepth * (((temperature / SUN_K) * radius) / mass) ** tuning.flight.gasContrast;
+
 /** What it is like at `at`: { height above the nearest surface, pull (vector), light, gas, gravity, tide, touching }. */
 export function conditions(bodies, at) {
   const t = tuning.flight, main = bodies[0].facts;
@@ -62,7 +65,7 @@ export function conditions(bodies, at) {
     if (height < here.height) { here.height = height; here.nearest = body; }
     if (radii < 1.01) here.touching = true;
     here.light += (t.light * (temperature / SUN_K) ** t.lightContrast) / radii ** 2;
-    const depth = t.gasDepth * (((temperature / SUN_K) * radius) / mass) ** t.gasContrast;
+    const depth = gasDepth(body.facts);
     here.gas += Math.exp(-Math.max(0, radii - 1) / depth);
     const pull = (surface * body.mass * (companion ? t.companionPull : 1)) / (far * far + (companion ? 0.6 : 0));
     here.pull = plus(here.pull, to, pull / (far || 1));

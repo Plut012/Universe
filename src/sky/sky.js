@@ -8,7 +8,7 @@ import { tint } from './catalogue.js';
 const STAR_VERTEX = /* glsl */ `
 uniform vec3 uShip, uStreak;
 uniform vec2 uFrame;
-uniform float uSunHidden, uSize, uFaintest;
+uniform float uSunHidden, uSize, uFaintest, uNear, uLongest;
 attribute float absolute;
 attribute vec3 tint;
 varying vec3 vTint;
@@ -26,7 +26,7 @@ void main() {
   vec3 past = to + uStreak;
   vec4 b = projectionMatrix * vec4(mat3(viewMatrix) * normalize(past), 1.);
   vec2 smear = b.w > .05 && a.w > .05 ? (b.xy / b.w - a.xy / a.w) * uFrame * .5 : vec2(0.);
-  float len = min(length(smear), 54. * unit);
+  float len = min(length(smear), uLongest * unit);
   vAxis = len > .01 ? normalize(smear) : vec2(1., 0.);
   vLength = len; vRadius = r; vTint = tint;
   vBright = mag < 1.8 ? 1. : 0.;
@@ -36,7 +36,7 @@ void main() {
   gl_Position.xy += vAxis * len * .5 / (uFrame * .5) * a.w;
   gl_PointSize = vReach * 2.;
   bool sun = absolute == ${SUN_ABSOLUTE_MAGNITUDE.toFixed(2)} && dot(position, position) == 0.;
-  if (vAlpha <= 0. || a.w < 0. || ly < 1e-4 && !sun || sun && uSunHidden > .5) gl_Position = vec4(2., 2., 2., 1.);
+  if (vAlpha <= 0. || a.w < 0. || ly < uNear && !sun || sun && uSunHidden > .5) gl_Position = vec4(2., 2., 2., 1.);
 }`;
 
 const STAR_FRAGMENT = /* glsl */ `
@@ -130,6 +130,20 @@ void main() {
   gl_FragColor = vec4(c, max(max(inside, glow), ring * .8) * uShow);
 }`;
 
+/** Catalogue stars as points. `withSun` adds the Sun, at the origin. */
+function starGeometry(stars, withSun) {
+  const n = stars.count, all = n + (withSun ? 1 : 0), geometry = new THREE.BufferGeometry();
+  const position = new Float32Array(all * 3), absolute = new Float32Array(all), tints = new Float32Array(all * 3);
+  position.set(stars.position);
+  absolute.set(stars.absolute);
+  if (withSun) absolute[n] = SUN_ABSOLUTE_MAGNITUDE;
+  for (let i = 0; i < all; i++) tints.set(tint(i < n ? stars.colour[i] : 0.65), i * 3);
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('absolute', new THREE.BufferAttribute(absolute, 1));
+  geometry.setAttribute('tint', new THREE.BufferAttribute(tints, 3));
+  return geometry;
+}
+
 export class Sky {
   /**
    * @param {object} stars  from catalogue.js
@@ -142,25 +156,17 @@ export class Sky {
     this.ship = new THREE.Vector3(); // light-years from the Sun
     this.attitude = new THREE.Quaternion();
 
-    const n = stars.count, geometry = new THREE.BufferGeometry();
-    const position = new Float32Array((n + 1) * 3), absolute = new Float32Array(n + 1), tints = new Float32Array((n + 1) * 3);
-    position.set(stars.position);
-    absolute.set(stars.absolute);
-    absolute[n] = SUN_ABSOLUTE_MAGNITUDE; // the Sun, at the origin
-    for (let i = 0; i <= n; i++) tints.set(tint(i < n ? stars.colour[i] : 0.65), i * 3);
-    geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
-    geometry.setAttribute('absolute', new THREE.BufferAttribute(absolute, 1));
-    geometry.setAttribute('tint', new THREE.BufferAttribute(tints, 3));
     this.starUniforms = {
       uShip: { value: this.ship }, uStreak: { value: new THREE.Vector3() }, uFrame: { value: new THREE.Vector2(1, 1) },
-      uSunHidden: { value: 1 }, uFaintest: { value: 7 }, uSize: { value: 1 }, uStyle: { value: { ring: 0, cross: 1, spark: 2 }[mark] },
+      uSunHidden: { value: 1 }, uFaintest: { value: 7 }, uSize: { value: 1 }, uNear: { value: 1e-4 }, uLongest: { value: 54 }, uStyle: { value: { ring: 0, cross: 1, spark: 2 }[mark] },
     };
-    this.points = new THREE.Points(geometry, new THREE.ShaderMaterial({
+    this.points = new THREE.Points(starGeometry(stars, true), new THREE.ShaderMaterial({
       uniforms: this.starUniforms, vertexShader: STAR_VERTEX, fragmentShader: STAR_FRAGMENT,
       transparent: true, depthTest: false, depthWrite: false,
     }));
     this.points.frustumCulled = false;
     this.points.renderOrder = 1;
+    this.more = []; // further layers of stars, from addStars()
 
     const colour = (hex) => ({ value: new THREE.Color(hex) });
     this.ground = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), new THREE.ShaderMaterial({
@@ -178,6 +184,15 @@ export class Sky {
     this.disc.renderOrder = 2;
     this.disc.visible = false;
     this.scene.add(this.ground, this.points, this.disc);
+  }
+
+  /** Draws more stars by the same rules, such as a fainter layer. `stars` is as from catalogue.js. */
+  addStars(stars) {
+    const points = new THREE.Points(starGeometry(stars, false), this.points.material);
+    points.frustumCulled = false;
+    points.renderOrder = 1;
+    this.more.push(points);
+    this.scene.add(points);
   }
 
   /** Shows one star as a disc `degrees` in radius. Zero hides it. */
@@ -244,7 +259,7 @@ export class Sky {
 
   dispose() {
     this.cloud?.dispose();
-    for (const m of [this.points, this.ground, this.disc]) {
+    for (const m of [this.points, this.ground, this.disc, ...this.more]) {
       m.geometry.dispose();
       m.material.dispose();
     }

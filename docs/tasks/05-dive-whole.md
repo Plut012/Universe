@@ -11,4 +11,12 @@
 - Sirius, Barnard's Star, Alpha Centauri and UV Ceti must be told apart at a glance and by how the dive goes.
 - Check that a newcomer always knows what to do next. Remove anything that confuses.
 
+**Found while building 04**
+- She rides a star's edge: ring on the edge holds her height, and the star stays in the forward glass (`src/world/flight.js`, HANDLING). The feel numbers are the first seven in the game's Tune list.
+- Nobody has heard the sound. Levels, pitch and brightness are measured in the tests; whether it is any good is not known.
+- Sirius is a white field in the glass. It is fierce, but its surface gives little sense of speed; Barnard's Star gives much more.
+- Dives at Alpha Centauri are still short (about 25 s for a good pilot), because you arrive with the tank two thirds full.
+- Barnard's Star is now easy to hold. If it lacks nerve, look at `ship.gravityStrain` before anything else.
+- In a fierce dive the desk is lit only by what is thrown back at it, and looks a little dull beside the glass.
+
 Change feel numbers freely. Don't change pinned interfaces or add features. Keep the pilots' tests in task 01 true.

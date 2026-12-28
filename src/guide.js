@@ -11,11 +11,13 @@ export class Guide {
   constructor({ ship, flight, touch = false, state = null }) {
     Object.assign(this, { ship, flight, touch });
     // Whether she has been down in this star's gas since arriving, and how many trips have come home.
-    this.state = { skimmed: false, trips: 0, tripped: 0, ...state };
+    this.state = { skimmed: false, trips: 0, tripped: 0, struck: false, ...state };
     this.off = [
       flight.on('departed', () => { this.state.skimmed = false; }),
       flight.on('home', ({ towed }) => { if (!towed) this.state.trips++; this.state.towed = towed; }),
       ship.on('tripped', () => { this.state.tripped = 14; }),
+      flight.on('flareWarning', () => { this.state.struck = false; }),
+      flight.on('flare', () => { this.state.struck = true; }),
     ];
   }
 
@@ -43,9 +45,9 @@ export class Guide {
     }
     if (flight.thrown > 0 || state.tripped > 8) return ['thrown', 'THROWN CLEAR', 'Too much for her. The safeties blew, and most of the fuel went with them.'];
 
-    const low = skim.close > 0.5, gathering = flight.flare > 0 && skim.height < 2.2;
+    const low = skim.close > 0.5, gathering = flight.flare > (state.struck ? 0.3 : 0) && skim.height < 2.2;
     const away = 'Ring up into the dark, throttle wide open.';
-    if (gathering) return ['flare', flight.flare < 0.3 ? 'FLARE COMING' : 'FLARE!', away, 'throttle', true];
+    if (gathering) return ['flare', state.struck ? 'FLARE!' : 'FLARE COMING', away, 'throttle', true];
     if (low && (w.heat === 'bad' || r.core > 0.66)) return ['leave', 'GET OUT NOW', away, 'throttle', true];
     if (low && r.hull < 0.45 && r.stress > 0.45) return ['leave', 'SHE IS BREAKING', away, 'throttle', true];
 

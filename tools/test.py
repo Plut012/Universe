@@ -8,7 +8,9 @@ Chrome runs with its own throwaway profile, and only the process started here is
 Set CHROME to use a particular browser.
 """
 import json, os, shutil, subprocess, sys, tempfile, threading, time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import quote
 
 sys.dont_write_bytecode = True
 from serve import Handler, open_server
@@ -68,7 +70,7 @@ SABOTAGE = [
     ("the arrow points the wrong way", "src/cabin/sight.js", "turn = pointing = Math.atan2(y, to.x);", "turn = pointing = Math.atan2(y, -to.x);", "The sight"),
     ("arrows go to whatever was last clicked", "src/pilot.js", "find((c) => c.focused && !c.backdrop)", "find((c) => c === this.cabin.parts.chart)", "Dragging on the glass"),
     ("a glance never comes back", "src/pilot.js", "if (this.glanced > 0.6)", "if (false)", "Looking aside"),
-    ("the card says nothing of flares", "src/guide.js", "const low = skim.close > 0.5, gathering = flight.flare > 0", "const low = skim.close > 0.5, gathering = false", "names trouble"),
+    ("the card says nothing of flares", "src/guide.js", "const low = skim.close > 0.5, gathering = flight.flare > (state.struck ? 0.3 : 0)", "const low = skim.close > 0.5, gathering = false", "names trouble"),
     ("arriving with the throttle open", "src/ship/ship.js", "    this.controls.throttle = 0; //", "    //", "flat out"),
     ("the hum ignores the bus", "src/ship-sound.js", "sag = 0.6 + 0.4 * bus;", "sag = 1;", "Sound:"),
     ("head turns the wrong way", "src/cabin/cabin.js", "const WAYS = { left: 1, forward: 0, right: -1 };", "const WAYS = { left: -1, forward: 0, right: 1 };", "head turns"),
@@ -113,8 +115,8 @@ class Browser:
             time.sleep(0.25)
 
 
-def run(change=None):
-    """One run of the page. `change` is (file, text, replacement), applied as the file is served."""
+def run(change=None, only=""):
+    """One run of the page. `change` is (file, text, replacement), applied as the file is served. `only`: part of the name of the one test to run."""
     done, box = threading.Event(), {}
 
     class TestHandler(Handler):
@@ -137,7 +139,7 @@ def run(change=None):
 
     server = open_server(8180, TestHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    browser = Browser(f"http://localhost:{server.server_address[1]}/test/")
+    browser = Browser(f"http://localhost:{server.server_address[1]}/test/" + (f"?only={quote(only)}" if only else ""))
     try:
         done.wait(TIMEOUT)
     finally:
@@ -161,11 +163,14 @@ def main():
         for what, file, text, other, expect in SABOTAGE:
             if text not in (root / file).read_text():
                 raise SystemExit(f"FAIL  cannot '{what}': the text to change is no longer in {file}")
-            results = run((file, text, other)).get("results", [])
-            caught = [r["name"] for r in results if not r["passed"]]
-            good = any(expect in name for name in caught)
-            missed += not good
-            print(f"{'caught' if good else 'MISSED'}  {what}" + (f" -> {'; '.join(caught)}" if caught else ""))
+            if not any(expect in r["name"] for r in report["results"]):
+                raise SystemExit(f"FAIL  '{what}' expects a test called '{expect}', and there is none")
+        # Each breakage only needs the test that ought to notice it, and they do not get in one another's way.
+        with ThreadPoolExecutor(4) as several:
+            for (what, *_), box in zip(SABOTAGE, several.map(lambda s: run(s[1:4], s[4]), SABOTAGE)):
+                caught = [r["name"] for r in box.get("results", []) if not r["passed"]]
+                missed += not caught
+                print(f"{'caught' if caught else 'MISSED'}  {what}" + (f" -> {'; '.join(caught)}" if caught else ""), flush=True)
         print(f"\n{len(SABOTAGE) - missed} of {len(SABOTAGE)} breakages caught")
     sys.exit(bool(failed or missed))
 

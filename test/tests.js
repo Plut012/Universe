@@ -23,7 +23,9 @@ const rad = (d) => (d * Math.PI) / 180;
 class Failed extends Error {}
 const ok = (yes, what) => { if (!yes) throw new Failed(what); };
 const near = (got, want, within, what) => ok(Math.abs(got - want) <= within, `${what}: got ${got}, wanted ${want} ± ${within}`);
+const only = new URLSearchParams(location.search).get('only'); // part of a test's name: run nothing else
 async function test(name, run) {
+  if (only && !name.includes(only)) return;
   try { results.push({ name, passed: true, note: (await run()) ?? '' }); }
   catch (e) { results.push({ name, passed: false, note: e instanceof Failed ? e.message : String(e.stack ?? e) }); }
 }

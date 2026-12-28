@@ -12,7 +12,7 @@
 - **Right: the trip and your life aboard.** A place for the camera, an empty plate rack, a logbook that lists the real systems visited, an empty wall waiting for photographs, and a few personal things. Honest emptiness that wants filling.
 - **Forward says something is wrong; the sides say why.** Never required to look away to survive.
 
-`cabin.look('left' | 'forward' | 'right')`; quick, weighty, and returns easily. While looking aside, a sliver of the forward window stays in the corner of the eye if it can.
+`cabin.gaze('left' | 'forward' | 'right')` (was `cabin.look`; the stage uses that name for the paint); quick, weighty, and returns easily. While looking aside, a sliver of the forward window stays in the corner of the eye if it can.
 
 ## Alive
 - Trouble is felt before it is read: needles tremble with `shake`, lamps dim with `bus`, the hull creaks, then the warning lamp comes on.

@@ -52,6 +52,9 @@ Everything seen through the windows, from `src/space/`, drawn from a true `fligh
 ## The ship outside (`#ship`)
 The cabin of `#cabin`, in the same five states, with the outside of `#space` behind the glass and lighting the cabin. **Notice:** does the star light the cabin from where it truly is, and can you see enough of it from the seat?
 
+## Flying (`#fly`)
+The real game, put down four radii from Sirius, Barnard's Star, Alpha Centauri, UV Ceti or the Sun, with room in the tank. Nothing in it is saved. **Notice:** put the ring on the star's edge and let go. Does she feel like a heavy ship finding her keel?
+
 ## The page
 - One quiet strip switches between the three, gives the one line to notice, and offers restart. It stays out of the way, can be hidden, and is plainly not part of the ship.
 - Each exhibit has its own link (`#long-wave`, `#star-sight`, `#prism`) and is one entry in a list.

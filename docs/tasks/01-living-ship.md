@@ -45,8 +45,11 @@ flight.pullLever()   // jumps if chosen, lined up and charged; otherwise returns
 flight.goHome()      // same, for the one long jump home
 flight.offTarget     // degrees between heading and target; null without one
 flight.view          // for the renderer, plain numbers:
+// flight.skim: { close: 0..1 riding the star, above: degrees from its edge up to the nose, height: radii }   (added in 04)
+// flight.save() / Flight.load(data, { ship, stars })   (added in 04)
 // { origin: [x,y,z] ly, heading: quaternion [x,y,z,w], star: { direction: [x,y,z], distance (in star radii), facts },
-//   companions: [same], speed: 0..1, flare: 0..1, phase, phaseT, from, to, seed }
+//   companions: [same], speed: 0..1, flare: 0..1, phase, phaseT, from, to, seed,
+//   turning: [pitch, yaw, roll] rad/s, charge: 0..1, aim: unit vector to the target or null }   (this line added in 04)
 flight.on(event, fn) // 'arrived','departed','flareWarning','flare','clear','home'
 ```
 Axes match `src/sky/coords.js`. Near-star distances are compressed for play; say how in a comment.

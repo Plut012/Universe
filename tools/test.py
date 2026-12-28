@@ -73,6 +73,11 @@ SABOTAGE = [
     ("the card says nothing of flares", "src/guide.js", "const low = skim.close > 0.5, gathering = flight.flare > (state.struck ? 0.3 : 0)", "const low = skim.close > 0.5, gathering = false", "names trouble"),
     ("arriving with the throttle open", "src/ship/ship.js", "    this.controls.throttle = 0; //", "    //", "flat out"),
     ("the hum ignores the bus", "src/ship-sound.js", "sag = 0.6 + 0.4 * bus;", "sag = 1;", "Sound:"),
+    ("a star too cool to glare never reaches the cabin", "src/cabin/cabin.js", "t = Math.max(clamp((strength - 0.3) / 0.6), fills * open)", "t = clamp((strength - 0.3) / 0.6)", "In a dive the cabin"),
+    ("every star throws the same shadows", "src/space/star-look.js", "cast: blend(p.body, p.limb, fierce).map((v) => v ** 1.4)", "cast: [0.5, 0.5, 0.5]", "what colour it throws"),
+    ("the sight is lost against a white star", "src/cabin/sight.js", "[[width + 0.28, INK], [width, colour]]", "[[width, colour]]", "In a dive the cabin"),
+    ("sparks only in the thickest gas", "src/space/space.js", "clamp((gas / (gas + 0.12)) * 1.5 *", "clamp(gas * 1.6 *", "sparks of gas"),
+    ("the stars are back at once", "src/space/space.js", "most > dazzle ? 0.6 : 2.6", "most > dazzle ? 0.6 : 0.1", "sparks of gas"),
     ("head turns the wrong way", "src/cabin/cabin.js", "const WAYS = { left: 1, forward: 0, right: -1 };", "const WAYS = { left: -1, forward: 0, right: 1 };", "head turns"),
 ]
 

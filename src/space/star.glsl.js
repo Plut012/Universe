@@ -95,8 +95,10 @@ void main() {
       float hand = clamp(.2 + (m.a - .3) * 3.2, 0., 1.6);
       level -= uCellWeight.x * (1. - cut(.035, m.r, spread * 5. + .004)) * 1.1 * uInkEdge; // no hard seams on a star too hot to boil
       level += uIslands * cut(.3, m.g + (m.b - .3) * .12, spread * 13. + .004);
-      level -= uCellWeight.y * (1. - cut(.05 * hand, m.g, spread * 13. + .004)) * 1.1;
-      level -= uCellWeight.z * (1. - cut(.06 * hand, m.b, spread * 36. + .004)) * 1.;
+      // From close to, a pebbled star is all bright cells: the thin seams that draw it from afar would be scratches.
+      float seams = 1. - clamp(uIslands * 2. - 1., 0., 1.) * (1. - smoothstep(.0005, .002, spread));
+      level -= uCellWeight.y * (1. - cut(.05 * hand, m.g, spread * 13. + .004)) * 1.1 * seams;
+      level -= uCellWeight.z * (1. - cut(.06 * hand, m.b, spread * 36. + .004)) * 1. * seams;
       // Close to, the face is gritty: dots of brighter and darker paint that stream by underneath.
       if (spread < .0008) {
         vec3 grit = n * 420., cell = floor(grit);
@@ -134,10 +136,11 @@ void main() {
     vec3 glowColour = uHaze;
     float glow = step(dot_, haze * .3);
     float swell = max(build, strike) * smoothstep(.8, .99, dot(q, uFlareAt)) * 2.5; // the corona lifts over a flare
-    float h = (r - 1.) / (reach * (1. + swell)) + speck * .03;
+    float nearBy = 1. - smoothstep(2.5, 6., D); // close to a glaring star its light is a blaze with no shapes in it
+    float h = (r - 1.) / (reach * (1. + swell)) + speck * .03 + (dot_ - .5) * .16 * uVeil * nearBy;
     if (h < 3.4) {
       vec4 around = textureLod(uCells, uSpin[0] * side, 1.5);
-      float within = mix(.3, 1., smoothstep(1.4, 4., D)); // from inside, the glow lies in level layers
+      float within = mix(.3, 1., smoothstep(1.4, 4., D)) * (1. - .85 * uVeil * nearBy); // from inside, the glow lies in level layers
       streamer = ((around.a - .47) * 3.2 + (around.r - .3) * .5) * within;
       float spike = pow(clamp(around.g * 1.6, 0., 1.), 5.) * uVeil * smoothstep(2.5, 5., D); // long thin streamers, on fierce stars seen from outside
       float w = edge / (R * reach) + .004;

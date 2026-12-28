@@ -347,6 +347,45 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     ok(dot(ahead, n) > 0.99999, `the ring is not where the nose is: nose at ${ahead.map((v) => f(v))}, ring at ${n.map((v) => f(v))}`);
   });
 
+  await test('In a dive the cabin is seen by the star: blue and hard-lit at Sirius, ember red at Barnard’s Star, and by her own warm lamp in the dark', () => {
+    const c = seat(), { flight } = c, u = c.look.shared, lines = [];
+    const tints = () => ({ shade: u.uShadeTint.value.clone(), key: u.uKeyTint.value.clone(), from: u.uKeyDirection.value.clone() });
+    const say = (what, t) => lines.push(`${what}: shade ${t.shade.toArray().map((v) => f(v))}, key ${t.key.toArray().map((v) => f(v))} from ${t.from.toArray().map((v) => f(v))}`);
+    /** Sits her still over the star she is at, nose on its edge. */
+    const hang = (distance) => {
+      const nose = Math.asin(1 / distance), m = new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(0, -Math.cos(nose), -Math.sin(nose)), new THREE.Vector3(0, 1, 0));
+      Object.assign(flight, { at: [0, distance, 0], velocity: [0, 0, 0], turning: [0, 0, 0], heading: new THREE.Quaternion().setFromRotationMatrix(m).toArray() });
+      flight.step(1 / 120); flight.step = () => {}; run(0.6); delete flight.step;
+      return tints();
+    };
+    const home = tints(); say('at rest', home);
+    ok(home.key.r > home.key.b && home.shade.b > home.shade.r && home.from.z > 0.5, lines.at(-1));
+    jumpTo(flight, 'sirius');
+    const sirius = hang(2.15); say('Sirius', sirius);
+    ok(sirius.shade.b > 1.5 * sirius.shade.r && sirius.key.b >= sirius.key.r, lines.at(-1));
+    ok(sirius.from.y > 0.5 && sirius.from.z < 0, `Sirius’s glare should come down through the canopy from ahead: ${lines.at(-1)}`);
+    // The ring is how you steer, so it must read against a star too bright to look at.
+    const gl = stage.renderer.getContext(), n = new THREE.Vector3(...noseInCabin()).multiplyScalar(40).add(stage.camera.position).project(stage.camera);
+    const [cx, cy] = [(n.x + 1) / 2 * stage.canvas.width, (n.y + 1) / 2 * stage.canvas.height], perDegree = stage.canvas.height / stage.camera.fov, px = new Uint8Array(4);
+    stage.step(1 / 60, true);
+    let dark = 0, most = 0;
+    for (let r = 2.5 * perDegree; r < 5.5 * perDegree; r++) {
+      gl.readPixels(Math.round(cx + r * 0.7071), Math.round(cy + r * 0.7071), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const lightness = px[0] + px[1] + px[2];
+      most = Math.max(most, lightness); if (lightness < 330) dark++;
+    }
+    ok(most > 600 && dark / perDegree > 0.12, `the ring’s line should be ${f(0.12)}° of dark on white: ${f(dark / perDegree)}° dark, brightest ${most}`);
+    lines.push(`the ring’s dark line on Sirius is ${f(dark / perDegree)}° wide`);
+    Object.assign(flight.ship.state, { fuel: 0.95, charge: 1 }); flight.ship.step(1 / 120);
+    jumpTo(flight, 'sun'); jumpTo(flight, 'barnards-star');
+    const ember = hang(1.23); say('Barnard’s Star', ember);
+    ok(ember.shade.r > 2.5 * ember.shade.b && ember.shade.r > 0.15, lines.at(-1));
+    ok(ember.from.y < 0.2, `an ember has no glare overhead; its light comes from where it is: ${lines.at(-1)}`);
+    const out = hang(9); say('9 radii out', out);
+    ok(out.key.r > out.key.b && out.from.z > 0.5 && out.shade.r < ember.shade.r * 0.75, lines.at(-1));
+    return lines.join('\n      ');
+  });
+
   await test('Ten jumps and ten more leave nothing behind, nobody comes out at a star flat out, and leaving the game frees everything', () => {
     const count = () => { const { geometries, textures } = stage.renderer.info.memory; return `${geometries} geometries, ${textures} textures`; };
     const flown = (jumps) => {

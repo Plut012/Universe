@@ -13,7 +13,7 @@ import { fromSeat, noseInCabin } from './seat.js';
 import { glassShows } from './shell.js';
 import { tuning } from '../tuning.js';
 
-const FAR = 40, INK = 'rgba(34,16,8,.8)', RAD = Math.PI / 180;
+const FAR = 40, INK = 'rgba(30,14,8,.88)', RAD = Math.PI / 180;
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
 
 export function buildSight({ look, stage, flight, pilot }) {
@@ -28,12 +28,12 @@ export function buildSight({ look, stage, flight, pilot }) {
     return Object.assign(mesh, { map });
   };
   // Every line is laid on a dark one, or it would be lost against a white star.
-  const twice = (pen, width, colour, path) => { for (const [w, c] of [[width + 0.13, INK], [width, colour]]) { pen.beginPath(); path(); pen.lineWidth = w; pen.strokeStyle = c; pen.stroke(); } };
+  const twice = (pen, width, colour, path) => { for (const [w, c] of [[width + 0.28, INK], [width, colour]]) { pen.beginPath(); path(); pen.lineWidth = w; pen.strokeStyle = c; pen.stroke(); } };
   const R = () => tuning.flight.alignedDegrees;
   const ring = light(10, 10, (pen) => {
     twice(pen, 0.15, C.bone, () => pen.arc(0, 0, R(), 0, 7));
     twice(pen, 0.15, C.bone, () => { for (const a of [0, 1, 2, 3]) { const [x, y] = [Math.cos(a * Math.PI / 2), Math.sin(a * Math.PI / 2)]; pen.moveTo(x * R(), y * R()); pen.lineTo(x * (R() - 0.8), y * (R() - 0.8)); } });
-    pen.disc(0, 0, 0.17, INK); pen.disc(0, 0, 0.11, C.bone);
+    pen.disc(0, 0, 0.27, INK); pen.disc(0, 0, 0.11, C.bone);
   });
   const locked = light(10, 10, (pen) => twice(pen, 0.3, C.lit, () => pen.arc(0, 0, R(), 0, 7)));
   const bars = light(26, 1, (pen) => twice(pen, 0.18, C.bone, () => { for (const s of [-1, 1]) { pen.moveTo(s * 5.4, 0); pen.lineTo(s * 9.6, 0); pen.lineTo(s * 9.6, 0.4); } }));

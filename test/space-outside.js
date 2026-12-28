@@ -114,6 +114,32 @@ export async function spaceOutside({ test, ok, near, stars, renderer }) {
     return `Sirius ${s8.toFixed(2)} at 8 radii and ${s2.toFixed(2)} at 2; Barnard’s Star ${b8.toFixed(3)} and ${b2.toFixed(2)}`;
   }));
 
+  await test('A star says how much of the sky it fills, whatever its heat, and what colour it throws into shadows', () => with_((space) => {
+    const light = (name, distance) => { space.update(1 / 30, view(name, distance)); return { ...space.light, shade: space.light.shade.clone() }; };
+    const near_ = light("Barnard's Star", 1.25), far = light("Barnard's Star", 8), sirius = light('Sirius', 2.15);
+    ok(near_.fills > 0.9 && far.fills < 0.05 && sirius.fills > 0.9, `fills: Barnard’s Star ${near_.fills.toFixed(2)} close and ${far.fills.toFixed(2)} far, Sirius ${sirius.fills.toFixed(2)}`);
+    ok(near_.strength < 0.6, `an ember is still feeble close to: ${near_.strength.toFixed(2)}`);
+    ok(near_.shade.r > 3 * near_.shade.b, `Barnard’s shadows should be red: ${near_.shade.toArray().map((v) => v.toFixed(2))}`);
+    ok(sirius.shade.b > 1.5 * sirius.shade.r, `Sirius’s shadows should be blue: ${sirius.shade.toArray().map((v) => v.toFixed(2))}`);
+    ok(sirius.glare > 0.8 && near_.glare < 0.2, `glare: Sirius ${sirius.glare.toFixed(2)}, Barnard’s Star ${near_.glare.toFixed(2)}`);
+    return `Barnard’s Star fills ${near_.fills.toFixed(2)} at strength ${near_.strength.toFixed(2)}; Sirius glares ${sirius.glare.toFixed(2)}`;
+  }));
+
+  await test('Wherever fuel can be taken sparks of gas go by, and the stars are slow to come back after a blaze', () => with_((space) => {
+    const sparks = (name, distance, speed = 0.6) => { for (let i = 0; i < 6; i++) space.update(1 / 30, view(name, distance, { speed })); return space.sparks; };
+    // Heights a good pilot fills the tank from (see the pilots in living-ship.js).
+    const said = [['Sirius', 2.15], ["Barnard's Star", 1.23], ['Sun', 1.6]].map(([name, d]) => { const s = sparks(name, d); ok(s > 0.4, `${name} at ${d}: sparks ${s.toFixed(2)}`); return `${name} ${s.toFixed(2)}`; });
+    ok(sparks('Sirius', 8) < 0.05 && sparks("Barnard's Star", 4) < 0.05, 'no sparks up in the dark');
+    const faintest = () => space.sky.starUniforms.uFaintest.value;
+    for (let i = 0; i < 90; i++) space.update(1 / 30, view('Sirius', 2.15));
+    const blind = faintest();
+    for (let i = 0; i < 15; i++) space.update(1 / 30, view("Barnard's Star", 8));
+    const soon = faintest();
+    for (let i = 0; i < 300; i++) space.update(1 / 30, view("Barnard's Star", 8));
+    ok(blind < 3 && soon < 5 && faintest() > 7.5, `faintest star shown: ${blind.toFixed(1)} beside Sirius, ${soon.toFixed(1)} half a second after, ${faintest().toFixed(1)} in the end`);
+    return `sparks: ${said.join(', ')}; faintest magnitude ${blind.toFixed(1)}, ${soon.toFixed(1)} half a second on, ${faintest().toFixed(1)} at last`;
+  }));
+
   await test('A flare is seen gathering before it strikes', () => with_((space) => {
     const calm = picture(space, view('Wolf 359', 2.5), 1).px;
     // Well into the warning (flight.view.flare is still under 0.3), at the same instant: the star never stops moving.

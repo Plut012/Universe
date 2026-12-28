@@ -2,7 +2,7 @@
 // still in space and the ship moves through them, so they show its true speed and heading.
 import * as THREE from 'three';
 
-const COUNT = 520;
+const COUNT = 2000, TONE = new THREE.Vector3();
 
 const VERTEX = /* glsl */ `
 uniform vec3 uOffset, uTrail;
@@ -24,7 +24,7 @@ void main() {
   vRadius = clamp((.6 + lot * 1.5) / max(far, .12), .7, 5.) * unit;
   vReach = vRadius + len * .5 + 2.;
   // Fade in from the far edge of their box, and out before they hit the glass.
-  vAlpha = uShow * (1. - smoothstep(.7, 1., far)) * smoothstep(.03, .12, far) * step(lot, uShow * 1.4);
+  vAlpha = min(1., uShow * 1.8) * (1. - smoothstep(.7, 1., far)) * smoothstep(.03, .12, far) * step(lot, uShow * 1.4);
   vLot = lot;
   gl_Position = a;
   gl_Position.xy += vAxis * len * .5 / (uFrame * .5) * a.w;
@@ -88,8 +88,9 @@ export class Motes {
     }
     this.last = (this.last ?? new THREE.Vector3()).copy(at);
     u.uShow.value = gas;
-    u.uPale.value.set(...look.hot);
-    u.uTone.value.set(...look.body);
+    u.uPale.value.set(...look.hot).lerp(TONE.set(...look.limb), look.veil);
+    // Against a star too bright to look at, sparks are seen dark.
+    u.uTone.value.set(...look.body).lerp(TONE.set(...look.deep), look.veil);
     this.points.visible = gas > 0.02;
   }
 

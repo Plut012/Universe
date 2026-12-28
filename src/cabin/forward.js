@@ -25,7 +25,7 @@ export function buildForward(env) {
 
   // --- Left: is she all right? The lamps along the top say; the three dials say how nearly. ----------
   const left = plate(look, desk, { w: 3.6, h: 2.5, at: [-3.74, 0.05, 0], colour: C.cream, seed: 7, worn: 0.6, screws: P.brass, art: (pen, w, h) => {
-    caption(pen, 'THICK NEEDLE: CORE', 0.24, h - 0.16, { size: 0.095, align: 'left' }); caption(pen, 'THIN: SKIN', 1.62, h - 0.16, { size: 0.095, align: 'left', fill: '#b5601c' });
+    caption(pen, 'THICK NEEDLE: HEAT INSIDE', 0.24, h - 0.16, { size: 0.095, align: 'left' }); caption(pen, 'THIN: ON THE SKIN', 2.02, h - 0.16, { size: 0.095, align: 'left', fill: '#b5601c' });
   } });
   const t = tuning.ship;
   const heat = dial(look, P, left, { at: [-1.17, -0.2, top], r: 0.54, needles: [{ length: 0.6, width: 0.03, colour: '#ff9a3c', tip: '#ff9a3c', speed: 12 }, { speed: 8 }],
@@ -103,12 +103,12 @@ export function buildForward(env) {
     onThrow: (to) => { if (to === 1 && flight.phase === 'cruise') { const why = flight.pullLever(); if (why) refuse(why); } } }));
 
   // What the chart's two lamp colours mean, on plaques at the foot of the glass, either side of the chart.
-  for (const [x, colour, text] of [[-3.3, LAMP.return, 'AMBER: THERE AND BACK'], [3.3, LAMP.skim, 'RED: SKIM TO GET HOME']]) {
+  for (const [x, colour, text] of [[-3.3, LAMP.return, 'AMBER: CAN GO AND RETURN'], [3.3, LAMP.skim, 'RED: MUST REFUEL THERE']]) {
     const g = look.group({ on: desk, at: [x, 1.5, 0.02], turn: [0.2, 0, 0] });
     look.mesh(S.slab(2.5, 0.3, 0.06, 0.06, 0.02), P.brass, { on: g });
     look.mesh(S.face(2.44, 0.26), look.paint('#ffffff', { decal: true, print: printed(2.44, 0.26, (pen) => {
       pen.disc(0.17, 0.13, 0.085, C.ink); pen.disc(0.17, 0.13, 0.062, colour);
-      pen.text(text, 0.34, 0.14, { ...LABEL, weight: 700, size: 0.125, align: 'left', fill: C.ink });
+      pen.text(text, 0.34, 0.14, { ...LABEL, weight: 700, size: 0.12, align: 'left', fill: C.ink });
     }, { density: 260 }) }), { on: g, at: [0, 0, 0.065], cast: false });
   }
 
@@ -152,6 +152,11 @@ export function buildForward(env) {
   look.mesh(S.slab(1.5, 0.36, 0.08, 0.06, 0.02), P.brass, { on: wanted });
   look.mesh(S.face(1.44, 0.3), look.paint('#ffffff', { decal: true, print: printed(1.44, 0.3, (pen) => pen.text('WANTED', 0.72, 0.16, { ...LABEL, weight: 700, size: 0.18, spacing: 0.14, fill: C.ink })) }), { on: wanted, at: [0, 0, 0.085], cast: false });
   look.mesh(S.slab(0.7, 0.24, 0.16, 0.05), P.brass, { on: wanted, at: [0, -0.32, 0] });
+  // An empty clip is a riddle; a slip that says so is not.
+  look.mesh(S.face(1.3, 0.62, 0.03), look.paint('#ffffff', { print: printed(1.3, 0.62, (pen, w, h) => {
+    pen.fillStyle = C.paper; pen.fillRect(0, 0, w, h);
+    pen.text('Nothing yet.', w / 2, 0.36, { font: 'Courier Prime', weight: 700, size: 0.15, fill: '#33302c' });
+  }, { density: 200 }) }), { on: wanted, at: [0, -0.66, 0.02], turn: [0, 0, -0.03], cast: false });
 
   // One amber lamp goes to whatever the card is talking about.
   const pointer = look.group(), pointAt = look.lamp(pointer, C.amber, 2.2);

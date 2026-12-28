@@ -67,7 +67,7 @@ export function chartExhibit(stage, options = {}) {
   const range = Object.assign(document.createElement('input'), { type: 'range', min: 5, max: 16, step: 0.1, value: options.range ?? original });
   range.style.cssText = 'width:240px;accent-color:#23201c';
   const said = words('');
-  const set = () => { tuning.ship.maxJumpLy = Number(range.value); said.textContent = `Range ${Number(range.value).toFixed(1)} light-years. Lit means in reach: amber there and back, red skim to get home.`; };
+  const set = () => { tuning.ship.maxJumpLy = Number(range.value); said.textContent = `Range ${Number(range.value).toFixed(1)} light-years. Lit means in reach: amber can go and return, red must refuel there.`; };
   range.oninput = set;
   set();
   const bar = options.bare ? null : strip(words('How far she jumps'), range, said);

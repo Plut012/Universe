@@ -167,6 +167,9 @@ class Body {
  *   light              { direction, colour, strength } of the light it throws into a cabin.
  *                      `direction` points at the light in the cabin's own frame (-Z ahead, +Y up);
  *                      `strength` is 0 in the dark and 1 when the cabin should be flooded.
+ *                      Also `fills`, 0 to 1: how much of the sky its disc takes, whatever its heat;
+ *                      `shade`, the colour it throws into shadows; `glare`, 0 to 1: how much of its
+ *                      light stands in the sky round it instead of on its face; `flash`, a flare striking.
  *   calm               set true for reduced motion: no shimmer, no rush, a gentler flash
  *   renderThrough(renderer, camera, target)   the same outside through another eye
  */
@@ -188,7 +191,7 @@ export function makeSpace(renderer, stars) {
   const space = {
     sky,
     calm: false,
-    light: { direction: new THREE.Vector3(0, 0, -1), colour: new THREE.Color(0, 0, 0), strength: 0 },
+    light: { direction: new THREE.Vector3(0, 0, -1), colour: new THREE.Color(0, 0, 0), strength: 0, fills: 0, shade: new THREE.Color(0, 0, 0), glare: 0, flash: 0 },
 
     update(dt, view) {
       time += dt;
@@ -214,13 +217,15 @@ export function makeSpace(renderer, stars) {
         if (power > best) { best = power; lit = { body, b }; }
       });
       // Eyes adjust: beside a fierce star only the brightest others are left.
-      dazzle += (most - dazzle) * (1 - Math.exp(-dt / 0.6));
+      // Blinded at once, and slow to get the dark back: the stars come out one by one after a dive.
+      dazzle += (most - dazzle) * (1 - Math.exp(-dt / (most > dazzle ? 0.6 : 2.6)));
 
       // Down in the gas, sparks of it go by.
       const main = bodies[0], cruising = view.phase === 'cruise';
       const gas = cruising && !space.calm ? Math.exp(-Math.max(0, view.star.distance - 1) / main.depth) : 0;
       at.set(...view.star.direction).multiplyScalar(-view.star.distance);
-      motes.move(at, clamp(gas * 1.6 * (0.3 + 0.7 * view.speed) * tuning.space.sparks), (view.star.distance - 0.9) * 0.12, dt, main.look);
+      // Gas thick enough to take fuel from is thick enough to see go by: that is how fast she is going.
+      motes.move(at, clamp((gas / (gas + 0.12)) * 1.5 * (0.3 + 0.7 * view.speed) * tuning.space.sparks), (view.star.distance - 0.9) * 0.12, dt, main.look);
 
       // The jump.
       const travelling = !cruising && !!view.from && !!view.to;
@@ -255,13 +260,21 @@ export function makeSpace(renderer, stars) {
         light.direction.set(...lit.b.direction).applyQuaternion(tilt.copy(heading).invert());
         light.colour.setRGB(...lit.body.look.body).lerp(new THREE.Color(...lit.body.look.hot), 0.5 + 0.5 * clamp(lit.body.flash));
         light.strength = clamp(best ** 0.8);
+        light.fills = smooth(0.2, 0.45, Math.asin(Math.min(1, 1 / lit.b.distance)));
+        light.shade.setRGB(...lit.body.look.cast);
+        light.glare = lit.body.look.veil;
+        light.flash = clamp(lit.body.flash);
       }
       if (go * 0.3 > light.strength) {
         light.direction.copy(way).applyQuaternion(tilt.copy(heading).invert());
         light.colour.copy(tunnel.pale);
         light.strength = go * 0.3;
+        light.fills = light.glare = light.flash = 0;
       }
     },
+
+    /** How thickly sparks of gas are going by, 0 to 1. */
+    get sparks() { return motes.points.visible ? motes.uniforms.uShow.value : 0; },
 
     /** Lines the outside up with the cabin camera. */
     follow(camera, width, height) {

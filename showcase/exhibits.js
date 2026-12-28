@@ -14,5 +14,5 @@ export const exhibits = [
   { id: 'cabin', title: 'The cabin', make: cabinExhibit, notice: 'Notice: glancing forward, can you tell where you can go and whether the ship is all right? Q and E look left and right.' },
   { id: 'chart', title: 'The chart', make: chartExhibit, notice: 'Notice: is it plain which stars you can reach, at 5 light-years and at 16?' },
   { id: 'ship', title: 'The ship outside', make: shipExhibit, notice: 'Notice: the cabin with the painted outside behind the glass. Does the star light the cabin from where it truly is?' },
-  { id: 'fly', title: 'Flying', make: flyExhibit, notice: 'Notice: put the ring on the star’s edge and let go. Does she feel like a heavy ship finding her keel?' },
+  { id: 'fly', title: 'Flying', make: flyExhibit, notice: 'Notice: put the ring on the star’s edge and let go. Does she feel like a heavy ship finding her keel? Is each cabin lit by its own star?' },
 ];

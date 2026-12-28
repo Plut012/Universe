@@ -6,9 +6,17 @@ Read `conventions.md` with every task.
 - [x] **02 Space outside.** Real stars up close, the dive and the jump, as seen through any window. Depends on: 01.
 - [x] **03 The cabin.** One ship, looking left, forward and right, every instrument live. Depends on: 01.
 - [x] **04 Flying it.** The real game: chart, line up, jump, skim, pull away, home, sound. Depends on: 02, 03.
-- [ ] **05 The dive, whole.** A visual and feel pass on the running game. Depends on: 04.
+- [x] **05 The dive, whole.** A visual and feel pass on the running game. Depends on: 04.
 
 **GATE 1: the dive.** Start at the Sun, jump to any of the six nearest systems, skim, pull away, come home. It works when the dive at Sirius is tense, Sirius and Barnard's Star feel like different places, and you go again without being asked.
+
+**Found while building 05, for whoever plays gate 1 and writes what comes after**
+- In a dive the cabin is lit by the star, not by her own lamp: `shine` in `src/cabin/cabin.js`, fed by `light.fills`, `shade` and `glare` from `src/space/space.js`. One number sets how deep the colour goes: "A star's colour in the cabin" in the Tune drawer.
+- Barnard's Star is the gentle one: a good pilot fills the tank with the core at 0.28 and the hull untouched. Raising `ship.gravityStrain` to 1.1 added no nerve (the pilot only rides higher) and broke the best-height test of task 01, so it is back at 0.95. Nerve there, if wanted, must come from somewhere else.
+- Dives at Alpha Centauri are still short, for the same reason as before.
+- Sirius's face is still blank, as a star too hot to boil should be. Speed there is shown by the gas going by, which falls down the glass like rain because she flies level while the nose looks down at the edge.
+- The flare's white-out is drawn as scattered white dots, and in a still it looks like static. It lasts a third of a second; nobody has judged it in motion.
+- The empty WANTED clip now holds a slip that says "Nothing yet." It goes when the card's jobs arrive.
 
 Before range grows past 12 ly, check the catalogue distances of HIP 58910, 83609, 82724 and 82725: they look wrong.
 

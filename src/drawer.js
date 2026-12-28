@@ -41,6 +41,7 @@ export const SPACE_SLIDERS = [
 export const CABIN_SLIDERS = [
   ['cabin.lookDegrees', 'Looking aside (degrees)', 40, 75, 1],
   ['cabin.domeLight', 'Cabin lamp', 0, 1.5, 0.05],
+  ['cabin.starShade', 'A star’s colour in the cabin', 0, 1, 0.02],
   ['cabin.shake', 'Cabin shake', 0, 3, 0.1],
   ['cabin.needleTremble', 'Needle tremble', 0, 0.2, 0.005],
   ['cabin.chartLy', 'Chart rim (light-years)', 10, 20, 1],

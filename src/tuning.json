@@ -34,5 +34,5 @@
     "alignedDegrees": 4, "jumpSeconds": 5.6, "towSeconds": 12, "thrownSeconds": 3, "thrownSpeed": 1.1
   },
   "space": { "glare": 1, "shimmer": 1, "sparks": 1, "streak": 3.2, "rush": 2.4, "detail": 0.75 },
-  "cabin": { "chartLy": 17, "lookDegrees": 58, "domeLight": 1.0, "shake": 1.0, "needleTremble": 0.05, "seatDegrees": 7, "bankDegrees": 7 }
+  "cabin": { "chartLy": 17, "lookDegrees": 58, "domeLight": 1.0, "starShade": 0.46, "shake": 1.0, "needleTremble": 0.05, "seatDegrees": 7, "bankDegrees": 7 }
 }

@@ -18,6 +18,7 @@ import { Look } from '../look/look.js';
 import { printed, scatter } from '../look/print.js';
 import { Spring } from '../controls/motion.js';
 import { tint } from '../sky/catalogue.js';
+import { lookFor } from '../space/star-look.js';
 import { Stick } from '../pilot.js';
 import { wander } from '../world/random.js';
 import { tuning } from '../tuning.js';
@@ -35,11 +36,12 @@ const DOME_TINT = new THREE.Color('#ffe9c6'), SHADE = new THREE.Color('#565a7a')
 const WAYS = { left: 1, forward: 0, right: -1 };
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
 
-/** The star's light in the cabin's own frame, from a view as seen from the seat. Estimated for the eye, not physical. */
+/** The star's light in the cabin's own frame, from a view as seen from the seat, as `makeSpace(...).light` would give it. Estimated for the eye, not physical. */
 export function lightFrom(view) {
-  const { star } = view, facts = star.facts;
-  const near = (2.2 * Math.sqrt(facts.temperature / 5772)) / star.distance;
-  return { direction: fromSeat(star.direction, view), colour: tint(facts.colour ?? 0.65), strength: Math.min(1.6, near) * (1 + 0.8 * clamp((view.flare - 0.3) / 0.7)) };
+  const { star } = view, facts = star.facts, look = lookFor(facts);
+  const near = (2.2 * Math.sqrt(facts.temperature / 5772)) / star.distance, across = clamp((Math.asin(Math.min(1, 1 / star.distance)) - 0.2) / 0.25);
+  return { direction: fromSeat(star.direction, view), colour: tint(facts.colour ?? 0.65), strength: Math.min(1.6, near) * (1 + 0.8 * clamp((view.flare - 0.3) / 0.7)),
+    fills: across * across * (3 - 2 * across), shade: look.cast, glare: look.veil, flash: 0 };
 }
 
 export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ name: 'Sun', ly: 0, note: 'home port' }], guide = null, pilot = null, sound = null }) {
@@ -124,23 +126,29 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
 
   function shine(dt, s) {
     const from = light?.() ?? lightFrom(s.view), list = (v) => v.toArray?.() ?? v;
-    const d = lit.d.set(...list(from.direction));
+    const d = lit.d.set(...list(from.direction)), fills = from.fills ?? 0, glare = from.glare ?? 0, flash = from.flash ?? 0;
     // Light comes in through the glass: from ahead, the sides, above, and up from under the nose when
-    // she is low over a star. Behind there is hull. Close in, the star takes over from the cabin's own lamp.
-    const strength = from.strength * clamp(0.75 - d.z * 0.9, 0.1, 1);
+    // she is low over a star. Behind there is hull.
+    const open = clamp(0.75 - d.z * 0.9, 0.1, 1), strength = from.strength * open;
     d.y = Math.max(d.y, -0.4); d.z = Math.min(d.z, -0.3); d.normalize();
-    const dome = tuning.cabin.domeLight * power, t = clamp((strength - 0.3) / 0.6), share = t * t * (3 - 2 * t);
+    // A star takes over from the cabin's own lamp when it is fierce, or when it fills the glass: then
+    // the cabin is seen against it, in its colour, and only the lamps are still the ship's own.
+    const dome = tuning.cabin.domeLight * power, t = Math.max(clamp((strength - 0.3) / 0.6), fills * open), share = t * t * (3 - 2 * t);
+    // A glaring star's light stands in the sky all round it, so it comes down through the canopy
+    // as well, and the ribs throw their shadows across the desk.
+    d.x *= 1 + 0.6 * glare; d.y += 2 * glare * share; d.z += 0.35 * glare * share; d.normalize();
     lit.star.setRGB(...list(from.colour));
     lit.key.copy(DOME).lerp(d, share).normalize();
-    lit.tint.copy(DOME_TINT).multiplyScalar(dome).lerp(lit.shade.copy(lit.star).multiplyScalar(Math.min(1.2, 0.55 + strength * 0.55)), share);
-    // What the key misses: cool at rest; in a dive, the star's own colour thrown back off everything.
-    lit.shade.copy(SHADE).multiplyScalar((0.45 + 0.55 * dome) * (1 - 0.5 * share)).add(lit.warm.copy(lit.star).multiplyScalar(0.46 * strength * share + 0.03 * strength))
-      .add(lit.warm.copy(DOME_TINT).multiplyScalar(0.06 * dome * share));
+    lit.tint.copy(DOME_TINT).multiplyScalar(dome).lerp(lit.shade.copy(lit.star).multiplyScalar(Math.min(1.25, 0.8 + strength * 0.4) + flash), share);
+    // What the key misses: cool at rest; in a dive, the star's own colour, deep, thrown back off everything.
+    if (from.shade) lit.warm.setRGB(...list(from.shade)); else lit.warm.copy(lit.star);
+    lit.shade.copy(SHADE).multiplyScalar((0.45 + 0.55 * dome) * (1 - share)).add(lit.warm.multiplyScalar(tuning.cabin.starShade * share + 0.03 * strength))
+      .add(lit.warm.copy(DOME_TINT).multiplyScalar((0.05 + 0.09 * (1 - Math.min(1, strength))) * dome * share)) // an ember leaves her own lamp something to do.add(lit.warm.copy(lit.star).multiplyScalar(0.6 * flash));
     const u = paint.shared;
     u.uKeyDirection.value.copy(lit.key);
     u.uKeyTint.value.copy(lit.tint);
     u.uShadeTint.value.copy(lit.shade);
-    u.uStarTint.value.copy(lit.star).multiplyScalar((0.14 + 0.46 * share) * Math.min(1, from.strength) * clamp(-d.z)); // a star that fills the glass lights the desk from there
+    u.uStarTint.value.copy(lit.star).multiplyScalar((0.14 + 0.46 * share) * Math.max(Math.min(1, from.strength), 0.5 * fills) * clamp(-d.z)); // a star that fills the glass lights the desk from there
     sun.position.copy(lit.key).multiplyScalar(24).add(centre);
     if (lit.key.distanceTo(was.key) < 0.004) return false;
     was.key.copy(lit.key);

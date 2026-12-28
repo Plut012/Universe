@@ -52,6 +52,7 @@ const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
  *   halo      the three flat bands of light round it, inner first; haze is the stipple beyond them
  *   reach     how far those bands stand off, in radii; closeGlow is how far they draw in when the ship is close
  *   flecks    how gritty the face is from close to
+ *   cast      the colour it throws into a cabin's shadows when it fills the glass: its own, deepened
  *   rays      how many drawn rays, and how long, in radii
  *   loops     how many prominences, and how tall, in radii
  *   loops, fringe  how many prominences and small flames stand on it, over the whole star
@@ -77,6 +78,7 @@ export function lookFor(facts) {
     halo: [blend(p.limb, blend(p.glow, p.hot, 0.7 + 0.3 * fierce ** 3), lit), blend(p.deep.map((v) => v * 1.3), blend(p.glow, p.limb, 0.5 * fierce ** 2), lit), blend(p.deep, blend(p.limb, p.deep, 0.8 * fierce ** 3), lit)],
     haze: blend(p.deep, blend(p.limb, p.deep, fierce), lit),
     closeGlow: mix(0.45, 0.18, fierce),
+    cast: blend(p.body, p.limb, fierce).map((v) => v ** 1.4),
     reach: mix(0.14, 1.5, fierce ** 1.6),
     veil: fierce ** 1.3,
     rays: fierce < 0.3 ? 0 : 4 * Math.round(mix(2, 4, fierce)), rayLength: mix(0, 11, clamp((fierce - 0.3) / 0.7) ** 1.2),

@@ -50,10 +50,10 @@ Everything seen through the windows, from `src/space/`, drawn from a true `fligh
 - **Honesty:** star places, sizes, colours and companions are true; the face of each star, the corona and the tunnel are painted. `src/space/star-look.js` says which is which.
 
 ## The ship outside (`#ship`)
-The cabin of `#cabin`, in the same five states, with the outside of `#space` behind the glass and lighting the cabin. **Notice:** does the star light the cabin from where it truly is, and can you see enough of it from the seat?
+The cabin of `#cabin`, in the same five states, with the outside of `#space` behind the glass and lighting the cabin. **Notice:** does the star light the cabin from where it truly is, and can you see enough of it from the seat? Deep in the dive at Sirius the cabin should be blue and hard-shadowed, with only the lamps still amber.
 
 ## Flying (`#fly`)
-The real game, put down four radii from Sirius, Barnard's Star, Alpha Centauri, UV Ceti or the Sun, with room in the tank. Nothing in it is saved. **Notice:** put the ring on the star's edge and let go. Does she feel like a heavy ship finding her keel?
+The real game, put down four radii from Sirius, Barnard's Star, Alpha Centauri, UV Ceti or the Sun, with room in the tank. Nothing in it is saved. **Notice:** put the ring on the star's edge and let go. Does she feel like a heavy ship finding her keel? Go down at Sirius, then at Barnard's Star: is each cabin lit by its own star, and do the sparks going by tell you how fast she is moving? Climb out and watch her own lamp, and the stars, come back.
 
 ## The page
 - One quiet strip switches between the three, gives the one line to notice, and offers restart. It stays out of the way, can be hidden, and is plainly not part of the ship.

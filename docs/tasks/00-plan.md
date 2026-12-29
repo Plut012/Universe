@@ -7,6 +7,7 @@ Read `conventions.md` with every task.
 - [x] **03 The cabin.** One ship, looking left, forward and right, every instrument live. Depends on: 01.
 - [x] **04 Flying it.** The real game: chart, line up, jump, skim, pull away, home, sound. Depends on: 02, 03.
 - [x] **05 The dive, whole.** A visual and feel pass on the running game. Depends on: 04.
+- [ ] **06 Gate 1 fixes.** Controls and card bugs the two reviews found. Depends on: 05.
 
 **GATE 1: the dive.** Start at the Sun, jump to any of the six nearest systems, skim, pull away, come home. It works when the dive at Sirius is tense, Sirius and Barnard's Star feel like different places, and you go again without being asked.
 

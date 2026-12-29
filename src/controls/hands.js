@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 export class Hands {
   constructor(canvas, camera, shelf) {
-    Object.assign(this, { canvas, camera, shelf, controls: [], held: new Map(), listeners: [] });
+    Object.assign(this, { canvas, camera, shelf, controls: [], held: new Map(), listeners: [], hover: null });
     this.ray = new THREE.Raycaster();
     this.byKeyboard = false;
     this.onEmpty = null; // called when a press lands on nothing
@@ -17,7 +17,7 @@ export class Hands {
     on(canvas, 'pointerdown', (e) => this.down(e));
     on(canvas, 'pointermove', (e) => this.moved(e));
     for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) on(canvas, end, (e) => this.up(e));
-    on(canvas, 'pointerleave', () => this.point(null));
+    on(canvas, 'pointerleave', () => { this.hover = null; this.point(null); });
     on(canvas, 'wheel', (e) => this.wheel(e), { passive: false });
     on(canvas, 'contextmenu', (e) => e.preventDefault());
     on(window, 'keydown', () => (this.byKeyboard = true), true);
@@ -86,7 +86,7 @@ export class Hands {
 
   down(e) {
     if (e.button) return;
-    const control = this.pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 5 : 16);
+    const control = this.#meant(e) ?? this.pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 5 : 16);
     if (!control) this.onEmpty?.();
     if (!control || [...this.held.values()].includes(control)) return;
     this.canvas.setPointerCapture(e.pointerId);
@@ -98,11 +98,20 @@ export class Hands {
     control.grab?.({ ...control.at, x: e.clientX, y: e.clientY });
     e.preventDefault();
   }
+  /** The control a resting mouse has lit, if it is still all but under the pointer: the view may have drifted since, but that is the one that was aimed at. */
+  #meant(e) {
+    const h = this.hover;
+    if (e.pointerType !== 'mouse' || !h?.control || h.control.backdrop || Math.hypot(e.clientX - h.x, e.clientY - h.y) > 2) return null;
+    return this.pickFrom([h.control], e.clientX, e.clientY, 10);
+  }
   moved(e) {
     const control = this.held.get(e.pointerId);
     if (control) {
       for (const m of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) control.drag?.({ ...control.at, x: m.clientX, y: m.clientY });
-    } else if (e.pointerType === 'mouse') this.point(this.pick(e.clientX, e.clientY));
+    } else if (e.pointerType === 'mouse') {
+      this.hover = { x: e.clientX, y: e.clientY, control: this.pick(e.clientX, e.clientY) };
+      this.point(this.hover.control);
+    }
   }
   up(e) {
     const control = this.held.get(e.pointerId);
@@ -112,6 +121,19 @@ export class Hands {
     if (e.pointerType !== 'mouse') control.pointed = false;
     this.canvas.style.cursor = control.cursor;
   }
+  /** Takes every hand off, as if it had never pressed. */
+  letGo() {
+    for (const [id, control] of this.held) {
+      control.cancel();
+      control.pointed = false;
+      if (this.canvas.hasPointerCapture?.(id)) this.canvas.releasePointerCapture(id);
+    }
+    this.held.clear();
+    this.hover = null;
+    this.point(null);
+  }
+  /** Whether a mouse is resting on something that can be worked. */
+  get resting() { return !!this.hover?.control && !this.hover.control.backdrop; }
   point(control) {
     for (const c of this.controls) if (![...this.held.values()].includes(c)) c.pointed = c === control;
     if (!this.held.size) this.canvas.style.cursor = control ? control.cursor : 'default';

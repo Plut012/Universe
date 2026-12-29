@@ -160,6 +160,16 @@ export class Ship {
     return clamp(1.1 * Math.max(0, s.core - 0.3) + 0.3 * Math.max(0, s.skin - 0.2) + 0.7 * Math.max(0, 0.9 - s.bus) + 0.5 * s.stress + 0.35 * (1 - s.hull));
   }
 
+  /**
+   * How hot the core gets if she is left in the dark from now on: what is in the skin and the frame is
+   * still on its way in. Skin, frame and core pass it on so nearly alike that one time does for both;
+   * the cooling is left out, so it errs on the hot side.
+   */
+  get coreAhead() {
+    const { skin, frame, core } = this.state, t = tuning.ship, coming = frame + (skin * t.skinSeconds) / t.frameSeconds;
+    return coming > core ? coming * Math.exp(core / coming - 1) : core;
+  }
+
   /** Flight: the drive has fired. */
   spendJump(fuel, rough) {
     const s = this.state, t = tuning.ship;

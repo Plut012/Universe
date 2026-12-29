@@ -3,16 +3,29 @@
 // Cockpits declare the voices they need up front, then set levels every frame whether or not
 // sound is on, so no cockpit has to care.
 export class Sound {
-  constructor() { this.voices = []; this.on = false; }
+  constructor() { this.voices = []; this.on = false; this.held = new Set(); }
 
   setOn(on) {
     this.on = on;
     if (on && !this.context) this.start();
     if (!this.context) return;
-    const now = this.context.currentTime;
-    if (on) this.context.resume();
+    this.#sound(0.05);
+  }
+
+  /** Stops everything where it is, for as long as there is a reason to: 'paused', 'hidden'. Nothing is missed or caught up on. */
+  hold(why, on) {
+    if (on) this.held.add(why); else this.held.delete(why);
+    if (!this.context) return;
+    this.#sound(0.02);
+    // Faded first, or stopping would click.
+    if (on) setTimeout(() => { if (this.held.size) this.context?.suspend(); }, 90);
+  }
+
+  #sound(seconds) {
+    const heard = this.on && !this.held.size, now = this.context.currentTime;
+    if (heard) this.context.resume();
     this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setTargetAtTime(on ? 0.8 : 0, now, 0.05);
+    this.master.gain.setTargetAtTime(heard ? 0.8 : 0, now, seconds);
   }
 
   start(context = new AudioContext()) {

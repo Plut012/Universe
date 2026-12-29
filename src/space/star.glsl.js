@@ -128,7 +128,9 @@ void main() {
     float r = (ahead ? b : sqrt(D * D + 4. * tc * tc)) / R;
     vec3 q = ahead ? close / max(b, 1e-5) : -toCentre;
     // Which way round the star this line passes, so that streamers and rays run straight out from it.
-    vec3 flat_ = close - toCentre * dot(close, toCentre);
+    // Taken from the line itself, not from its nearest point, which swaps sides as the line swings past
+    // a right angle from the star: every ray would turn there into the one across from it.
+    vec3 flat_ = d - toCentre * dot(d, toCentre);
     float out_ = length(flat_);
     vec3 side = flat_ / max(out_, 1e-5);
     float reach = uReach * uClose; // close in, eyes adjust and the glow draws in
@@ -162,7 +164,7 @@ void main() {
       float along = (beam - 1.) / longest;
       if (along < 1.) {
         float blade = (.07 + uVeil * (.1 + .3 * hash3(vec3(which, 9., 1.)))) * pow(1. - along, 1.4);
-        float ray = 1. - cut(blade, across + speck * .05, uRays * .32 * uPixel * abs(tc) / max(out_, 1e-4) + .003);
+        float ray = 1. - cut(blade, across + speck * .05, uRays * .32 * uPixel / max(out_, 1e-4) + .003);
         ray *= step(dot_, 1.5 - along * 1.3); // their tips break up into dots
         glowColour = mix(glowColour, uGlow, ray);
         glow = max(glow, ray);

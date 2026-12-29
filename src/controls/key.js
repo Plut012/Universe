@@ -62,5 +62,6 @@ export class Page extends Control {
   grab() {}
   drag() {}
   release() { this.press(); }
+  cancel() {}
   press() { this.stage.lean(this.stage.leaningOn === this ? null : this); }
 }

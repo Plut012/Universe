@@ -64,10 +64,13 @@ export function buildForward(env) {
 
   // Throttle: a T-handle in a slot.
   look.mesh(S.cut(holed(S.roundedRect(0.3, 1.62, 0.1), S.roundedHole(0.12, 1.42, 0.05)), 0.06, 0.02), P.soot, { on: right, at: [0.02, -0.27, top] });
-  const handle = look.group({ on: right, at: [0.02, -0.95, top] });
+  const throat = look.group({ on: right }), handle = look.group({ on: throat, at: [0.02, -0.95, top] }), head = look.group({ on: handle, at: [0, 0, 0.46] });
+  const reach = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.78, 0.1)); // all of the slot can be pressed, and a little to either side
+  reach.visible = false; reach.position.set(0.02, -0.27, top + 0.05);
+  throat.add(reach);
   look.mesh(S.rod([0, 0, 0], [0, 0, 0.42], 0.05), P.steel, { on: handle });
   look.mesh(S.slab(0.56, 0.24, 0.2, 0.09, 0.05), P.soot, { on: handle, at: [0, 0, 0.36] });
-  const throttle = hands.add(new Slide({ name: 'Throttle', body: handle, grip: handle, value: ship.controls.throttle, weight: 1.4,
+  const throttle = hands.add(new Slide({ name: 'Throttle', body: handle, hit: throat, grip: handle, head, value: ship.controls.throttle, weight: 1.4,
     pose: (v) => { handle.position.y = -0.95 + v * 1.36; }, onMove: (v) => { ship.controls.throttle = v; } }));
 
   // Charge: a switch, and a column that fills.
@@ -126,6 +129,7 @@ export function buildForward(env) {
   const homeKey = hands.add(new Key({ name: 'Home: the one long jump back', body: cap, pose: (p) => { cap.position.z = 0.1 - p * 0.09; }, onPress: () => refuse(flight.goHome()) }));
 
   // A card clipped to the canopy, with the next thing to do typed on it. Without a guide it is blank.
+  // However long the star's name, all of it fits: the type is set smaller until it does.
   const CW = 2.2, CH = 2.62, card = look.group({ at: [-4.72, 1.72, -11.5], turn: [-0.04, 0.3, 0.02] });
   let step = null;
   look.mesh(S.slab(CW, CH, 0.04, 0.04, 0.01), P.paper, { on: card, at: [0, 0, -0.045] });
@@ -137,12 +141,19 @@ export function buildForward(env) {
       pen.line([[0.16, 0.4], [w - 0.16, 0.4]], 0.014, '#b5381f');
       return;
     }
-    const red = '#b5381f', head = { ...LABEL, weight: 800, size: 0.29, spacing: 0.02 }, body = { font: 'Courier Prime', weight: 700, size: 0.215 };
+    const red = '#b5381f', wide = w - 0.28;
+    let k = 1, head, body, title, text;
+    for (; ; k -= 0.02) {
+      head = { ...LABEL, weight: 800, size: 0.29 * k, spacing: 0.02 }; body = { font: 'Courier Prime', weight: 700, size: 0.215 * k };
+      title = pen.wrap(step.title, wide, head); text = pen.wrap(step.text, wide, body);
+      const fits = 0.5 + (title.length * 0.3 + 0.12 + (text.length - 0.4) * 0.235) * k < h - 0.1 && title.every((l) => pen.width(l, head) <= wide) && text.every((l) => pen.width(l, body) <= wide);
+      if (fits || k < 0.5) break;
+    }
     let y = 0.5;
-    for (const line of pen.wrap(step.title, w - 0.3, head)) { pen.text(line, 0.15, y, { ...head, align: 'left', fill: step.urgent ? red : C.ink }); y += 0.3; }
-    pen.line([[0.15, y - 0.08], [w - 0.15, y - 0.08]], 0.016, red);
-    y += 0.12;
-    for (const line of pen.wrap(step.text, w - 0.28, body)) { pen.text(line, 0.15, y, { ...body, align: 'left', fill: '#33302c' }); y += 0.235; }
+    for (const line of title) { pen.text(line, 0.15, y, { ...head, align: 'left', fill: step.urgent ? red : C.ink }); y += 0.3 * k; }
+    pen.line([[0.15, y - 0.08 * k], [w - 0.15, y - 0.08 * k]], 0.016, red);
+    y += 0.12 * k;
+    for (const line of text) { pen.text(line, 0.15, y, { ...body, align: 'left', fill: '#33302c' }); y += 0.235 * k; }
   }, { density: 200 });
   const cardPaint = look.paint('#ffffff', { print: typed }), leaf = look.mesh(S.face(CW, CH, 0.04), cardPaint, { on: card, cast: false });
   look.mesh(S.slab(0.7, 0.3, 0.16, 0.05), P.brass, { on: card, at: [0, CH / 2 - 0.03, -0.06] });
@@ -165,7 +176,7 @@ export function buildForward(env) {
 
   const local = new THREE.Vector3();
   return {
-    chart, parts, card,
+    chart, parts, card, typed,
     get step() { return step; },
     readouts: { heat, fuel, power, well, warn, locks, cross: bars },
     /** What the instruments are showing, for tools and tests. */
@@ -198,7 +209,8 @@ export function buildForward(env) {
       for (const d of [heat, fuel, power, cross]) d.power(s.power);
 
       const worst = Math.max(...Object.values(w).map((l) => ['ok', 'watch', 'bad'].indexOf(l)));
-      well.update(dt, worst === 0 ? 0.8 * s.power : 0, C.leaf);
+      // All is not well while a star is about to flare, or while the card says so.
+      well.update(dt, worst === 0 && !flight.flare && !step?.warns ? 0.8 * s.power : 0, C.leaf);
       for (const [name, lamp] of warn) lamp.update(dt, w[name] === 'bad' ? (0.45 + 0.55 * s.pulse) : w[name] === 'watch' ? 0.85 : 0, w[name] === 'bad' ? '#ff5238' : C.amber);
       warnLight((worst === 2 ? 0.5 + 0.4 * s.pulse : worst === 1 ? 0.3 : 0));
       warnTint.set(worst === 2 ? '#ff4a30' : C.amber);

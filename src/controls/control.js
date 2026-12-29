@@ -1,7 +1,7 @@
 // What every control shares: a name, a body that can be picked, and a way to be lit when touched.
 //
 // `backdrop: true` marks something large behind the rest, taken only when a press lands on nothing else.
-// Subclasses answer some of: grab(ray), drag(ray), release(), wheel(steps), key(name, fine, down), press().
+// Subclasses answer some of: grab(ray), drag(ray), release(), cancel(), wheel(steps), key(name, fine, down), press().
 export class Control {
   /**
    * @param {object} o
@@ -21,6 +21,8 @@ export class Control {
   }
   /** Text for the value, e.g. "862 light-years". */
   describe() { return ''; }
+  /** The hand is taken away without having meant anything by it, as when the game is paused. */
+  cancel() { this.release?.(); }
   /** Moves the parts. Return true while anything is still moving. */
   move() { return false; }
   update(dt) {

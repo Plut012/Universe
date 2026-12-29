@@ -26,7 +26,7 @@
   },
   "flight": {
     "thrust": 0.19, "drag": 0.6, "turnRate": 0.6, "turnSeconds": 0.45, "buffet": 0.35,
-    "keelHeight": 3.5, "climbDegrees": 25, "rollRate": 0.7, "settle": 1.6, "settleDegrees": 14,
+    "keelHeight": 3.5, "climbDegrees": 25, "rollRate": 0.7, "settle": 1.6, "settleDegrees": 24, "letGoDegrees": 14, "edgeSettleDegrees": 14,
     "heightFloor": 0.1, "arriveDistance": 8, "homeDistance": 9.5, "edge": 16,
     "gravity": 0.085, "gravityContrast": 0.35, "companionPull": 2.2, "companionSpread": 0.4, "tide": 3,
     "light": 2.4, "lightContrast": 1.6, "gasDepth": 0.36, "gasContrast": 1.4,

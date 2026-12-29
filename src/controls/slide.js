@@ -1,14 +1,19 @@
 import { Control } from './control.js';
 import { Spring } from './motion.js';
 
+const CATCH = 0.06; // how near an end counts as the end, for a hand
+
 /**
  * A handle that slides along a track and stays where it is left, such as a throttle.
  * `pose(v)` moves the parts, v from 0 to 1. `grip` is an object at the handle, used to follow the hand.
+ * `head`, if given, is what the hand sees and takes hold of. Then a press anywhere else along the track
+ * brings the handle there. The two ends take hold softly: near enough is all the way.
  */
+
 export class Slide extends Control {
-  constructor({ grip, pose, value = 0, weight = 1, onMove, describe = null, ...rest }) {
+  constructor({ grip, pose, head = null, value = 0, weight = 1, onMove, describe = null, ...rest }) {
     super({ role: 'slider', cursor: 'grab', ...rest });
-    Object.assign(this, { grip, pose, onMove, weight, held: false });
+    Object.assign(this, { grip, head, pose, onMove, weight, held: false });
     if (describe) this.describe = describe;
     this.spring = new Spring(value, { speed: 16 / Math.sqrt(weight), ratio: 0.85 });
     this.pose(value);
@@ -31,8 +36,16 @@ export class Slide extends Control {
     const dx = b.x - a.x, dy = b.y - a.y, l2 = Math.max(dx * dx + dy * dy, 900);
     this.track = { dx: dx / l2, dy: dy / l2, x: p.x, y: p.y, from: this.spring.target };
     this.held = true;
+    if (!this.head) return;
+    const along = (q) => ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2, at = along(p), head = along(p.project(this.head));
+    if (Math.abs(at - now) < 0.1 || Math.abs(at - head) < 0.13) return; // the handle itself: it does not jump in the hand
+    this.track.from = Math.min(1, Math.max(0, at));
+    this.drag(p);
   }
-  drag(p) { const t = this.track; this.to(t.from + (p.x - t.x) * t.dx + (p.y - t.y) * t.dy); }
+  drag(p) {
+    const t = this.track, v = t.from + (p.x - t.x) * t.dx + (p.y - t.y) * t.dy;
+    this.to(v < CATCH ? 0 : v > 1 - CATCH ? 1 : v);
+  }
   release() { this.held = false; }
   wheel(steps, fine) { this.to(this.value + steps * (fine ? 0.02 : 0.08)); }
   key(name, fine, down) {

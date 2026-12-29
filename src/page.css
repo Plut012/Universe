@@ -35,6 +35,12 @@ main canvas { display: block; width: 100%; height: 100%; user-select: none; -web
 /* The game's page: nothing but the cabin, and one quiet button that is plainly not part of the ship. */
 /* While the parts load. It is the only word ever shown outside the cabin. */
 .warming { position: fixed; inset: 0; margin: 0; display: grid; place-items: center; color: #ffb545; font-size: 17px; letter-spacing: .08em; }
+/* Over the whole cabin while the game is paused. */
+.paused { position: fixed; inset: 0; width: 100%; height: 100%; padding: 0; display: grid; place-content: center; justify-items: center; gap: 8px; background: rgba(13, 15, 22, .5); z-index: 1; cursor: pointer; }
+.paused[hidden] { display: none; }
+.paused b, .paused span { background: var(--paper); color: var(--ink); }
+.paused b { font-size: 26px; font-weight: 700; padding: 10px 22px; }
+.paused span { font-size: 14px; padding: 6px 12px; }
 .game .drawer { top: 24px; max-height: calc(100% - 24px); }
 .game .drawer h2 { font-size: 14px; font-weight: 700; margin: 0 0 8px; }
 .game .drawer dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 10px; }

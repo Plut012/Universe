@@ -50,6 +50,7 @@ export function buildSight({ look, stage, flight, pilot }) {
     pen.save();
     const how = { ...LABEL, weight: 700, size: 0.95 };
     pen.font = `700 100px "Jost"`; pen.lineJoin = 'round';
+    how.size *= Math.min(1, 8.2 / pen.width(called, how)); // a long name is set smaller, not cut off
     const w = pen.width(called, how) / 2 + 0.25;
     pen.fillStyle = 'rgba(20,12,10,.55)'; pen.fillRect(-w, y - 0.55, w * 2, 1.1);
     pen.text(called, 0, y + 0.04, { ...how, fill: C.bone });

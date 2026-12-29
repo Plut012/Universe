@@ -52,7 +52,9 @@ export const HANDLING_SLIDERS = [
   ['flight.climbDegrees', 'Nose above the edge for a full climb (degrees)', 10, 60, 1],
   ['flight.rollRate', 'Rolling the star underneath', 0, 2, 0.05],
   ['flight.settle', 'Settling on what the ring is near', 0, 3, 0.05],
-  ['flight.settleDegrees', 'How near before she settles (degrees)', 0, 25, 1],
+  ['flight.settleDegrees', 'How near a target before she settles on it (degrees)', 0, 40, 1],
+  ['flight.letGoDegrees', 'How far past a target before she lets it go (degrees)', 0, 30, 1],
+  ['flight.edgeSettleDegrees', 'How near a star’s edge before she settles on it (degrees)', 0, 25, 1],
   ['cabin.seatDegrees', 'Seat looks below the nose (degrees)', 0, 14, 0.5],
   ['cabin.bankDegrees', 'Banking into a turn (degrees)', 0, 25, 1],
 ];

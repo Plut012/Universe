@@ -119,3 +119,40 @@ export function arrive(stars, id, { seed = 7, parts = [] } = {}) {
   if (id !== 'sun') jumpTo(flight, id);
   return flight;
 }
+
+/**
+ * Does what the card says, to the letter, `late` seconds after it says so, and nothing else: no judgement,
+ * no look at a needle, the throttle left wide open wherever the card does not say to shut it.
+ * Returns every card shown, as { id, title, t }, up to `done` or the limit.
+ */
+export function obey(flight, guide, { late = 0.5, under = 0, limit = 400, done = () => false } = {}) {
+  const { ship } = flight, said = [], waiting = [];
+  let doing = null;
+  /** Puts the ring `above` degrees over the star's edge, on the side it is already. */
+  const ring = (above) => {
+    const down = flight.view.star.direction, up = times(down, -1), nose = Math.asin(1 / Math.max(1, flight.view.star.distance)) + above * RAD, ahead = turned([0, 0, -1], flight.heading);
+    let level = plus(ahead, up, -dot(ahead, up));
+    if (size(level) < 0.05) level = cross(up, [0.3, 1, 0.2]);
+    steer(flight, plus(times(unit(level), Math.sin(nose)), down, Math.cos(nose)));
+  };
+  const seconds = pass(flight, done, (t) => {
+    const card = guide.step(TICK), c = ship.controls;
+    if (card.title !== said.at(-1)?.title) said.push({ id: card.id, title: card.title, t });
+    waiting.push([t, card]);
+    while (waiting.length && waiting[0][0] <= t - late) doing = waiting.shift()[1];
+    Object.assign(c, { pitch: 0, yaw: 0 });
+    if (!doing || flight.phase !== 'cruise') return;
+    const { id, title } = doing;
+    if (id === 'approach') { steer(flight, flight.view.star.direction); c.throttle = 1; }
+    else if (id === 'edge') ring(title === 'LOWER' ? -5 : 0);
+    else if (id === 'skim') ring(-under);
+    else if (id === 'ease') ring(8);
+    else if (['flare', 'leave', 'hot', 'full', 'out'].includes(id)) { steer(flight, times(flight.view.star.direction, -1)); c.throttle = 1; }
+    else if (id === 'cool') c.throttle = 0;
+    else if (id === 'home') flight.goHome();
+    else if (id === 'turn' && flight.view.aim) steer(flight, flight.view.aim);
+    else if (id === 'charge') c.charge = true;
+    else if (id === 'pull') flight.pullLever();
+  }, limit);
+  return { said, seconds };
+}

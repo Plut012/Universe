@@ -45,6 +45,7 @@ export class Lever extends Control {
     if (this.travelled < 0.03) this.press(); // a tap throws it
     this.spring.target = this.state;
   }
+  cancel() { this.held = this.refused = false; this.spring.target = this.state; }
   press() {
     const to = 1 - this.state;
     if (this.allow(to)) this.throwTo(to);

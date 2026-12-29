@@ -109,8 +109,9 @@ export function buildLeft({ look, P, stage, ship, flight }, on) {
     cover.add(S.screws(P.brass, [[-0.95, -0.8, 0.12], [0.95, -0.8, 0.12], [-0.95, 0.8, 0.12], [0.95, 0.8, 0.12]], 0.06));
     make(copper, part, 0.02);
     const tag = (text, colour) => look.mesh(S.face(2.0, 0.42), look.paint('#ffffff', { decal: true, print: printed(2.0, 0.42, (pen) => {
-      pen.text(name, 0.02, 0.13, { ...LABEL, weight: 700, size: 0.17, align: 'left', fill: colour });
-      pen.text(text, 0.02, 0.32, { ...LABEL, weight: 700, size: 0.12, align: 'left', fill: colour === C.lit ? colour : '#9a3a22' });
+      // In from the edge, clear of the screws in the cover's corners.
+      pen.text(name, 0.17, 0.13, { ...LABEL, weight: 700, size: 0.17, align: 'left', fill: colour });
+      pen.text(text, 0.17, 0.32, { ...LABEL, weight: 700, size: 0.12, align: 'left', fill: colour === C.lit ? colour : '#9a3a22' });
     }, { density: 240 }) }), { cast: false });
     const empty = tag('NOT FITTED', '#23302c'), fitted = tag('FITTED', C.lit);
     empty.position.set(0, -0.66, 0.125); cover.add(empty);

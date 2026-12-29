@@ -100,9 +100,11 @@ export function dialFace(r, { label = '', sub = '', zones = [], marks = 10, ends
     }
     pen.lineCap = 'round';
     for (let i = 0; i <= marks * 2; i++) pen.line([at(i / (marks * 2), 0.9), at(i / (marks * 2), i % 2 ? 0.8 : 0.72)], r * (i % 2 ? 0.022 : 0.045), C.lit);
-    if (ends) ends.forEach((text, i) => pen.text(text, ...at(i, 0.52), { ...NUM, size: r * 0.3, fill: C.lit }));
+    // Beside the hub, inside the first and last marks, clear of the name below.
+    if (ends) ends.forEach((text, i) => text && pen.text(text, (i ? 0.55 : -0.55) * r, r * 0.12, { ...NUM, size: r * 0.25, fill: C.lit }));
     pen.text(label, 0, r * 0.42, { ...LABEL, size: r * 0.27, fill: C.bone });
-    if (sub) pen.text(sub, 0, r * 0.68, { ...LABEL, size: r * 0.17, fill: C.lit });
+    // Low on the face the glass is narrow, and the bezel stands proud of it: a longer line is set in narrower type.
+    if (sub) pen.text(sub, 0, r * 0.65, { ...(sub.length > 8 ? { ...NUM, spacing: 0 } : LABEL), size: r * (sub.length > 8 ? 0.18 : 0.17), fill: C.lit });
     draw?.(pen, at);
   }, { density: 250 });
 }

@@ -42,7 +42,12 @@ export function printed(w, h, draw, { density = 190 } = {}) {
     pen.textAlign = align;
     pen.textBaseline = base;
     if (fill) pen.fillStyle = fill;
-    pen.fillText(string, align === 'center' ? spacing * 50 : 0, 0, max && (max / size) * 100);
+    const shift = align === 'center' ? spacing * 50 : 0, most = max && (max / size) * 100;
+    pen.fillText(string, shift, 0, most);
+    // Where the ink went, so that a test can tell whether two words collide or one is cut off.
+    const m = pen.measureText(string), t = pen.getTransform(), squeeze = most ? Math.min(1, most / m.width) : 1;
+    texture.words.push({ text: string, left: (t.e + t.a * (shift - m.actualBoundingBoxLeft * squeeze)) / scale, right: (t.e + t.a * (shift + m.actualBoundingBoxRight * squeeze)) / scale,
+      top: (t.f - t.d * m.actualBoundingBoxAscent) / scale, bottom: (t.f + t.d * m.actualBoundingBoxDescent) / scale });
     pen.restore();
   };
   pen.width = (string, { size = 0.2, font = 'Jost', weight = '', spacing = 0 } = {}) => {
@@ -77,6 +82,7 @@ export function printed(w, h, draw, { density = 190 } = {}) {
   };
 
   texture.redraw = () => {
+    texture.words = [];
     pen.setTransform(scale, 0, 0, scale, 0, 0);
     pen.clearRect(0, 0, w, h);
     pen.lineCap = 'round';

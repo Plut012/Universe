@@ -34,11 +34,19 @@ export class Stage {
     this.pointer = { x: 0, y: 0 };
     this.head = { x: new Spring(0, { speed: 5, ratio: 0.9 }), y: new Spring(0, { speed: 5, ratio: 0.9 }) };
     this.near = new Spring(0, { speed: 7, ratio: 0.95 });
+    this.fingers = new Set(); // every finger or mouse button that is down, on anything
+    this.still = 0; // 1 while the head holds still for a hand that is aiming or pressing
+    this.paused = this.stale = false; // `stale`: the picture needs drawing again though nothing in it has moved
     Object.assign(this, { time: 0, quality: 1, slow: 0, settle: 0 });
     this.off = [];
-    const on = (t, type, fn) => { t.addEventListener(type, fn); this.off.push(() => t.removeEventListener(type, fn)); };
+    const on = (t, type, fn, how) => { t.addEventListener(type, fn, how); this.off.push(() => t.removeEventListener(type, fn, how)); };
+    on(window, 'pointerdown', (e) => this.fingers.add(e.pointerId), true);
+    for (const end of ['pointerup', 'pointercancel']) on(window, end, (e) => this.fingers.delete(e.pointerId), true);
+    on(window, 'blur', () => this.fingers.clear());
     on(window, 'pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
+      if (e.isTrusted && !e.buttons) this.fingers.delete(e.pointerId); // let go outside the window
+      this.movedAt = this.time;
       this.pointer = { x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 };
     });
     on(window, 'keydown', (e) => { if (e.key === 'Escape') this.lean(null); });
@@ -54,6 +62,9 @@ export class Stage {
     this.hands = new Hands(this.canvas, this.camera, this.shelf);
     this.hands.onEmpty = () => this.lean(null);
     this.sound = new Sound();
+    if (this.paused) this.sound.hold('paused', true);
+    this.stale = true;
+    this.movedAt = 0;
     Object.assign(this, { time: 0, quality: 1, slow: 0, settle: 0 });
     this.inker.skyScale = 1;
     this.cockpit = make(this);
@@ -82,7 +93,18 @@ export class Stage {
     this.near.target = page ? 1 : 0;
   }
 
+  /** Pauses everything, or goes on from exactly there. Every hand is taken off first, so nothing held comes back pressed. */
+  pause(on) {
+    if (on === this.paused) return;
+    this.paused = on;
+    this.hands?.letGo();
+    this.sound?.hold('paused', on);
+    this.cockpit?.paused?.(on);
+    this.still = 1; // the mouse has been elsewhere meanwhile: the head goes after it gently
+  }
+
   resize() {
+    this.stale = true;
     const w = this.holder.clientWidth || 1, h = this.holder.clientHeight || 1;
     // Fine ink lines want a little more than one sample per pixel.
     const wanted = Math.max(1.5, Math.min(devicePixelRatio, h < 500 ? 2.5 : 2));
@@ -104,7 +126,11 @@ export class Stage {
     const sway = tuning.headMovement * (this.calm.matches ? 0.3 : 1);
     this.head.x.target = this.pointer.x * 0.42 * sway;
     this.head.y.target = this.pointer.y * 0.24 * sway;
-    const x = this.head.x.update(dt), y = this.head.y.update(dt);
+    // While a hand is pressing, the head keeps still, or what it presses would slide away from under it. It
+    // stops for a mouse that has come to rest on something, too, and catches up gently afterwards.
+    if (this.fingers.size) this.still = 1;
+    else { const wait = this.hands.resting && this.time - this.movedAt > 0.04 ? 1 : 0; this.still += (wait - this.still) * (1 - Math.exp(-dt / (wait ? 0.03 : 0.45))); }
+    const x = this.head.x.update(dt * (1 - this.still)), y = this.head.y.update(dt * (1 - this.still));
     // A cockpit may turn the head with `view.yaw`; the head's own movement turns with it.
     const yaw = view.yaw ?? 0, across = x + (view.at?.[0] ?? 0), along = view.at?.[2] ?? 0;
     c.position.set(across * Math.cos(yaw) + along * Math.sin(yaw), y + (view.at?.[1] ?? 0), along * Math.cos(yaw) - across * Math.sin(yaw));
@@ -127,13 +153,15 @@ export class Stage {
   frame(now) {
     const dt = Math.min(0.1, Math.max(0, (now - (this.then ?? now)) / 1000));
     this.then = now;
-    if (!this.cockpit || this.frozen) return;
+    if (!this.cockpit || this.frozen || (this.paused && !this.stale)) return;
     this.step(dt);
     this.keepUp(dt);
   }
 
   /** One frame of the world. Tests freeze the loop and call this with a fixed dt. */
   step(dt, draw = true) {
+    if (this.paused) dt = 0;
+    this.stale = false;
     this.time += dt;
     this.placeCamera(dt);
     const moving = this.hands.update(dt);

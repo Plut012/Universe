@@ -1,7 +1,8 @@
 // The pilot's hands: mouse, touch and keys, turned into the ship's controls.
 //
 //   On the glass   press and drag: the farther from where you pressed, the harder she turns. Up is nose up.
-//   Keys           arrows steer (A and D too), W and S work the throttle, Q and E look left and right.
+//   Keys           arrows steer (A and D too), W and S work the throttle, 0 shuts it, Q and E look left and right.
+//   Wheel          the throttle, over the glass or its own slot.
 // Everything else in the cabin is worked by pressing it, or by the key named in KEYS.
 import { Control } from './controls/control.js';
 
@@ -9,8 +10,8 @@ const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
 const STEER = { ArrowLeft: ['x', -1], ArrowRight: ['x', 1], ArrowUp: ['y', 1], ArrowDown: ['y', -1], a: ['x', -1], d: ['x', 1] };
 const THROTTLE = { w: 1, s: -1 };
 /** What the keys do, for the page's list of them. */
-export const KEYS = [['Arrow keys', 'steer (A and D also turn)'], ['W, S', 'throttle up, down'], ['Q, E', 'look left, right: tap to stay, hold to glance'], ['T', 'choose the next lit star'],
-  ['H', 'home'], ['C', 'charge the drive'], ['Space', 'pull the lever'], ['Z, X', 'cooling, stabiliser'], ['M', 'sound'], ['Esc', 'sit back, look forward']];
+export const KEYS = [['Arrow keys', 'steer (A and D also turn)'], ['W, S', 'throttle up, down'], ['0', 'throttle shut'], ['Wheel', 'throttle, over the glass or its slot'], ['Q, E', 'look left, right: tap to stay, hold to glance'], ['T', 'choose the next lit star'],
+  ['H', 'home'], ['C', 'charge the drive'], ['Space', 'pull the lever'], ['Z, X', 'cooling, stabiliser'], ['M', 'sound'], ['P', 'pause, and go on'], ['Esc', 'sit back, look forward']];
 
 /** The glass itself, to steer by. It is behind everything: a press on any part of the cabin is for that part. */
 export class Stick extends Control {
@@ -45,6 +46,8 @@ export class Pilot {
 
   attach(cabin, stage) { this.cabin = cabin; this.stage = stage; }
   letGo() { this.down.clear(); this.hand = { x: 0, y: 0 }; this.gazeKey = null; }
+  /** Hands off for a pause. A glance ends here too, since the key that ends it may come up unseen. */
+  rest() { if (this.gazeKey && this.glanced > 0.6) this.cabin?.gaze(this.gazeKey.back); this.letGo(); }
   leaning() { return !!this.stage?.leaningOn; }
   sitBack() { this.stage.lean(null); }
   nudge(by) { const c = this.ship.controls; c.throttle = clamp(c.throttle + by); }
@@ -91,7 +94,7 @@ export class Pilot {
     }
     if (!down || e.repeat) { if (k === ' ') this.#taken(e); return; }
     const press = { ' ': () => parts.lever.press(), c: () => parts.charge.press(), h: () => parts.homeKey.press(), t: () => parts.chart.step(e.shiftKey ? -1 : 1),
-      z: () => parts.cooling.press(), x: () => parts.stabiliser.press(), m: () => this.onSound(), Escape: () => (this.leaning() ? this.sitBack() : this.cabin.gaze('forward')) }[k];
+      0: () => this.nudge(-1), z: () => parts.cooling.press(), x: () => parts.stabiliser.press(), m: () => this.onSound(), Escape: () => (this.leaning() ? this.sitBack() : this.cabin.gaze('forward')) }[k];
     if (press) { press(); this.#taken(e); }
   }
   #taken(e) { e.preventDefault(); e.stopPropagation(); }

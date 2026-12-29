@@ -11,6 +11,7 @@ import { Guide } from './guide.js';
 import { Pilot } from './pilot.js';
 import { ShipSound } from './ship-sound.js';
 import { forget, recall, remember } from './keep.js';
+import { Pause } from './pause.js';
 import { tuning } from './tuning.js';
 
 const HOME_PORT = { name: 'Sun', ly: 0, note: 'home port' };
@@ -47,7 +48,7 @@ export function game(stage, { saved = null, habits = { sound: true, invert: fals
   pilot.onSound = () => sound.set(!habits.sound);
   // Browsers allow sound only after a press or a key; for a finger, only once it is lifted.
   const wake = () => { if (habits.sound && !stage.sound.on && (navigator.userActivation?.isActive ?? true)) stage.sound.setOn(true); }, WAKING = ['pointerdown', 'pointerup', 'keydown'];
-  const hidden = () => { if (document.hidden) { save(); stage.sound.context?.suspend(); } else if (stage.sound.on) stage.sound.context?.resume(); };
+  const hidden = () => { if (document.hidden) save(); stage.sound.hold('hidden', document.hidden); };
   for (const type of WAKING) addEventListener(type, wake, true);
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', hidden);
   const off = [flight.on('departed', save), flight.on('arrived', save), ship.on('tripped', save)];
@@ -67,6 +68,8 @@ export function game(stage, { saved = null, habits = { sound: true, invert: fals
     if ((since += dt) > 2) { since = 0; save(); }
     return moving;
   };
+  // Going on from a pause, time picks up over a second or so: long enough to find the stick again.
+  cabin.paused = (on) => { if (on) pilot.rest(); else awake = Math.min(awake, 0.35); };
   cabin.dispose = () => {
     save();
     for (const type of WAKING) removeEventListener(type, wake, true);
@@ -77,11 +80,11 @@ export function game(stage, { saved = null, habits = { sound: true, invert: fals
   return Object.assign(cabin, { world, ship, flight, guide, pilot, habits, noise, save, start: () => { keep = false; forget(); } });
 }
 
-/** Opens the game in a page: `holder` gets the canvas. Returns { stage, startOver }. */
-export async function open(holder) {
+/** Opens the game in a page: `holder` gets the canvas, `sign` is shown while it is paused. Returns { stage, habits, pause, startOver }. */
+export async function open(holder, sign) {
   const [stars] = await Promise.all([loadCatalogue(), loadFonts()]);
-  const stage = new Stage(holder, stars), saved = recall();
+  const stage = new Stage(holder, stars), saved = recall(), pause = new Pause(stage, holder, sign); // before the game, so that it hears keys first
   const habits = { sound: true, invert: false, ...saved?.habits };
   stage.enter((s) => game(s, { saved, habits }));
-  return { stage, habits, startOver() { stage.cockpit.start(); stage.enter((s) => game(s, { habits })); } };
+  return { stage, habits, pause, startOver() { stage.cockpit.start(); stage.enter((s) => game(s, { habits })); } };
 }

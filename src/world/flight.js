@@ -12,6 +12,9 @@
 //             edge she sinks, faster the farther under; over it she climbs. So the edge of the star
 //             stays in the forward glass for as long as she skims, and "put the nose where you want
 //             to go" is true everywhere: on a star, on its edge, or on the dark.
+//           Let go anywhere near her target and she settles on it, even from a little past it: she is
+//           heavy and coasts, and nobody lets go on time. But a hand on the stick is always stronger, and
+//           once it has turned her away from the target she stays away until it brings her back (#aim).
 import { tuning } from '../tuning.js';
 import { Events } from './events.js';
 import { conditions, cross, dot, placeBodies, plus, size, spun, swing, times, turned, unit } from './near-star.js';
@@ -37,6 +40,8 @@ export function drivenAngle(nose, edge, hold, close) {
   const climb = over >= 0 ? hold + (QUARTER - hold) * Math.min(1, over / most) : (hold + QUARTER) * (nose / edge) - QUARTER;
   return nose + (QUARTER + climb - nose) * close;
 }
+/** What the hand on the stick is doing about the target: degrees off it when this push began (null: hands off), the nearest it has brought her, and whether it has turned her away. */
+const IDLE = { from: null, nearest: null, away: false };
 const between = (a, b, t) => plus(times(a, 1 - t), b, t);
 
 export class Flight {
@@ -57,6 +62,7 @@ export class Flight {
     this.visit = 0;
     this.flare = 0;
     this.riding = { close: 0, above: null, height: Infinity }; // see `skim`
+    this.aiming = { ...IDLE };
     this.heading = [0, 0, 0, 1];
     this.#enter(this.systems.get(HOME), [0.39, 0.02, -0.92], 0); // the Sun ahead, and Orion to the left of it
     ship.on('tripped', () => { this.thrown = tuning.flight.thrownSeconds; });
@@ -84,6 +90,7 @@ export class Flight {
 
   /** Sets the target. False, and nothing changes, if it is out of reach. null clears it. */
   choose(id) {
+    this.aiming = { ...IDLE };
     if (id === null) { this.target = null; return true; }
     if (!this.reach().some((s) => s.id === id)) return false;
     this.target = this.systems.get(id);
@@ -156,13 +163,13 @@ export class Flight {
     // Hands off, she settles: on to the edge of the star when low, on to her target when far out. It
     // only takes up the last few degrees, and any touch on the stick is stronger.
     if (held) {
-      const over = nose - edge, near = clamp(1 - Math.abs(over) / (t.settleDegrees / DEG)) * close * Math.max(0, Math.cos(lean));
+      const over = nose - edge, near = clamp(1 - Math.abs(over) / (t.edgeSettleDegrees / DEG)) * close * Math.max(0, Math.cos(lean));
       wanted[0] -= over * t.settle * Math.min(1, near * 2) * idle[0];
-      const off = this.offTarget;
-      if (off !== null && off < t.settleDegrees) {
+      const off = this.#aim(steer);
+      if (off !== null && off < t.settleDegrees && !this.aiming.away) {
         const [x, y] = inShip(this.#way(this.target), this.heading), pull = t.settle * Math.min(1, (1 - off / t.settleDegrees) * 2) * (1 - close);
-        wanted[0] += y * pull * idle[0];
-        wanted[1] += x * pull * idle[1];
+        // However gently the stick leans the other way, it has the last word.
+        [y, x].forEach((to, i) => { wanted[i] += to * pull * (steer[i] * to < 0 ? clamp(1 - Math.abs(steer[i]) * 50) : idle[i]); });
       }
     }
     // Let go and she steadies sooner than she turned: heavy to start, not a chore to stop.
@@ -205,6 +212,18 @@ export class Flight {
     this.speed = clamp(pace / cruising);
     if (here.touching && this.thrown <= 0) ship.trip('surface');
     if (ship.readings.fuel <= 0 && this.thrown <= 0) this.#leave('towed', this.systems.get(HOME), tuning.flight.towSeconds, 0);
+  }
+
+  /** Keeps `aiming` up to date with the stick, and returns the degrees off the target, or null without one. */
+  #aim(steer) {
+    const off = this.offTarget, a = this.aiming;
+    if (off === null) { this.aiming = { ...IDLE }; return null; }
+    if (Math.max(...steer.map(Math.abs)) < 0.125) { a.from = a.nearest = null; return off; } // `away` stays as the hand left it
+    a.from ??= off;
+    a.nearest = Math.min(a.nearest ?? off, off);
+    // A push that brought her nearer and ran on a little was meant for the target. One that only took her farther was not.
+    a.away = off > a.nearest + (a.from - a.nearest > 1 ? tuning.flight.letGoDegrees : 0.2);
+    return off;
   }
 
   /**
@@ -330,7 +349,7 @@ export class Flight {
     const where = (list) => list?.map((b) => b.at) ?? null, t = this.trip;
     return structuredClone({ version: 1, seed: this.seed, dice: this.dice.state, left: this.#left, time: this.#time, phase: this.phase, phaseT: this.phaseT,
       system: this.system.id, target: this.target?.id ?? null, bodies: where(this.bodies), at: this.at, velocity: this.velocity, heading: this.heading, turning: this.turning,
-      speed: this.speed, flare: this.flare, nextFlare: this.nextFlare, thrown: this.thrown, visit: this.visit, riding: { ...this.riding, height: Math.min(this.riding.height, 1e9) },
+      speed: this.speed, flare: this.flare, nextFlare: this.nextFlare, thrown: this.thrown, visit: this.visit, aiming: this.aiming, riding: { ...this.riding, height: Math.min(this.riding.height, 1e9) },
       trip: t && { from: t.from.id, to: t.to.id, way: t.way, leftFrom: t.leftFrom, seconds: t.seconds, rough: t.rough, bodies: where(t.bodies), arriveAt: t.arriveAt ?? null } });
   }
 
@@ -343,6 +362,7 @@ export class Flight {
       if (d[key] === undefined) throw new Error(`The saved flight has no ${key}`);
       flight[key] = d[key];
     }
+    flight.aiming = { ...IDLE, ...d.aiming }; // games saved before there was one simply have none
     flight.system = place(d.system);
     flight.target = d.target && place(d.target);
     flight.bodies = bodies(flight.system, d.bodies);

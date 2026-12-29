@@ -5,9 +5,9 @@
 
 import { tuning } from './tuning.js';
 
-const KEYS = { pick: 'key T', throttle: 'the wheel or keys W and S', shut: 'key 0', charge: 'key C', lever: 'the space bar', home: 'key H', steer: 'the arrow keys' };
-/** The cards that say something is wrong. While one of these is up, nothing in the cabin may say that all is well. */
+const KEYS = { pick: 'key T', throttle: 'the wheel or keys W and S', charge: 'key C', lever: 'the space bar', home: 'key H', steer: 'the arrow keys' };
 const BREAKING = 'SHE IS BREAKING';
+/** The cards that say something is wrong. While one of these is up, nothing in the cabin may say that all is well. */
 const WARNS = new Set(['tow', 'thrown', 'flare', 'leave', 'hot', 'ease', 'out', 'cool']);
 /** Close to a star she cannot cool: height above its face, in radii. */
 const DARK = 4;
@@ -91,7 +91,8 @@ export class Guide {
     const dry = !enough || (!state.skimmed && r.fuel < 0.9), bar = dry ? (state.cooling ? 0.36 : 0.5) : state.onward ? 0.65 : 0.5; // once it has said she may go home, it stands by that
     if (ship.coreAhead > bar) {
       if (skim.height < DARK) return ['out', 'FARTHER OUT', 'She is hot, and this near the star she stays hot. Ring on the dark, throttle up.', ship.controls.throttle < 0.3 ? 'throttle' : null];
-      return ['cool', 'LET HER COOL', `Heat is still soaking in. ${this.#how('Shut the throttle', 'shut')} Drift in the dark a while.`, ship.controls.throttle > 0.05 ? 'throttle' : null];
+      const open = ship.controls.throttle > 0.05;
+      return ['cool', 'LET HER COOL', `Heat is still soaking in. ${open ? `Shut the throttle${this.touch ? '' : ', key 0'}, and drift` : 'Drift'} out here in the dark a while.`, open ? 'throttle' : null];
     }
     if (dry) return ['approach', 'GO IN FOR FUEL', `Ring on the star, throttle up. ${this.#how('Push the T-handle', 'throttle')}`, ship.controls.throttle < 0.3 ? 'throttle' : null];
     return ['home', 'HOME, OR ONWARD', this.#how('Press HOME, above the chart', 'home') + ' Or pick another lit star.', 'home'];

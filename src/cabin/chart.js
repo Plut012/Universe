@@ -28,7 +28,7 @@ class Glass extends Control {
 
 export function buildChart({ look, P, stage, flight, ship }) {
   const g = look.group({ at: [0, -2.5, -9.0], turn: [-0.5, 0, 0] });
-  let riding = false, marks = [], shown = '', said = '', homeNote = 0, bound = null, started = false;
+  let riding = false, marks = [], shown = '', said = '', homeNote = 0, bound = null, started = false, trouble = false;
 
   // The binnacle: a walnut drum, a cream plate, a brass bezel.
   look.mesh(S.turned([[R + 0.5, -1.6], [R + 0.5, -0.1], [R + 0.36, 0]], 64), P.walnut, { on: g });
@@ -67,7 +67,7 @@ export function buildChart({ look, P, stage, flight, ship }) {
     if (low) plain(flight.system.name.toUpperCase(), { fill: C.bone });
     else if (homeNote > 0) plain('YOU ARE HOME', { weight: 700, fill: C.bone });
     else if (flight.phase === 'towed') plain('HOME, UNDER TOW');
-    else if (!t) plain(flight.phase !== 'cruise' ? 'UNDER WAY' : marks.some((m) => m.lamp) ? 'CHOOSE A LIT STAR' : 'NONE IN REACH: SKIM FOR FUEL');
+    else if (!t) plain(flight.phase !== 'cruise' ? 'UNDER WAY' : marks.some((m) => m.lamp) ? 'CHOOSE A LIT STAR' : trouble ? 'NONE IN REACH YET' : 'NONE IN REACH: SKIM FOR FUEL'); // while the card warns of something, that comes first
     else {
       pen.text(t.id === 'sun' ? 'HOME' : t.name.toUpperCase(), 0.48, BH * 0.55, { ...LABEL, weight: 700, size: 0.21, align: 'left', fill: C.bone, max: BW - 1.6 });
       if (bound?.id === t.id) pen.text(`${bound.far.toFixed(1)} LY`, BW - 0.12, BH * 0.56, { ...NUM, size: 0.23, align: 'right', fill: C.lit });
@@ -154,6 +154,8 @@ export function buildChart({ look, P, stage, flight, ship }) {
     /** Says "you are home" on the blind for a moment. */
     alreadyHome() { homeNote = 2.2; said = ''; },
     get marks() { return marks; },
+    /** What the blind says, for tests. */
+    get says() { return words.words.map((w) => w.text).join(' '); },
     /** Where a system's lamp is on the page, for tools and tests. */
     place(id) { const m = marks.find((k) => k.id === id); if (!m) return null; pin.position.set(m.x, m.y, 0); return stage.hands.project(pin); },
     update(dt, s) {
@@ -164,7 +166,8 @@ export function buildChart({ look, P, stage, flight, ship }) {
       if (flight.target && bound?.id !== flight.target.id) bound = { id: flight.target.id, name: flight.target.name, far: Math.hypot(...flight.target.position.map((v, i) => v - flight.system.position[i])) };
       if (flight.phase === 'cruise' && !flight.target) bound = null;
       riding = (flight.skim?.close ?? 0) > (riding ? 0.4 : 0.6);
-      const say = `${riding}|${flight.target?.id}|${flight.phase}|${flight.system.id}|${homeNote > 0}|${marks.some((m) => m.lamp)}`;
+      trouble = !!s.next?.warns;
+      const say = `${riding}|${trouble}|${flight.target?.id}|${flight.phase}|${flight.system.id}|${homeNote > 0}|${marks.some((m) => m.lamp)}`;
       if (say !== said) { said = say; words.redraw(); }
       if (s.calm || !started) reach.set(reach.target); else reach.update(dt);
       started = true;

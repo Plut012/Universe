@@ -1,6 +1,6 @@
 # Gate 1 review
 
-A fresh agent flew the running game and held it up against the vision, before the owner's playtest. It judged stills from scripted flights, with the sound off. Nothing here is fixed yet; the owner's notes come first.
+A fresh agent flew the running game and held it up against the vision, before the owner's playtest. It judged stills from scripted flights, with the sound off. The bugs were fixed in task 06; everything under "Falls short" waits for the owner's notes.
 
 **Protect:** the arrival at Sirius; Barnard's Star low down; the star's light repainting the cabin; how she holds a star's edge.
 
@@ -13,13 +13,13 @@ A fresh agent flew the running game and held it up against the vision, before th
 6. Cooling is dead time: 24 s with nothing to do.
 
 **Bugs**
-1. Thrown clear with a hot core, the card sends her round in circles: GO IN FOR FUEL, GET OUT NOW, GO IN. It should say to cool first.
-2. The card says nothing about hull damage until the hull is below 45%.
-3. ALL WELL stays green while a flare is coming and as it strikes.
-4. The card's text is cut off for Alpha Centauri.
-5. HOME, OR ONWARD turns into LET HER COOL within a second.
-6. Star rays show a hard square step partway along.
-7. Labels collide: a screw hides the N of NOT FITTED, the STRAIN caption is cut, and E, F and 0 run into the dial names.
+1. **Fixed.** Thrown clear with a hot core, the card sends her round in circles: GO IN FOR FUEL, GET OUT NOW, GO IN. It should say to cool first.
+2. **Fixed.** The card says nothing about hull damage until the hull is below 45%.
+3. **Fixed.** ALL WELL stays green while a flare is coming and as it strikes.
+4. **Fixed.** The card's text is cut off for Alpha Centauri.
+5. **Fixed.** HOME, OR ONWARD turns into LET HER COOL within a second.
+6. **Fixed.** Star rays show a hard square step partway along.
+7. **Fixed.** Labels collide: a screw hides the N of NOT FITTED, the STRAIN caption is cut, and E, F and 0 run into the dial names.
 
 **Frame time, sampled:** about 5.7 ms in a dive on the RTX 4060, 16.6 ms on the integrated chip.
 

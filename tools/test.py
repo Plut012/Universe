@@ -97,6 +97,7 @@ SABOTAGE = [
     ("the card forgets the heat still coming", "src/guide.js", "if (ship.coreAhead > bar) {", "if (ship.readings.core > bar) {", "not taken back"),
     ("all is well in a flare", "src/cabin/forward.js", "&& !flight.flare ", "", "ALL WELL"),
     ("all is well, whatever the card says", "src/cabin/forward.js", "&& !step?.warns ", "", "ALL WELL"),
+    ("the blind says skim while the card says cool", "src/cabin/chart.js", "trouble = !!s.next?.warns;", "", "ALL WELL"),
     ("type on the card is one size", "src/cabin/forward.js", "if (fits || k < 0.5) break;", "break;", "No card is cut"),
     ("long names run off the glass", "src/cabin/sight.js", "how.size *= Math.min(1, 8.2 / pen.width(called, how));", "", "No card is cut"),
     ("rays swap sides at a right angle", "src/space/star.glsl.js", "vec3 flat_ = d - toCentre * dot(d, toCentre);", "vec3 flat_ = close - toCentre * dot(close, toCentre);", "run on unbroken"),

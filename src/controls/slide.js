@@ -9,7 +9,6 @@ const CATCH = 0.06; // how near an end counts as the end, for a hand
  * `head`, if given, is what the hand sees and takes hold of. Then a press anywhere else along the track
  * brings the handle there. The two ends take hold softly: near enough is all the way.
  */
-
 export class Slide extends Control {
   constructor({ grip, pose, head = null, value = 0, weight = 1, onMove, describe = null, ...rest }) {
     super({ role: 'slider', cursor: 'grab', ...rest });

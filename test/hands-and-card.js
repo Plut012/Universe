@@ -280,18 +280,22 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
   });
 
   await test('HOME, OR ONWARD is not taken back: heat still on its way in is counted first', () => {
-    const lines = [];
+    let dives = 0, sent = 0, hottest = 0;
     // Leaving at all sorts of moments, with the cooling on or forgotten: in some of these it used to change its mind within a second.
     for (const id of NEAR) for (const how of [{}, { cooling: false }, { throttle: 1 }]) for (const leave of [16, 20, 24, 28, 40]) {
       const flight = arrive(stars, id), guide = new Guide({ ship: flight.ship, flight }), ids = [];
-      const look = () => { const card = guide.step(1 / 30); if (card.id !== ids.at(-1)) ids.push(card.id); };
+      const look = () => { const card = guide.step(1 / 30); if (card.id !== ids.at(-1)) ids.push(card.id); if (ids.includes('home')) hottest = Math.max(hottest, flight.ship.readings.core); };
       dive(flight, { ...GOOD, ...how, leave: (r, t) => r.fuel > 0.995 || t > leave, watch: look });
       pass(flight, (t) => t > 60, look);
       const from = ids.indexOf('home');
-      ok(from > 0 && ids.slice(from).every((k) => k === 'home'), `${id}, leaving after ${leave} s, ${JSON.stringify(how)}: ${ids}`);
-      lines.push(id);
+      dives++;
+      if (from < 0) continue; // left too soon to have the fuel for it
+      ok(ids.slice(from).every((k) => k === 'home'), `${id}, leaving after ${leave} s, ${JSON.stringify(how)}: ${ids}`);
+      sent++;
     }
-    return `${lines.length} dives`;
+    ok(hottest < 0.53, `told HOME, and then the core rose to ${f(hottest, 2)}`);
+    ok(sent > dives * 0.7, `only ${sent} of ${dives} dives were told they may go home`);
+    return `${dives} dives, ${sent} told HOME, none of them told otherwise afterwards; the core never passed ${f(hottest, 2)} after that`;
   });
 
   await test('ALL WELL is out while a flare gathers or strikes, and whenever the card is warning', () => {
@@ -301,6 +305,9 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
     for (const flare of [0.02, 0.29, 1, 0.4]) { flight.step = () => { flight.flare = flare; }; run(1.5); ok(well() < 0.05 && Object.values(ship.warnings).every((l) => l === 'ok'), `with a flare at ${flare}: ${f(well(), 2)}`); flight.step = () => { flight.flare = 0; }; run(1); ok(well() > 0.5, 'and lit again after it'); }
     const kinds = new Map([...everyCard().values()].map((card) => [card.id, card])), lit = [], out = [];
     for (const card of kinds.values()) { guide.step = () => card; run(1.5); (well() > 0.4 ? lit : out).push(card.id); }
+    // Too little fuel to go anywhere: the blind above the chart must not send her in while the card says to cool.
+    ship.readings.fuel = ship.readings.rangeLy = ship.readings.rangeHomeLy = 0.01; flight.reach = () => [];
+    for (const [id, sends] of [['cool', false], ['approach', true]]) { const card = kinds.get(id); guide.step = () => card; run(1); flight.choose(null); run(0.1); ok(c.forward.chart.says.includes('SKIM FOR FUEL') === sends, `with the card saying '${card.title}', the blind says '${c.forward.chart.says}'`); }
     guide.step = real;
     for (const id of ['thrown', 'leave', 'ease', 'hot', 'cool', 'flare']) ok(out.includes(id), `the card said '${id}' with ALL WELL lit. Lit: ${lit}; out: ${out}`);
     for (const id of ['skim', 'approach', 'home', 'turn']) ok(lit.includes(id), `'${id}' is no warning, yet ALL WELL was out`);

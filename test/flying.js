@@ -178,6 +178,8 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       ok(again.resumed && again.flight.system.id === 'alpha-centauri' && again.log.length === 2, 'place and log');
       near(again.ship.readings.fuel, world.ship.readings.fuel, 1e-9, 'fuel');
       ok(JSON.stringify(again.flight.view) === JSON.stringify(world.flight.view) && saved.habits.invert === true, 'the view and the habits');
+      const older = recall(); delete older.flight.aiming; older.guide = { trips: 2, leaving: true };
+      ok(begin(stars, older, 99).resumed, 'a game saved before task 06 should still open');
       console.warn = (m) => warned.push(m);
       for (const spoil of [(d) => delete d.flight.at, (d) => (d.flight.system = 'nowhere'), (d) => (d.flight.heading = [null, 0, 0, 1]), (d) => (d.flight.phase = 'jumping'), (d) => (d.ship = {})]) {
         const bad = recall(); spoil(bad);

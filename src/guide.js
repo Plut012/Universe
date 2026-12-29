@@ -16,8 +16,8 @@ export class Guide {
   constructor({ ship, flight, touch = false, state = null }) {
     Object.assign(this, { ship, flight, touch });
     // Whether she has been down in this star's gas since arriving, and how many trips have come home.
-    // `leaving`: why she was told to go ('heat', 'hull' or 'full'), until she has. `hurting`, `cooling`: told so, until it is over.
-    this.state = { skimmed: false, trips: 0, tripped: 0, struck: false, leaving: null, hurting: false, cooling: false, ...state };
+    // `leaving`: why she was told to go ('heat', 'hull' or 'full'), until she has. `hurting`, `cooling`: told so, until it is over. `onward`: told she may go.
+    this.state = { skimmed: false, trips: 0, tripped: 0, struck: false, leaving: null, hurting: false, cooling: false, onward: false, ...state };
     if (this.state.leaving === true) this.state.leaving = 'heat'; // a game saved when that was the only reason
     this.off = [
       flight.on('departed', () => { this.state.skimmed = false; }),
@@ -42,9 +42,10 @@ export class Guide {
     s.hurting = phase === 'cruise' && r.stress > t.hurtAt - room - (s.hurting ? 0.14 : 0);
     if (phase === 'cruise' && skim.close > 0.6 && r.fuelFlow > 0.05) s.skimmed = true;
     const [id, title, text, light = null, urgent = false] = this.#next();
-    // It does not change its mind on the way out, or half cooled.
+    // It does not change its mind on the way out.
     if (id === 'full') s.leaving = 'full'; else if (id === 'hot' || id === 'leave') s.leaving = title === BREAKING ? 'hull' : 'heat';
-    if (phase !== 'cruise' || skim.close > 0.5) s.cooling = false; else if (id === 'cool' || id === 'out') s.cooling = true; else if (id === 'home' || id === 'approach') s.cooling = false;
+    if (phase !== 'cruise' || skim.close > 0.5) s.cooling = s.onward = false; else if (id === 'home') s.onward = true;
+    if (id === 'cool' || id === 'out') s.cooling = true; else if (id === 'home' || id === 'approach') s.cooling = false; // half cooled is still too hot to go back down
     return { id, title, text, light, urgent, warns: WARNS.has(id) };
   }
 
@@ -61,14 +62,15 @@ export class Guide {
     if (flight.thrown > 0 || state.tripped > 8) return ['thrown', 'THROWN CLEAR', 'Too much for her. The safeties blew, and most of the fuel went with them.'];
 
     const low = skim.close > 0.5, gathering = flight.flare > (state.struck ? 0.3 : 0) && skim.height < 2.2;
-    const away = 'Ring up into the dark, throttle wide open.';
+    // Hard turns strain her too, and a weak hull has nothing left for that.
+    const weak = r.hull < 0.6, away = weak ? 'Ring up into the dark, but gently: a hard turn could break her. Throttle wide open.' : 'Ring up into the dark, throttle wide open.';
     if (gathering) return ['flare', state.struck ? 'FLARE!' : 'FLARE COMING', away, 'throttle', true];
     if (low && (w.heat === 'bad' || r.core > 0.66)) return ['leave', 'GET OUT NOW', away, 'throttle', true];
     // Enough fuel is enough to get home; at home, enough to go anywhere at all.
-    const enough = home ? flight.reach().length > 0 : r.rangeHomeLy >= flight.system.ly * 1.12;
+    const enough = home ? flight.reach().length > 0 : r.rangeHomeLy >= flight.system.ly * (state.onward ? 1.03 : 1.12); // climbing out burns a little
     // A hull mends only at home. So with the fuel to get there, a weak one means go; without it, going up and coming down again would only cost more.
     if (low && enough && ((state.hurting && r.hull < 0.45) || state.leaving === 'hull')) return ['leave', BREAKING, away, 'throttle', true];
-    if (low && state.hurting && !state.leaving) return ['ease', 'HULL IS HURTING', 'Too deep for her. Ring a little over the edge, and climb until the creaking stops.', null, true];
+    if (low && state.hurting && !state.leaving) return ['ease', 'HULL IS HURTING', `Too deep for her. Ring a little over the edge${weak ? ', gently,' : ''} until the creaking stops.`, null, true];
 
     if (target) {
       const { alignedDegrees } = tuning.flight, name = target.id === 'sun' ? 'home' : target.name;
@@ -82,11 +84,11 @@ export class Guide {
       if (state.leaving || (w.heat === 'watch' && enough)) return ['hot', 'TIME TO GO', `Heat keeps soaking in after you leave. ${away}`, 'throttle'];
       if (r.fuelFlow < 0.05 && skim.above > 14) return ['edge', 'DOWN TO THE EDGE', 'Put the ring on the edge of the star, and leave it there.'];
       if (r.fuelFlow < 0.05) return ['edge', 'LOWER', 'Ring just under the edge of the star, until fuel comes in.'];
-      return ['skim', 'TAKING FUEL', 'Edge in the ring: she holds. A little under it: more fuel, more heat.'];
+      return ['skim', 'TAKING FUEL', weak ? 'Edge in the ring, and no lower: her hull is weak.' : 'Edge in the ring: she holds. A little under it: more fuel, more heat.'];
     }
     if (home && enough) return ['pick', state.trips ? 'WHERE NEXT?' : 'PICK A STAR', `If it is lit, you can go. ${this.#how('Press one on the chart', 'pick')}`, 'chart'];
     // Heat first: going down hot only means being told to get out again. And heat still in the frame has yet to reach the core.
-    const dry = !enough || (!state.skimmed && r.fuel < 0.9), bar = dry ? (state.cooling ? 0.36 : 0.5) : state.cooling ? 0.5 : 0.55;
+    const dry = !enough || (!state.skimmed && r.fuel < 0.9), bar = dry ? (state.cooling ? 0.36 : 0.5) : state.onward ? 0.65 : 0.5; // once it has said she may go home, it stands by that
     if (ship.coreAhead > bar) {
       if (skim.height < DARK) return ['out', 'FARTHER OUT', 'She is hot, and this near the star she stays hot. Ring on the dark, throttle up.', ship.controls.throttle < 0.3 ? 'throttle' : null];
       return ['cool', 'LET HER COOL', `Heat is still soaking in. ${this.#how('Shut the throttle', 'shut')} Drift in the dark a while.`, ship.controls.throttle > 0.05 ? 'throttle' : null];

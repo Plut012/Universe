@@ -17,6 +17,7 @@ import { livingShip } from './living-ship.js';
 import { spaceOutside } from './space-outside.js';
 import { cabinTests } from './cabin.js';
 import { flyingTests } from './flying.js';
+import { handsAndCard } from './hands-and-card.js';
 
 const results = [];
 const rad = (d) => (d * Math.PI) / 180;
@@ -288,6 +289,7 @@ await livingShip({ test, ok, near, stars });
 await spaceOutside({ test, ok, near, stars, renderer: stage.renderer });
 await cabinTests({ test, ok, near, stars, stage, run });
 await flyingTests({ test, ok, near, stars, stage, run });
+await handsAndCard({ test, ok, near, stars, stage, run });
 
 const report = { results, gl: (() => { const gl = stage.renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; })() };
 document.getElementById('out').textContent = results.map((r) => `${r.passed ? 'pass' : 'FAIL'}  ${r.name}${r.note ? `\n      ${r.note}` : ''}`).join('\n');

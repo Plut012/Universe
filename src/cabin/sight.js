@@ -65,7 +65,7 @@ export function buildSight({ look, stage, flight, pilot }) {
   const shown = { ring: 0, bars: 0 };
   return {
     /** Where things are on the glass, for tools and tests. */
-    read: () => ({ mark: mark.visible, arrow: arrow.visible, called, locked: locked.visible, bars: bars.visible, ringAt: nose.toArray(), pointing: arrow.visible ? Math.cos(pointing) : 0 }), // pointing: -1 left, 1 right
+    read: () => ({ mark: mark.visible, arrow: arrow.visible, called, name: { width: 9, words: name.map.words }, locked: locked.visible, bars: bars.visible, ringAt: nose.toArray(), pointing: arrow.visible ? Math.cos(pointing) : 0 }), // pointing: -1 left, 1 right
     update(dt, s) {
       root.position.copy(stage.camera.position);
       root.updateMatrixWorld();

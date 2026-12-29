@@ -123,7 +123,7 @@ export function arrive(stars, id, { seed = 7, parts = [] } = {}) {
 /**
  * Does what the card says, to the letter, `late` seconds after it says so, and nothing else: no judgement,
  * no look at a needle, the throttle left wide open wherever the card does not say to shut it.
- * Returns every card shown, as { id, title, t }, up to `done` or the limit.
+ * Returns every card shown, each with its time `t`, up to `done` or the limit.
  */
 export function obey(flight, guide, { late = 0.5, under = 0, limit = 400, done = () => false } = {}) {
   const { ship } = flight, said = [], waiting = [];
@@ -137,15 +137,15 @@ export function obey(flight, guide, { late = 0.5, under = 0, limit = 400, done =
   };
   const seconds = pass(flight, done, (t) => {
     const card = guide.step(TICK), c = ship.controls;
-    if (card.title !== said.at(-1)?.title) said.push({ id: card.id, title: card.title, t });
+    if (card.title !== said.at(-1)?.title) said.push({ ...card, t });
     waiting.push([t, card]);
     while (waiting.length && waiting[0][0] <= t - late) doing = waiting.shift()[1];
     Object.assign(c, { pitch: 0, yaw: 0 });
     if (!doing || flight.phase !== 'cruise') return;
-    const { id, title } = doing;
+    const { id, title, text } = doing;
     if (id === 'approach') { steer(flight, flight.view.star.direction); c.throttle = 1; }
     else if (id === 'edge') ring(title === 'LOWER' ? -5 : 0);
-    else if (id === 'skim') ring(-under);
+    else if (id === 'skim') ring(text.includes('under') ? -under : 0);
     else if (id === 'ease') ring(8);
     else if (['flare', 'leave', 'hot', 'full', 'out'].includes(id)) { steer(flight, times(flight.view.star.direction, -1)); c.throttle = 1; }
     else if (id === 'cool') c.throttle = 0;
@@ -153,6 +153,7 @@ export function obey(flight, guide, { late = 0.5, under = 0, limit = 400, done =
     else if (id === 'turn' && flight.view.aim) steer(flight, flight.view.aim);
     else if (id === 'charge') c.charge = true;
     else if (id === 'pull') flight.pullLever();
+    if (text.includes('gently')) { c.pitch *= 0.5; c.yaw *= 0.5; }
   }, limit);
   return { said, seconds };
 }

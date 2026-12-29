@@ -35,7 +35,9 @@ export class Stage {
     this.head = { x: new Spring(0, { speed: 5, ratio: 0.9 }), y: new Spring(0, { speed: 5, ratio: 0.9 }) };
     this.near = new Spring(0, { speed: 7, ratio: 0.95 });
     this.fingers = new Set(); // every finger or mouse button that is down, on anything
+    this.rested = 0; // seconds since the mouse moved
     this.still = 0; // 1 while the head holds still for a hand that is aiming or pressing
+    this.pressed = false; // it was pressing: catch up slowly
     this.paused = this.stale = false; // `stale`: the picture needs drawing again though nothing in it has moved
     Object.assign(this, { time: 0, quality: 1, slow: 0, settle: 0 });
     this.off = [];
@@ -46,7 +48,7 @@ export class Stage {
     on(window, 'pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
       if (e.isTrusted && !e.buttons) this.fingers.delete(e.pointerId); // let go outside the window
-      this.movedAt = this.time;
+      this.rested = 0;
       this.pointer = { x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 };
     });
     on(window, 'keydown', (e) => { if (e.key === 'Escape') this.lean(null); });
@@ -64,7 +66,6 @@ export class Stage {
     this.sound = new Sound();
     if (this.paused) this.sound.hold('paused', true);
     this.stale = true;
-    this.movedAt = 0;
     Object.assign(this, { time: 0, quality: 1, slow: 0, settle: 0 });
     this.inker.skyScale = 1;
     this.cockpit = make(this);
@@ -100,7 +101,7 @@ export class Stage {
     this.hands?.letGo();
     this.sound?.hold('paused', on);
     this.cockpit?.paused?.(on);
-    this.still = 1; // the mouse has been elsewhere meanwhile: the head goes after it gently
+    this.still = 1; this.pressed = true; // the mouse has been elsewhere meanwhile: the head goes after it gently
   }
 
   resize() {
@@ -128,8 +129,9 @@ export class Stage {
     this.head.y.target = this.pointer.y * 0.24 * sway;
     // While a hand is pressing, the head keeps still, or what it presses would slide away from under it. It
     // stops for a mouse that has come to rest on something, too, and catches up gently afterwards.
-    if (this.fingers.size) this.still = 1;
-    else { const wait = this.hands.resting && this.time - this.movedAt > 0.04 ? 1 : 0; this.still += (wait - this.still) * (1 - Math.exp(-dt / (wait ? 0.03 : 0.45))); }
+    if (this.fingers.size) { this.still = 1; this.pressed = true; }
+    else { const wait = this.hands.resting && this.rested > 0 ? 1 : 0; this.still += (wait - this.still) * (1 - Math.exp(-dt / (wait ? 0.02 : this.pressed ? 1.4 : 0.45))); if (this.still < 0.1) this.pressed = false; }
+    this.rested += dt;
     const x = this.head.x.update(dt * (1 - this.still)), y = this.head.y.update(dt * (1 - this.still));
     // A cockpit may turn the head with `view.yaw`; the head's own movement turns with it.
     const yaw = view.yaw ?? 0, across = x + (view.at?.[0] ?? 0), along = view.at?.[2] ?? 0;

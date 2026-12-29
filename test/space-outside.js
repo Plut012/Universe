@@ -89,6 +89,20 @@ export async function spaceOutside({ test, ok, near, stars, renderer }) {
     return `Sirius changes ${(floodS * 100).toFixed(0)}% of the window from 8 radii, Barnard’s Star ${(floodB * 100).toFixed(0)}%`;
   }));
 
+  await test('The rays of a fierce star run on unbroken past a right angle from it', () => with_((space) => {
+    // Looking square past Sirius from inside its rays, the right angle lies along the middle row.
+    const unlike = [];
+    for (const distance of [2.2, 4.5]) {
+      const { px } = picture(space, view('Sirius', distance, { star: { direction: [0, -1, 0], distance, facts: facts('Sirius') } }), 3);
+      const row = (y) => Array.from({ length: SIZE / 8 }, (_, k) => { let sum = 0; for (let j = 0; j < 6; j++) for (let i = 0; i < 8; i++) { const o = ((y + j) * SIZE + k * 8 + i) * 4; sum += px[o] + px[o + 1] + px[o + 2]; } return sum / 48; });
+      const between = (y) => { const a = row(y), b = row(y + 8); return a.reduce((t, v, i) => t + Math.abs(v - b[i]), 0) / a.length; };
+      const across = between(SIZE / 2 - 7), elsewhere = Math.max(...[60, 120, 180, 300, 360].map(between));
+      unlike.push(`${across.toFixed(0)} against ${elsewhere.toFixed(0)}`);
+      ok(across < elsewhere * 1.4, `from ${distance} radii, a step across the right angle: ${unlike.at(-1)} elsewhere`);
+    }
+    return `rows differ by ${unlike.join(' and ')} at most elsewhere`;
+  }));
+
   await test('A companion hangs at its true size and colour', () => with_((space) => {
     // Alpha Centauri B seen from 7 of its own radii, 14 degrees left of A, which is 30 radii off.
     const way = [-Math.sin(14 * DEG), 0, -Math.cos(14 * DEG)], b = facts('Alpha Centauri B');

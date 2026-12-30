@@ -12,7 +12,12 @@ Read `conventions.md` with every task.
 Second stretch, from the owner's playtest (`docs/inspiration/notes.md`, 2026-12-30):
 - [x] **07 The real dive.** Momentum, a long fall, a star that can destroy you, and a joystick to fly it with. Depends on: 06.
 - [x] **08 A window to look through.** A slim cockpit without words, and the hologram tablet. Depends on: 07.
-- [ ] **09 The star's power.** Fuel pouring in, roar, rattle, damage. Depends on: 08.
+- [ ] **09 The star's power.** Fuel pouring in, roar, rattle, damage. Depends on: 08. **Parked** until 10 has passed its gate.
+
+Third stretch, from the new vision (2026-12-30):
+- [ ] **10 The Saturn pass.** Planets as things, gears, one close pass. Depends on: 08.
+- [x] **11 Real planets.** `tools/worlds.py` and `data/worlds.json`; see `docs/worlds.md`. Not read by the game until 10.
+- [ ] **12 Real stars.** Check every star within 20 light-years against current distances: add the missing ones (Teegarden's Star, GJ 3323, brown dwarfs), correct the wrong ones, drop any that are not really near. Same line as the planets: catalogues and code, no typing. It changes the chart, so it needs the jump tests. Depends on: nothing.
 
 **Found while building 07, for 08 and 09**
 - Going round a star the nose sits 5° to 15° over its edge, so the star is at the very bottom of today's glass or just under it: at Sirius its edge shows for about a tenth of a skim, at Barnard's Star for most of it. Window below the nose is worth more than window above.

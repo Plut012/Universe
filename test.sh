@@ -1,3 +1,5 @@
 #!/bin/sh
 # Proves what can be proven. Add --prove to check that the tests can fail.
-exec python3 "$(dirname "$0")/tools/test.py" "$@"
+here="$(dirname "$0")"
+python3 "$here/test/worlds_test.py" || exit 1
+exec python3 "$here/tools/test.py" "$@"

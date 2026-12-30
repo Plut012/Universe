@@ -1,0 +1,24 @@
+{
+ "system": "Kapteyn's Star",
+ "reviewed": "2026-12-30",
+ "rulings": {
+  "Kapteyn b": {
+   "verdict": "refuted",
+   "why": "Joint fit of velocities and H-alpha shows the signal is an artifact of stellar rotation and activity.",
+   "paper": {
+    "title": "A Gaussian Process Regression Reveals No Evidence for Planets Orbiting Kapteyn's Star",
+    "year": 2021,
+    "arxiv": "2103.02709"
+   }
+  },
+  "Kapteyn c": {
+   "verdict": "refuted",
+   "why": "Joint fit of velocities and H-alpha finds rotation alone explains the data; the planet is an activity artifact.",
+   "paper": {
+    "title": "A Gaussian Process Regression Reveals No Evidence for Planets Orbiting Kapteyn's Star",
+    "year": 2021,
+    "arxiv": "2103.02709"
+   }
+  }
+ }
+}

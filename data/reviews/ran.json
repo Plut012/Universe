@@ -1,0 +1,15 @@
+{
+ "system": "Ran",
+ "reviewed": "2026-12-30",
+ "rulings": {
+  "eps Eri b": {
+   "verdict": "confirmed",
+   "why": "2025 joint fit of radial velocities and Hipparcos, Hubble and Gaia astrometry gives a near-circular orbit and about one Jupiter mass.",
+   "paper": {
+    "title": "Revised Mass and Orbit of \u03b5 Eridani b: A 1 Jupiter-Mass Planet on a Near-Circular Orbit",
+    "year": 2025,
+    "arxiv": "2502.20561"
+   }
+  }
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "system": "Gl 682",
+ "reviewed": "2026-12-30",
+ "rulings": {
+  "GJ 682 b": {
+   "verdict": "disputed",
+   "why": "Feng et al. reanalysis with more RV data did not confirm the 2014 candidate and judged the signal probably due to stellar activity.",
+   "paper": {
+    "title": "Search for Nearby Earth Analogs. II. detection of five new planets, eight planet candidates, and confirmation of three planets around nine nearby M dwarfs",
+    "year": 2020,
+    "arxiv": "2001.02577"
+   }
+  },
+  "GJ 682 c": {
+   "verdict": "disputed",
+   "why": "Feng et al. reanalysis with more RV data did not confirm the 2014 candidate and judged the signal probably due to stellar activity.",
+   "paper": {
+    "title": "Search for Nearby Earth Analogs. II. detection of five new planets, eight planet candidates, and confirmation of three planets around nine nearby M dwarfs",
+    "year": 2020,
+    "arxiv": "2001.02577"
+   }
+  }
+ }
+}

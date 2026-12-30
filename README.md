@@ -19,6 +19,7 @@ One click steps aboard: full screen, the mouse held, sound on. Esc lets go and p
 - **Menu**, top right while paused: the keys, which way up the mouse and the arrows are, roll on the mouse as in Elite, start over, and the feel numbers. The game keeps itself in the browser.
 
 - `docs/vision.md`: what this is
+- `docs/worlds.md`: how real planets get in, and invented ones don't
 - `docs/showcase.md`: the three cockpit directions, and the exhibits of the ship that came of them
 - `docs/research/flight-controls.md`: how other games fly with a mouse, and why this one does as it does
 
@@ -40,5 +41,6 @@ There is no build step. Any static file server will do.
 
 ## Data and code from others
 - Stars: HYG 4.4 by David Nash, CC BY-SA 4.0, https://codeberg.org/astronexus/hyg. `data/` is a packed subset made by `tools/bake_sky.py`, under the same licence.
+- Planets and moons: Open Exoplanet Catalogue, MIT, in `data/sources/oec/` with its licence. `data/worlds.json` is made from it by `tools/worlds.py`.
 - three.js 0.188.0, MIT, in `vendor/three/`.
 - Fonts from Google Fonts, SIL Open Font License, in `vendor/fonts/` with their licences: Jost, Grand Hotel, Courier Prime, Barlow Condensed, Saira Stencil One, Federo.

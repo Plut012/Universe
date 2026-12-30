@@ -7,7 +7,8 @@
 //           from where you pressed, the harder she turns.
 //   Keys    see KEYS. Everything in the cabin that can be worked has one.
 //   Tablet  while it is raised (T), the hand that steers is on it: the mouse moves its mark instead of the
-//           stick, which eases back to the middle, and a press sets her course. Lowered, the stick starts from the middle.
+//           stick, which eases back to the middle, and a press sets her course. Lowered, the stick starts from the middle,
+//           a third of a second later, so that the hand coming away from the chart does not twitch her.
 // docs/research/flight-controls.md says where this layout comes from.
 import { Control } from './controls/control.js';
 import { tuning } from './tuning.js';
@@ -45,7 +46,7 @@ function answer({ x, y }) { const far = Math.hypot(x, y), slack = tuning.flight.
 export class Pilot {
   /** @param habits { flipMouse, flipKeys, mouseRolls }, read as they are at the moment, so a menu can change them */
   constructor({ ship, habits = HABITS }) {
-    Object.assign(this, { ship, habits, hand: { x: 0, y: 0 }, finger: false, down: new Set(), stick: { x: 0, y: 0, z: 0 }, gazeKey: null, glanced: 0, braking: 0, shutFor: 0 });
+    Object.assign(this, { ship, habits, hand: { x: 0, y: 0 }, finger: false, down: new Set(), stick: { x: 0, y: 0, z: 0 }, gazeKey: null, glanced: 0, braking: 0, shutFor: 0, settling: 0 });
     /** How far the head is turned by the right mouse button, in radians: left and up. */
     this.look = { yaw: 0, pitch: 0, on: false };
     this.cabin = null; // set once there is one to work
@@ -88,6 +89,9 @@ export class Pilot {
     // With that hand on the tablet, it goes back at once: she steadies instead of lurching.
     if (stage?.held) { const back = Math.exp(-dt / (this.cabin?.tablet?.up ? 0.12 : tuning.flight.stickRest)); this.hand = { x: this.hand.x * back, y: this.hand.y * back }; }
 
+    // For a moment after the tablet falls the stick stays in the middle: the hand is still coming back from the chart.
+    this.settling = this.cabin?.tablet?.up ? 0.3 : Math.max(0, this.settling - dt);
+
     const c = ship.controls;
     if (open) this.nudge(Math.sign(open) * dt * 0.75);
     // The brakes come on a moment after the throttle is shut, so that shutting it is only that.
@@ -115,6 +119,7 @@ export class Pilot {
       this.look.yaw = clamp(this.look.yaw - x * 0.0035, -1.9, 1.9);
       this.look.pitch = clamp(this.look.pitch - y * 0.0035, -0.7, 0.8);
     } else if (this.stage.held && this.cabin?.tablet?.up) this.cabin.tablet.move(x, y);
+    else if (this.stage.held && this.settling > 0) return; // the tail of the hand's movement to the chart is not for the stick
     else if (this.stage.held) { const reach = tuning.flight.stickReach; this.hand = within({ x: this.hand.x + x / reach, y: this.hand.y + y / reach }); }
   }
 

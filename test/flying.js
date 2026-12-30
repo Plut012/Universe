@@ -410,10 +410,11 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       ok(tablet.read().picked === 'barnards-star' && flight.target === null, `the mark should be on Barnard's Star, and nothing set yet: ${tablet.read().picked}`);
       // A little way off a star still takes it; far from any, nothing does.
       nudged(12, -9); run(0.1); ok(tablet.read().picked === 'barnards-star', 'near enough is near enough');
-      mouse('pointerdown', { x: 0, y: 0 }); mouse('pointerup', { x: 0, y: 0 }); run(0.6);
+      mouse('pointerdown', { x: 0, y: 0 }); mouse('pointerup', { x: 0, y: 0 }); run(1 / 60); nudged(110, 70); run(0.1); nudged(-60, 90); run(0.1);
+      ok(Math.hypot(c.pilot.hand.x, c.pilot.hand.y) < 0.01 && !ctl.yaw && !ctl.pitch, `the hand coming away from the chart moved the stick: ${JSON.stringify(c.pilot.hand)}`); run(0.5);
       ok(flight.target?.id === 'barnards-star' && !tablet.up && tablet.read().raised < 0.3, `one press: bound for ${flight.target?.id}, tablet ${tablet.up ? 'up' : 'down'}`);
       ok(!ctl.yaw && !ctl.pitch && !stage.hands.held.size, 'and the stick is handed back in the middle, with nothing pressed');
-      nudged(0, 160); run(0.2); ok(ctl.pitch > 0.3, 'and is a stick again');
+      for (let i = 0; i < 3; i++) nudged(0, 160); run(0.2); ok(ctl.pitch > 0.3, 'and a moment later it is a stick again');
       // T and T again changes nothing; a press with nothing marked only lowers it.
       run(tuning.flight.stickRest * 6); key('t'); run(0.3); key('t', false); mouse('pointerdown', { x: 0, y: 0 }); mouse('pointerup', { x: 0, y: 0 }); run(0.3);
       ok(!tablet.up && flight.target?.id === 'barnards-star', 'a press with the mark on nothing should lower it and leave her course alone');

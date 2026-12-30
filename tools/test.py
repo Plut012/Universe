@@ -127,6 +127,7 @@ SABOTAGE = [
     ("the fuel glass shows something else", "src/cabin/forward.js", "level.target = Math.min(1, Math.max(0, r.fuel));", "level.target = Math.min(1, Math.max(0, r.charge));", "needles and lamps follow"),
     ("the mouse still steers with the tablet raised", "src/pilot.js", "    } else if (this.stage.held && this.cabin?.tablet?.up) this.cabin.tablet.move(x, y);\n    else if (this.stage.held) {", "    } else if (this.stage.held) {", "While the tablet is raised"),
     ("the stick is left where it was when the tablet is raised", "src/pilot.js", "this.cabin?.tablet?.up ? 0.12 : tuning.flight.stickRest", "tuning.flight.stickRest", "While the tablet is raised"),
+    ("the hand coming back from the chart twitches her", "src/pilot.js", "else if (this.stage.held && this.settling > 0) return;", "", "While the tablet is raised"),
     ("the tablet stays up once a star is set", "src/cabin/tablet.js", "      flight.choose(picked.id);\n      tablet.raise(false);", "      flight.choose(picked.id);", "While the tablet is raised"),
     ("a press on an unlit star is taken", "src/cabin/chart-plan.js", "    if (!m.lamp) continue;\n", "", "Tablet: a press"),
     ("what is learnt is told again", "src/guide.js", "const offer = ALWAYS.has(id) || !s.done[id] ||", "const offer = true ||", "A returning player"),

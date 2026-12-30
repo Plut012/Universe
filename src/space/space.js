@@ -225,7 +225,8 @@ export function makeSpace(renderer, stars) {
       const gas = cruising && !space.calm ? Math.exp(-Math.max(0, view.star.distance - 1) / main.depth) : 0;
       at.set(...view.star.direction).multiplyScalar(-view.star.distance);
       // Gas thick enough to take fuel from is thick enough to see go by: that is how fast she is going.
-      motes.move(at, clamp((gas / (gas + 0.12)) * 1.5 * (0.3 + 0.7 * view.speed) * tuning.space.sparks), (view.star.distance - 0.9) * 0.12, dt, main.look);
+      motes.move(at, clamp((gas / (gas + 0.12)) * 1.5 * (0.3 + 0.7 * view.speed) * tuning.space.sparks), Math.min(0.35, (view.star.distance - 0.9) * 0.12),
+        cruising && !space.calm ? 0.85 * Math.min(1, view.speed * 1.5) : 0, dt, main.look);
 
       // The jump.
       const travelling = !cruising && !!view.from && !!view.to;
@@ -275,6 +276,8 @@ export function makeSpace(renderer, stars) {
 
     /** How thickly sparks of gas are going by, 0 to 1. */
     get sparks() { return motes.points.visible ? motes.uniforms.uShow.value : 0; },
+    /** How plainly the dust shows that tells the pilot which way she is going, 0 to 1. */
+    get dust() { return motes.points.visible ? motes.uniforms.uDust.value : 0; },
 
     /** Lines the outside up with the cabin camera. */
     follow(camera, width, height) {

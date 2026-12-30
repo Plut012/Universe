@@ -21,4 +21,4 @@
 
 **Out:** cabin, controls, flight rules. Drive it with scripted `view` values.
 
-**Uses (pinned)** `flight.view`: `{ origin: [x,y,z] ly, heading: quaternion [x,y,z,w], star: { direction: [x,y,z], distance (star radii), facts }, companions: [same], speed: 0..1, flare: 0..1, phase: 'cruise'|'jumping'|'towed', phaseT: 0..1, from, to, seed }`. Facts come from `src/world/star-facts.js`.
+**Uses (pinned)** `flight.view`: `{ origin: [x,y,z] ly, heading: quaternion [x,y,z,w], star: { direction: [x,y,z], distance (star radii), facts }, companions: [same], speed: 0..1, flare: 0..1, phase: 'cruise'|'jumping'|'towed'|'destroyed', phaseT: 0..1, from, to, seed }`. Facts come from `src/world/star-facts.js`.

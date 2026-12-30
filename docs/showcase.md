@@ -53,7 +53,7 @@ Everything seen through the windows, from `src/space/`, drawn from a true `fligh
 The cabin of `#cabin`, in the same five states, with the outside of `#space` behind the glass and lighting the cabin. **Notice:** does the star light the cabin from where it truly is, and can you see enough of it from the seat? Deep in the dive at Sirius the cabin should be blue and hard-shadowed, with only the lamps still amber.
 
 ## Flying (`#fly`)
-The real game, put down four radii from Sirius, Barnard's Star, Alpha Centauri, UV Ceti or the Sun, with room in the tank. Nothing in it is saved. **Notice:** put the ring on the star's edge and let go. Does she feel like a heavy ship finding her keel? Go down at Sirius, then at Barnard's Star: is each cabin lit by its own star, and do the sparks going by tell you how fast she is moving? Climb out and watch her own lamp, and the stars, come back.
+The real game, coming out of a jump at Sirius, Barnard's Star, Alpha Centauri, UV Ceti or the Sun, with room in the tank. Nothing in it is saved. Press "Hold the mouse" to fly with it as a stick; Esc lets go. **Notice:** does the half minute of falling feel long enough to choose in, and does it frighten you? Keep the nose a ring's width off the star's edge: does she swing round it like something heavy? Then nearer, or slower: do you know when you are too low? Go in too deep once, on purpose.
 
 ## The page
 - One quiet strip switches between the three, gives the one line to notice, and offers restart. It stays out of the way, can be hidden, and is plainly not part of the ship.
@@ -63,6 +63,6 @@ The real game, put down four radii from Sirius, Barnard's Star, Alpha Centauri, 
 - With reduced motion on, nothing drifts by itself and travel cuts to arrival.
 
 ## The cabin (task 03)
-- `#cabin` **The cabin.** The one ship of this iteration: look left, forward and right in one room. Five states, each a real flight by a scripted pilot, taped and looped: at rest (live, and flyable with W A S D), charging, deep in a dive at Sirius, power sag at Barnard's Star, tripped. Q and E turn the head. **Notice:** glancing forward, can you tell where you can go and whether the ship is all right?
+- `#cabin` **The cabin.** The one ship of this iteration: look left, forward and right in one room. Five states, each a real flight by a scripted pilot, taped and looped: at rest (live, and flyable with W A S D), charging, deep in a dive at Sirius, power sag at Barnard's Star, destroyed there. Q and E turn the head. **Notice:** glancing forward, can you tell where you can go and whether the ship is all right?
 - `#chart` **The chart.** Leans in on the glass; a slider takes the ship's range from 5 to 16 light-years, through the real ship and flight. **Notice:** is it plain which stars you can reach, at 5 light-years and at 16?
 - Both bring their own second strip of buttons and take it away on leaving. Outside the windows is a stand-in (the catalogue sky and a plain disc) until task 02's space is joined on.

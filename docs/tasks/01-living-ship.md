@@ -16,7 +16,7 @@ Four things that push on each other: **heat, power, fuel, hull.**
 - **Hull** feels stress from gravity, turbulence near the star and hard turns on a hot hull. It creaks before it is hurt.
 - **The jump** charges over a few seconds, draws heavily and dumps heat. The state you are in when you pull the lever decides how rough it is.
 - **Stars differ.** Sirius: fierce, hot far out, a second mass nearby. Barnard's Star: dim, so you must go very close and gravity is the problem. Flare stars: calm, then a flare with a few seconds of honest warning.
-- **Failure is a setback.** Core past its limit trips the safeties: the ship throws itself clear, scorched, fuel vented. No fuel: a slow tow home. Never the loss of the ship.
+- **Failure is a setback.** No fuel: a slow tow home. (Changed in 07: core past its limit, or no hull left, destroys her, and you wake at home whole. That trip's fuel and log are gone.)
 - Parts change the numbers (drive coil, fins, gyro), read from data, though none are earned yet. The first ship jumps 9 ly.
 
 A dive should take about 40–90 seconds from arrival to pulling away. Forgiving to a careful novice, with real reward for nerve.
@@ -25,18 +25,19 @@ A dive should take about 40–90 seconds from arrival to pulling away. Forgiving
 ```js
 // src/ship/ship.js
 const ship = new Ship({ parts = [], seed });
-ship.controls   // written by the player: { throttle: 0..1, pitch: -1..1, yaw: -1..1, cooling: bool, stabiliser: bool, charge: bool }
+ship.controls   // written by the player: { throttle: 0..1, brake: 0..1, pitch: -1..1, yaw: -1..1, roll: -1..1 (1: right side down), cooling: bool, stabiliser: bool, charge: bool }   (brake and roll added in 07)
 ship.step(dt, surroundings)   // surroundings come from Flight
 ship.readings   // all 0..1 unless noted: skin, core, fuel, fuelFlow, bus, load, charge, hull, stress, shake, finGlow; rangeLy (light-years); rangeHomeLy
 ship.warnings   // { heat, power, fuel, hull }: 'ok' | 'watch' | 'bad'
-ship.on(event, fn)   // returns an unsubscribe. 'creak','sag','charged','tripped','scorched','warning'
+ship.on(event, fn)   // returns an unsubscribe. 'creak','sag','charged','scorched','warning', and since 07: 'full' (tank),
+                     // 'hurt' { lost, hull, by: 'depth'|'heat'|'strain' } for every 4% of hull gone, 'destroyed' { why: 'heat'|'hull'|'surface' }. 'tripped' is gone.
 ship.save() / Ship.load(data)
 
 // src/world/flight.js
 const flight = new Flight({ ship, stars, seed });
 flight.step(dt)      // steps the ship too
-flight.phase         // 'cruise' | 'jumping' | 'towed'
-flight.phaseT        // 0..1 through a jump or tow
+flight.phase         // 'cruise' | 'jumping' | 'towed' | 'destroyed'   (the last since 07: a few seconds, then 'cruise' at home)
+flight.phaseT        // 0..1 through a jump, a tow or the end
 flight.system        // where we are: { id, name, ly, facts, companions }
 flight.target        // the chosen system, or null
 flight.choose(id)    // false if out of reach
@@ -45,12 +46,13 @@ flight.pullLever()   // jumps if chosen, lined up and charged; otherwise returns
 flight.goHome()      // same, for the one long jump home
 flight.offTarget     // degrees between heading and target; null without one
 flight.view          // for the renderer, plain numbers:
-// flight.skim: { close: 0..1 riding the star, above: degrees from its edge up to the nose, height: radii }   (added in 04)
+// flight.skim: { height: radii over the nearest star's face, depth: 0 above its gas, 1 where it kills, more below, closing: radii/s towards it }   (added in 04, changed in 07)
 // flight.save() / Flight.load(data, { ship, stars })   (added in 04)
 // { origin: [x,y,z] ly, heading: quaternion [x,y,z,w], star: { direction: [x,y,z], distance (in star radii), facts },
 //   companions: [same], speed: 0..1, flare: 0..1, phase, phaseT, from, to, seed,
-//   turning: [pitch, yaw, roll] rad/s, charge: 0..1, aim: unit vector to the target or null }   (this line added in 04)
-flight.on(event, fn) // 'arrived','departed','flareWarning','flare','clear','home'
+//   turning: [pitch, yaw, roll] rad/s, charge: 0..1, aim: unit vector to the target or null,   (this line added in 04)
+//   course: unit vector she is truly going, or null; depth, closing: as in skim; felt: [right, up, back] radii/s2, what presses on those aboard }   (this line added in 07)
+flight.on(event, fn) // 'arrived','departed','flareWarning','flare','clear','home' { towed, destroyed }
 ```
 Axes match `src/sky/coords.js`. Near-star distances are compressed for play; say how in a comment.
 

@@ -10,7 +10,7 @@ Read `conventions.md` with every task.
 - [x] **06 Gate 1 fixes.** Controls and card bugs the two reviews found. Depends on: 05.
 
 Second stretch, from the owner's playtest (`docs/inspiration/notes.md`, 2026-12-30):
-- [ ] **07 The real dive.** Momentum, a long fall, a star that can destroy you, and a joystick to fly it with. Depends on: 06.
+- [x] **07 The real dive.** Momentum, a long fall, a star that can destroy you, and a joystick to fly it with. Depends on: 06.
 - [ ] **08 A window to look through.** A slim cockpit without words, and the hologram tablet. Depends on: 07.
 - [ ] **09 The star's power.** Fuel pouring in, roar, rattle, damage. Depends on: 08.
 

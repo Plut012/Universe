@@ -26,4 +26,4 @@
 
 **Out:** what is outside the windows (use the existing sky and a plain disc), flight rules, sound, working camera and parts.
 
-**Uses (pinned):** `ship.controls`, `ship.readings`, `ship.warnings`, `ship.on`, `flight.view`, `flight.reach`, `flight.choose`, `flight.offTarget`, `flight.pullLever`, `flight.goHome`, exactly as in `01-living-ship.md` and the code. The star's light arrives as `{ direction, colour, strength }`; feed it from `flight.view` until task 04 passes `space.light`.
+**Uses (pinned):** `ship.controls`, `ship.readings`, `ship.warnings`, `ship.on`, `flight.view`, `flight.reach`, `flight.choose`, `flight.offTarget`, `flight.pullLever`, `flight.goHome`, exactly as in `01-living-ship.md` and the code. Since 07 also `ship.on('hurt')`, `ship.on('destroyed')`, `flight.skim` and `flight.view.felt`; `cabin.log` loses a trip she did not come back from. The star's light arrives as `{ direction, colour, strength }`; feed it from `flight.view` until task 04 passes `space.light`.

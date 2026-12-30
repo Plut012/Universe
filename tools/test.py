@@ -87,7 +87,7 @@ SABOTAGE = [
     ("refused once, the mouse is given up", "src/aboard.js", "if (performance.now() > until ||", "if (true ||", "She waits until"),
     ("letting go does not pause", "src/aboard.js", "this.#lost = performance.now(); pause.set('let go', true);", "", "She waits until"),
     ("the mark for her course sits on the nose", "src/cabin/sight.js", "put(course, going)", "put(course, dir)", "The sight"),
-    ("arrows go to whatever was last clicked", "src/pilot.js", "find((c) => c.focused && !c.backdrop)", "find((c) => c === this.cabin.parts.chart)", "Dragging on the glass"),
+    ("arrows go to whatever was last clicked", "src/pilot.js", "find((c) => c.focused && !c.backdrop)", "find((c) => c === this.cabin.parts.chart)", "steers by dragging on the glass"),
     ("a glance never comes back", "src/pilot.js", "if (this.glanced > 0.6)", "if (false)", "Looking aside"),
     ("the card says nothing of flares", "src/guide.js", "gathering = flight.flare > (state.struck ? 0.3 : 0)", "gathering = false", "names trouble"),
     ("arriving with the throttle open", "src/ship/ship.js", "    this.controls.throttle = 0; //", "    //", "flat out"),

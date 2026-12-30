@@ -97,7 +97,7 @@ export class Guide {
       const running = ship.controls.throttle > 0.05;
       return ['cool', 'LET HER COOL', `Heat is still soaking in. ${running ? `Shut the throttle${this.#how('', ', 0')}, and coast` : 'Coast'} out here in the dark a while.`, running ? 'throttle' : null];
     }
-    if (dry) return ['approach', 'GO IN FOR FUEL', `Keep a ring’s width of dark between the ring and its edge. ${this.#how('Throttle', 'W for throttle,')} about half.`, ship.controls.throttle < 0.3 && skim.closing < 0.3 ? 'throttle' : null];
+    if (dry) return ['approach', 'GO IN FOR FUEL', `Keep a ring’s width of dark between the ring and the star. ${this.#how('Throttle', 'W for throttle,')} about half.`, ship.controls.throttle < 0.3 && skim.closing < 0.3 ? 'throttle' : null];
     if (falling) return climb;
     return ['home', 'HOME, OR ONWARD', `${this.#how('Press HOME, above the chart.', 'H for home.')} Or pick another lit star.`, 'home'];
   }

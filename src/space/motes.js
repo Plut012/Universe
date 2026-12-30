@@ -1,5 +1,6 @@
-// Sparks of gas whipping past the windows while the ship is down in a star's atmosphere. They hang
-// still in space and the ship moves through them, so they show its true speed and heading.
+// Sparks of gas whipping past the windows while the ship is down in a star's atmosphere, and a little dust
+// everywhere else. They hang still in space and the ship moves through them, so they show its true speed, and
+// that the way she is going is not always the way she points. The dust is painted: real dust is far too thin to see.
 import * as THREE from 'three';
 
 const COUNT = 2000, TONE = new THREE.Vector3();
@@ -7,7 +8,7 @@ const COUNT = 2000, TONE = new THREE.Vector3();
 const VERTEX = /* glsl */ `
 uniform vec3 uOffset, uTrail;
 uniform vec2 uFrame;
-uniform float uShow;
+uniform float uShow, uDust;
 attribute float lot;
 varying vec2 vAxis;
 varying float vLength, vRadius, vReach, vAlpha, vLot;
@@ -24,7 +25,7 @@ void main() {
   vRadius = clamp((.6 + lot * 1.5) / max(far, .12), .7, 5.) * unit;
   vReach = vRadius + len * .5 + 2.;
   // Fade in from the far edge of their box, and out before they hit the glass.
-  vAlpha = min(1., uShow * 1.8) * (1. - smoothstep(.7, 1., far)) * smoothstep(.03, .12, far) * step(lot, uShow * 1.4);
+  vAlpha = max(min(1., uShow * 1.8) * step(lot, uShow * 1.4), uDust * step(lot, .4)) * (1. - smoothstep(.7, 1., far)) * smoothstep(.03, .12, far);
   vLot = lot;
   gl_Position = a;
   gl_Position.xy += vAxis * len * .5 / (uFrame * .5) * a.w;
@@ -60,7 +61,7 @@ export class Motes {
     geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
     geometry.setAttribute('lot', new THREE.BufferAttribute(lot, 1));
     const v3 = () => ({ value: new THREE.Vector3() });
-    this.uniforms = { uOffset: v3(), uTrail: v3(), uPale: v3(), uTone: v3(), uFrame: { value: new THREE.Vector2(1, 1) }, uShow: { value: 0 } };
+    this.uniforms = { uOffset: v3(), uTrail: v3(), uPale: v3(), uTone: v3(), uFrame: { value: new THREE.Vector2(1, 1) }, uShow: { value: 0 }, uDust: { value: 0 } };
     this.points = new THREE.Points(geometry, new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false }));
     this.points.frustumCulled = false;
     this.points.renderOrder = 20;
@@ -73,8 +74,9 @@ export class Motes {
    * @param at     where the ship is, in star radii from the star
    * @param gas    0..1, how thick the gas is here
    * @param grain  how far apart the sparks are, in radii
+   * @param dust   0..1, how plainly a few of them show where there is no gas
    */
-  move(at, gas, grain, dt, look) {
+  move(at, gas, grain, dust, dt, look) {
     const u = this.uniforms;
     if (this.last && dt > 0) {
       const step = at.clone().sub(this.last);
@@ -88,10 +90,11 @@ export class Motes {
     }
     this.last = (this.last ?? new THREE.Vector3()).copy(at);
     u.uShow.value = gas;
+    u.uDust.value = dust;
     u.uPale.value.set(...look.hot).lerp(TONE.set(...look.limb), look.veil);
     // Against a star too bright to look at, sparks are seen dark.
     u.uTone.value.set(...look.body).lerp(TONE.set(...look.deep), look.veil);
-    this.points.visible = gas > 0.02;
+    this.points.visible = gas > 0.02 || dust > 0.02;
   }
 
   dispose() {

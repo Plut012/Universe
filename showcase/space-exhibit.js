@@ -55,7 +55,7 @@ export function spaceBench(stage) {
       return;
     }
     const h = at.distance - 1;
-    if (at.moving && !stage.calm.matches) at.around += ((h + tuning.flight.heightFloor) * (tuning.flight.thrust / tuning.flight.drag) * 0.75 * dt) / at.distance;
+    if (at.moving && !stage.calm.matches) at.around += (Math.min(0.7, (h + 0.1) * 0.3) * dt) / at.distance;
     const up = plus(times(at.u, Math.cos(at.around)), at.v, Math.sin(at.around)), along = plus(times(at.u, -Math.sin(at.around)), at.v, Math.cos(at.around));
     flight.at = times(up, at.distance);
     // Far off you look at the star. Close in you look along it, with the horizon low in the window.
@@ -102,7 +102,7 @@ export function spaceBench(stage) {
     if (jumping) return;
     const trial = new Flight({ ship: new Ship({ seed: 9 }), stars: stage.stars, seed: 9 }), system = flight.system;
     const way = unit(times(flight.at, -1));
-    Object.assign(trial, { system, bodies: flight.bodies, at: times(way, -tuning.flight.arriveDistance), velocity: times(way, 0.06), heading: [...flight.heading], visit: flight.visit });
+    Object.assign(trial, { system, bodies: flight.bodies, at: times(way, -tuning.flight.arriveDistance), velocity: times(way, tuning.flight.arriveSpeed), heading: [...flight.heading], visit: flight.visit });
     trial.ship.state.fuel = 0.3; // as after a long jump, so there is something to dive for
     trial.ship.step(1e-3);
     const views = [];

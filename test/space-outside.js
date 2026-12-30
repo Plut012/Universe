@@ -144,6 +144,8 @@ export async function spaceOutside({ test, ok, near, stars, renderer }) {
     // Heights a good pilot fills the tank from (see the pilots in living-ship.js).
     const said = [['Sirius', 2.15], ["Barnard's Star", 1.23], ['Sun', 1.6]].map(([name, d]) => { const s = sparks(name, d); ok(s > 0.4, `${name} at ${d}: sparks ${s.toFixed(2)}`); return `${name} ${s.toFixed(2)}`; });
     ok(sparks('Sirius', 8) < 0.05 && sparks("Barnard's Star", 4) < 0.05, 'no sparks up in the dark');
+    ok(space.dust > 0.2, `but a little dust, to be moving through: ${space.dust}`);
+    space.update(1 / 30, view('Sirius', 8, { speed: 0 })); ok(space.dust === 0, 'and none that shows when she is still');
     const faintest = () => space.sky.starUniforms.uFaintest.value;
     for (let i = 0; i < 90; i++) space.update(1 / 30, view('Sirius', 2.15));
     const blind = faintest();

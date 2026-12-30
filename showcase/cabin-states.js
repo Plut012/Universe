@@ -7,7 +7,7 @@ import { Ship } from '../src/ship/ship.js';
 import { arrive, dive, GOOD, GREEDY, pass, steer } from '../test/pilots.js';
 
 const RATE = 30, SEED = 7;
-const HEARD = { ship: ['creak', 'sag', 'charged', 'tripped', 'scorched', 'warning'], flight: ['arrived', 'departed', 'flareWarning', 'flare', 'clear', 'home'] };
+const HEARD = { ship: ['creak', 'sag', 'charged', 'hurt', 'full', 'destroyed', 'scorched', 'warning'], flight: ['arrived', 'departed', 'flareWarning', 'flare', 'clear', 'home'] };
 
 /** Tapes a flight. Call `take()` once per pilot's tick. */
 function tape(flight) {
@@ -83,17 +83,17 @@ function deepDive(stars) {
 function powerSag(stars) {
   const flight = arrive(stars, 'barnards-star', { seed: SEED }), log = been(flight), t = tape(flight);
   let ticks = 0;
-  dive(flight, { ...GOOD, leave: (r, now) => now > 46, watch: () => { if (++ticks > 20 * RATE) flight.ship.controls.charge = flight.phase === 'cruise'; t.take(); } });
+  dive(flight, { ...GOOD, leave: (r, now) => now > 16, watch: () => { if (++ticks > 30 * RATE) flight.ship.controls.charge = flight.phase === 'cruise'; t.take(); } });
   const sag = t.find('sag'), low = t.frames.reduce((best, f, i) => (f.readings.bus < t.frames[best].readings.bus ? i : best), 0);
   return replay(flight, t.cut(sag >= 0 ? sag : low, 7, 11), log);
 }
 
-function tripped(stars) {
-  const flight = arrive(stars, 'sirius', { seed: SEED }), log = been(flight), t = tape(flight);
+function destroyed(stars) {
+  const flight = arrive(stars, 'barnards-star', { seed: SEED }), log = been(flight), t = tape(flight);
   dive(flight, { ...GREEDY, watch: t.take });
-  pass(flight, (now) => now > 8 || flight.phase !== 'cruise', t.take); // and the quiet after
-  const trip = t.find('tripped');
-  return replay(flight, t.cut(trip >= 0 ? trip : t.frames.length - 1, 10, 12), log);
+  pass(flight, () => flight.phase === 'cruise', t.take); // and the quiet after
+  const end = t.find('destroyed');
+  return replay(flight, t.cut(end >= 0 ? end : t.frames.length - 1, 12, 4), log);
 }
 
 export const STATES = [
@@ -101,5 +101,5 @@ export const STATES = [
   { id: 'charging', title: 'Charging', make: charging },
   { id: 'dive', title: 'Deep in a dive', make: deepDive },
   { id: 'sag', title: 'Power sag', make: powerSag },
-  { id: 'tripped', title: 'Tripped', make: tripped },
+  { id: 'destroyed', title: 'Destroyed', make: destroyed },
 ];

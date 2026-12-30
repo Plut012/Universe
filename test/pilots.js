@@ -1,6 +1,7 @@
 // Pilots who fly the real controls and see only what a player sees: the needles, the star and the horizon.
 import { Flight, worth } from '../src/world/flight.js';
-import { bands, cross, dot, plus, size, times, turned, unit } from '../src/world/near-star.js';
+import { bands, conditions, cross, dot, plus, size, swing, times, turned, unit } from '../src/world/near-star.js';
+import { conditionsNear } from '../src/world/worlds.js';
 import { Ship } from '../src/ship/ship.js';
 import { tuning } from '../src/tuning.js';
 
@@ -122,8 +123,16 @@ export const RECKLESS = { aim: 3, depth: 1.05, throttle: 0.9, ahead: 1.2, feel: 
 /** Knows nothing but the lamps: goes until one comes on, then leaves. */
 export const NOVICE = { aim: 9, depth: 0.6, throttle: 0.6, dodge: 'clear', leave: (r, t, w) => r.fuel > 0.995 || w.heat !== 'ok' || w.hull !== 'ok' || w.power === 'bad' };
 
+/** Takes a ship at home away from Earth, and leaves her going round the Sun, 26 of its radii out, with nothing beside her. */
+export function sunward(flight) {
+  const way = unit([0.39, 0.02, -0.92]), at = times(way, -26);
+  return Object.assign(flight, { beside: null, pass: null, port: false, at, heading: swing([0, 0, -1], way), velocity: times(unit(cross(times(way, -1), [0.3, 1, 0.2])), Math.sqrt(size(conditions(flight.bodies.slice(0, 1), at).pull) * 26)) });
+}
+
+/** A ship at a star, come there from beside the Sun, as every dive here was first tuned and proven. 'sun' is the star itself, not Earth. */
 export function arrive(stars, id, { seed = 7, parts = [] } = {}) {
   const flight = new Flight({ ship: new Ship({ seed, parts }), stars, seed });
+  sunward(flight);
   if (id !== 'sun') jumpTo(flight, id);
   return flight;
 }
@@ -162,19 +171,27 @@ export function obey(flight, guide, { late = 0.5, off = 12, limit = 400, done = 
  */
 export function crossTo(flight, id, { hold = 5, drop = 14, limit = 150 } = {}) {
   const { ship } = flight, world = flight.worlds.find((w) => w.id === id);
+  /** Straight at it, or, with the Sun in the way, past the Sun's edge first. */
+  const way = () => {
+    const from = flight.fromStar, { direction, distance } = flight.toWorld(world), along = -dot(from, direction), nearest = plus(from, direction, along);
+    if (along < 0 || along > distance * world.radius || size(nearest) > 7) return direction;
+    return unit(plus(times(size(nearest) > 1e-6 ? unit(nearest) : unit(cross(direction, [0, 1, 0])), 9), from, -1));
+  };
   ship.controls.throttle = 0;
-  const lined = pass(flight, () => dot(turned([0, 0, -1], flight.heading), flight.toWorld(world).direction) > 0.9999, () => steer(flight, flight.toWorld(world).direction), 40);
-  const why = flight.cross(true);
+  const lined = pass(flight, () => dot(turned([0, 0, -1], flight.heading), way()) > 0.9999, () => steer(flight, way()), 40);
+  // In orbit the world she is beside may be in the way: it goes by.
+  let why = 'blocked';
+  const waited = pass(flight, () => (why = flight.cross(true)) !== 'blocked', () => steer(flight, way()), 60);
   if (why) throw new Error(`the crossing drive says ${why}`);
   const over = () => flight.phase !== 'cruise' || flight.beside;
   const t = pass(flight, over, () => {
     const to = flight.toWorld(world);
-    steer(flight, to.direction);
+    steer(flight, way());
     if (to.distance < drop) flight.cross(false);
     ship.controls.throttle = clamp(ship.controls.throttle + (to.seconds > hold ? 0.75 : -0.75) * TICK, 0, 1);
   }, limit);
   Object.assign(ship.controls, { yaw: 0, pitch: 0, roll: 0 });
-  return flight.beside?.id === id ? lined + t : null;
+  return flight.beside?.id === id ? lined + waited + t : null;
 }
 
 /**
@@ -194,7 +211,7 @@ export function flyBy(flight, { height = 0.5, throttle = 0.5, ahead = 1.6, clear
     ship.controls.throttle = leaving ? 1 : throttle;
     // They see the rings as anyone would: if she is about to go through ice, they pull back to the side she is on.
     const over_ = dot(flight.at, facts.pole), sinking = -dot(flight.velocity, facts.pole) * Math.sign(over_), soon = sinking > 0 ? Math.abs(over_) / sinking : 99;
-    const meets = size(plus(plus(flight.at, flight.velocity, soon), facts.pole, 0)), icy = soon < 3.5 && meets > facts.rings[1].from - 0.04 && meets < facts.rings.at(-1).to + 0.1;
+    const meets = size(plus(plus(flight.at, flight.velocity, soon), facts.pole, 0)), thick = facts.rings.filter((r) => r.thick > 0.01), icy = soon < 3.5 && thick.length && meets > thick[0].from - 0.04 && meets < thick.at(-1).to + 0.1;
     if (icy) { ship.controls.throttle = 1; return steer(flight, unit(plus(times(facts.pole, Math.sign(over_)), up, 0.5))); }
     // Out on whichever side of the rings she is about to be, and well clear of them before anything else.
     if (leaving) return steer(flight, unit(plus(plus(up, unit(flight.velocity), 0.4), facts.pole, 2.5 * Math.sign(dot(plus(flight.at, flight.velocity, 1.2), facts.pole)))));
@@ -207,7 +224,7 @@ export function flyBy(flight, { height = 0.5, throttle = 0.5, ahead = 1.6, clear
     const past = Math.asin(Math.min(1, (1 + height) / far)); // how far off the middle the way past it lies
     const want = p.height > from ? plus(times(unit(level), Math.sin(past) * cruise), down, Math.cos(past) * cruise)
       : plus(times(unit(level), cruise), up, height > p.height ? Math.min(0.4, (height - p.height) / ahead) : -Math.min((p.height - height) / ahead * 2, Math.sqrt(sink * (p.height - height)))); // no faster down than she can be stopped
-    const bend = low ? plus(times(plus(want, flight.velocity, -1), 1.6), up, -(pace * pace) / far + tuning.world.gravity / far ** 2) : times(plus(want, flight.velocity, -1), 1.5);
+    const bend = low ? plus(times(plus(want, flight.velocity, -1), 1.6), up, -(pace * pace) / far + conditionsNear(flight.beside, flight.at).gravity) : times(plus(want, flight.velocity, -1), 1.5);
     // Far out her course comes round after her nose, so they point where they want to go. Low down it does not, and they fly her by her weight.
     const nose = p.height > tuning.flight.helpHeight + 1 ? times(unit(plus(unit(want), unit(flight.velocity), -0.35)), grip * 0.6) : plus(bend, flight.velocity, grip / tuning.flight.topSpeed);
     steer(flight, unit(nose));
@@ -218,4 +235,22 @@ export function flyBy(flight, { height = 0.5, throttle = 0.5, ahead = 1.6, clear
   }, 160);
   off.forEach((x) => x());
   return log;
+}
+
+/**
+ * Brings her into port from beside Earth, by eye: past its edge, `past` radii from its middle, with the throttle about half; brakes on
+ * once she is low, and off again, engine shut, once she is slow. The rest she does herself. Returns the seconds taken, or null.
+ */
+export function makePort(flight, { past = 2, brakeAt = 2.4, limit = 90 } = {}) {
+  const { ship } = flight, c = ship.controls;
+  const t = pass(flight, () => flight.port || flight.phase !== 'cruise', () => {
+    const up = unit(flight.at), high = flight.pass.height, pace = size(flight.velocity);
+    let level = plus(flight.velocity, up, -dot(flight.velocity, up));
+    if (size(level) < 0.05) level = cross(up, [0.3, 1, 0.2]);
+    if (high < brakeAt || flight.calling) { Object.assign(c, { throttle: 0, brake: pace > 0.5 ? 1 : 0, yaw: 0, pitch: 0 }); return; }
+    steer(flight, unit(plus(times(up, -size(flight.at)), unit(level), past)));
+    Object.assign(c, { throttle: 0.5, brake: 0 });
+  }, limit);
+  Object.assign(c, { throttle: 0, brake: 0, yaw: 0, pitch: 0 });
+  return flight.port ? t : null;
 }

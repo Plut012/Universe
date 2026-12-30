@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { Sky } from '../sky/sky.js';
 import { unpack } from '../sky/catalogue.js';
 import { gasDepth } from '../world/near-star.js';
-import { heightOver } from '../world/worlds.js';
+import { airAt, heightOver } from '../world/worlds.js';
 import { tuning } from '../tuning.js';
 import { bakeCells, RAY_VERTEX } from './cells.js';
 import { Flames } from './flames.js';
@@ -224,7 +224,7 @@ export function makeSpace(renderer, stars) {
       for (const planet of planets.values()) planet.hide();
       for (const w of view.worlds ?? []) {
         if (!planets.has(w.id)) planets.set(w.id, new Planet(w.facts, sky.scene));
-        planets.get(w.id).place(w, { pixel, order: view.beside === w.id || w.distance < view.star.distance ? 14 : 2 });
+        planets.get(w.id).place(w, { pixel, order: view.beside === w.id ? 14 : w.far < view.star.distance ? 13 : 2 });
         if (!world || w.distance < world.distance) world = w;
       }
       // How much of the sky its lit side takes: a big bright world drowns the faint stars, and lights the cabin.
@@ -241,7 +241,7 @@ export function makeSpace(renderer, stars) {
       if (view.beside && world) {
         // Beside a world: its high air, and ice glittering by the rings.
         const { facts } = world, high = dotted(view.at, facts.pole), out = Math.sqrt(Math.max(0, dotted(view.at, view.at) - high * high)), ring = facts.rings.find((r) => out >= r.from && out < r.to);
-        const ice = ring ? clamp(ring.thick * 2.5) * smooth(0.12, 0.01, Math.abs(high)) : 0, air = Math.exp(-Math.max(0, heightOver(facts, view.at)) / tuning.world.air);
+        const ice = ring ? clamp(ring.thick * 2.5) * smooth(0.12, 0.01, Math.abs(high)) : 0, air = airAt(facts, heightOver(facts, view.at));
         motes.move(at.set(...view.at), space.calm ? 0 : clamp(Math.max(ice, (air / (air + 0.12)) * 1.4 * (0.3 + 0.7 * view.speed)) * tuning.space.sparks), Math.max(ice, air) > 0.05 ? 0.14 : 0.3, space.calm ? 0 : 0.85 * Math.min(1, view.speed * 1.5), dt, ice > 0.05 ? ICE : planets.get(world.id).look);
       } else if (view.crossing) motes.move(at.set(...view.at), 0, Math.max(0.1, view.pace * 0.35), space.calm ? 0 : 0.5 + 0.5 * view.crossing, dt, ICE); // dust again, drawn wider apart the faster she goes
       else motes.move(at.set(...view.star.direction).multiplyScalar(-view.star.distance), clamp((gas / (gas + 0.12)) * 1.5 * (0.3 + 0.7 * view.speed) * tuning.space.sparks), Math.min(0.35, (view.star.distance - 0.9) * 0.12),
@@ -300,6 +300,8 @@ export function makeSpace(renderer, stars) {
       }
     },
 
+    /** Settles when the maps of every planet shown so far are here. */
+    get mapped() { return Promise.all([...planets.values()].map((p) => p.ready)); },
     /** How thickly sparks of gas are going by, 0 to 1. */
     get sparks() { return motes.points.visible ? motes.uniforms.uShow.value : 0; },
     /** How plainly the dust shows that tells the pilot which way she is going, 0 to 1. */

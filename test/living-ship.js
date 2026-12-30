@@ -6,7 +6,7 @@ import { Flight } from '../src/world/flight.js';
 import { bands, conditions, dot, plus, size, times, unit } from '../src/world/near-star.js';
 import { factsFor, PUBLISHED } from '../src/world/star-facts.js';
 import { gatherSystems } from '../src/world/systems.js';
-import { arrive, dive, GOOD, GREEDY, jumpTo, NOVICE, pass, RECKLESS, TIMID } from './pilots.js';
+import { arrive, sunward, dive, GOOD, GREEDY, jumpTo, NOVICE, pass, RECKLESS, TIMID } from './pilots.js';
 import { tuning } from '../src/tuning.js';
 
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
@@ -245,9 +245,10 @@ export async function livingShip({ test, ok, near, stars }) {
     ok(seconds > 2 && seconds < 7, `the end should be short: ${f(seconds, 1)} s`);
     ok(flight.system.id === 'sun' && r.fuel === 1 && r.hull === 1 && r.core < 0.2 && ship.parts.join() === 'fins', `home whole: ${flight.system.id}, ${JSON.stringify(r)}`);
     ok(heard.at(-1).join() === 'home,true,false' && heard.filter(([e]) => e === 'destroyed').length === 1, JSON.stringify(heard));
-    // Nobody is woken up falling into the Sun.
+    // Nobody is woken up falling into Earth.
     pass(flight, (t) => t > 600, () => Object.assign(ship.controls, { throttle: 0, pitch: 0 }), 700);
-    near(flight.view.star.distance, tuning.flight.homeDistance, 1, 'radii from the Sun after ten minutes with nobody at the stick');
+    ok(flight.port && flight.beside.id === 'earth', 'in port, round Earth');
+    near(size(flight.at), 1 + tuning.port.berth, 0.2, 'radii from the middle of Earth after ten minutes with nobody at the stick');
     return `${f(seconds, 1)} s from the end to waking`;
   });
 
@@ -258,7 +259,9 @@ export async function livingShip({ test, ok, near, stars }) {
     ok(flight.phase === 'towed', `dry, but not towed home: ${flight.phase}`);
     ok(flight.pullLever() === 'busy' && flight.reach().length === 0, 'nothing to choose under tow');
     const seconds = pass(flight, () => flight.phase === 'cruise');
-    ok(flight.system.id === 'sun' && home.join() === 'true' && ship.readings.fuel === 1 && ship.readings.hull === 1, 'home, mended and full');
+    ok(flight.system.id === 'sun' && home.join() === 'true' && flight.port && ship.readings.fuel < 0.1, 'in port at Earth, and still empty');
+    pass(flight, (t) => t > tuning.port.mendSeconds + 1);
+    ok(ship.readings.fuel === 1 && ship.readings.hull === 1, 'and some seconds later mended and full');
     return `a tow takes ${f(seconds, 0)} s`;
   });
 
@@ -336,7 +339,7 @@ export async function livingShip({ test, ok, near, stars }) {
 
   await test('Out in the open her course comes round after her nose in seconds, and it costs her no speed; coasting, or down at a star, it does not', () => {
     const turnedAway = (height, throttle) => {
-      const flight = fresh(); Object.assign(flight, { at: [0, height + 1, 0], velocity: [0, 0, -1.4], heading: [0, Math.SQRT1_2, 0, Math.SQRT1_2], turning: [0, 0, 0] }); // moving north, nose to the west
+      const flight = sunward(fresh()); Object.assign(flight, { at: [0, height + 1, 0], velocity: [0, 0, -1.4], heading: [0, Math.SQRT1_2, 0, Math.SQRT1_2], turning: [0, 0, 0] }); // moving north, nose to the west
       flight.ship.controls.throttle = throttle;
       const off = () => Math.acos(Math.min(1, dot(unit(flight.velocity), [-1, 0, 0]))) * 180 / Math.PI;
       let slowest = 9; const least = () => { slowest = Math.min(slowest, size(flight.velocity)); };

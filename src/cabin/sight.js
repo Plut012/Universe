@@ -10,14 +10,16 @@
 //   The hoop        round a planet's diamond while she crosses to it: how long until she is there at this speed. It closes
 //                   as she nears; ease the throttle to hold it open, and let go of the drive as it shuts.
 //   The film        beads round the ring, low over a planet: one for each frame the recorders have, as bright as it is good.
-// With nothing chosen, the arrow finds the star she is beside, while she needs its fuel.
+// With nothing chosen, one planet is marked: the one the nose is nearest (Flight's `heeded`), and never more than one.
+// The arrow finds the star she is beside, while she needs its fuel, and Earth, when it is time to go home.
 import * as THREE from 'three';
 import { printed } from '../look/print.js';
 import { C, LABEL } from './kit.js';
 import { fromSeat, noseInCabin } from './seat.js';
 import { glassShows } from './shell.js';
 import { tuning } from '../tuning.js';
-import { FRAMES } from '../world/flight.js';
+import { turned } from '../world/near-star.js';
+import { FRAMES, PORT } from '../world/flight.js';
 
 const FAR = 40, INK = 'rgba(30,14,8,.88)', RAD = Math.PI / 180;
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
@@ -87,7 +89,10 @@ export function buildSight({ look, stage, flight, pilot }) {
   const put = (mesh, [x, y, z], turn = 0) => { mesh.position.set(x, y, z).multiplyScalar(FAR / Math.hypot(x, y, z)); mesh.up.set(0, 1, 0); mesh.lookAt(root.position); mesh.rotateZ(turn); };
   // The star itself is only pointed out while there is something to go down for.
   const seeking = ({ next, r }) => (next ? next.id === 'approach' || next.id === 'back' : r.fuel < 0.6);
+  const homing = ({ next }) => next?.id === 'away' || next?.id === 'earth';
   let pointing = 0;
+  /** Where the nose points, among the stars. */
+  const ahead = (s) => turned([0, 0, -1], s.nose);
   const shown = { ring: 0, course: 0, film: 0 };
   return {
     /** Where things are on the glass, for tools and tests. */
@@ -98,7 +103,8 @@ export function buildSight({ look, stage, flight, pilot }) {
       const dir = noseInCabin(), cruising = flight.phase === 'cruise', power = 0.35 + 0.65 * s.power;
       nose.set(...dir);
       // With no star chosen, a planet is pointed out: a real place she could go. Close to, it needs no pointing out.
-      const world = cruising && !flight.target && !seeking(s) ? flight.heeded : null, there = world && flight.toWorld(world);
+      const meant = cruising && !flight.target && !seeking(s) ? flight.heeded : null, home = cruising && !flight.target && !flight.crossing && homing(s) && flight.worlds.find((w) => w.id === PORT);
+      const world = home && !(meant && flight.toWorld(meant).direction.reduce((t, v, i) => t + v * ahead(s)[i], 0) > Math.cos(R() * RAD)) ? home : meant, there = world && flight.toWorld(world);
       const goal = flight.target ?? (there?.distance > 9 ? world : null), wanted = !cruising ? null : flight.target ? s.view.aim : goal ? there.direction : seeking(s) ? s.view.star.direction : null;
       shown.ring += ((cruising ? (flight.target || flight.crossing || flight.beside || flight.skim.height < 5 ? 1 : 0.6) : 0) - shown.ring) * Math.min(1, dt * 5);
       // Dead ahead there is nothing to tell, and the dot would only sit in the ring.
@@ -117,7 +123,7 @@ export function buildSight({ look, stage, flight, pilot }) {
       const seen = !!to && glassShows(to.toArray());
       // A star beside the ship needs no diamond to be seen by.
       mark.visible = seen && !!goal;
-      arrow.visible = name.visible = !!to && !seen && (world ? !!flight.crossing : !!goal || Math.asin(1 / Math.max(1, s.view.star.distance)) < to.angleTo(nose) - 0.35);
+      arrow.visible = name.visible = !!to && !seen && (world ? !!flight.crossing || world === home : !!goal || Math.asin(1 / Math.max(1, s.view.star.distance)) < to.angleTo(nose) - 0.35);
       if (mark.visible) { put(mark, to.toArray()); mark.material.opacity = power; }
       // It closes by ratios, as speed goes here: whole from twenty seconds out.
       hoop.visible = mark.visible && !!flight.crossing && !!world && there.seconds < 60;

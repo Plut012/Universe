@@ -35,6 +35,19 @@ All of it is `tools/worlds.py`. **NASA's Exoplanet Archive decides** which plane
 
 **What it costs.** The first agent judged three systems (nine planets) for about 73,000 tokens in 41 seconds, most of it an agent's fixed overhead rather than the brief, which is about 500 tokens. So the saving is in not needing agents: of 29 systems with planets, two needed one. The pilot's three were judged before NASA's list was in, and NASA's list bears its verdicts out.
 
+## Our own nine, close to
+`data/worlds.json` says where they are and what goes round them. Three more things make one a place:
+- **`src/world/world-facts.js`**: shape, lean, turning, air, rings, how bright its moons are, each with the sheet it was read from. A world not in it is not in the game.
+- **`src/space/planet.js`**: one painter, a hand for each `kind`. Its header says what is true, painted and bent. A known face is built from real places, never from memory.
+- **`data/faces/`**: maps for the four whose ground is known, about 850 KB, baked by `tools/bake_faces.py`, whose header says which parts are real. Pluto south of 38° S was dark when New Horizons passed, and is left plain.
+
+How they fly follows from the facts by rule, and nothing is set by hand for one world:
+- **Pull** is true gravity, with the differences toned down (`flight.gravityContrast`).
+- **Air** (`airOf` in `worlds.js`): how fast it thins for the world's size, against Saturn, differences toned down (`world.airContrast`), and spread as far too high as Saturn's is. How thick it is at the bottom is true, so Mars, Pluto and Mercury have none to feel.
+- **Rings** hurt by their true thickness. Only Saturn's, and Uranus's Epsilon, are thick enough.
+
+**Known limits.** Places are within about a degree, seen from the Sun: Uranus is 1.0° out, Neptune 0.7°, Earth 0.4°, the rest under a third, checked against astropy. Pluto could not be checked that way. The planets stand still while you fly. Of the moons only ours is where it truly is; the small tilts of the others' orbits are left out, all but Triton's, which goes round backwards.
+
 ## Adding more kinds of real things
 Each is a new source and a few lines in `read_sources`, then the same line: dust discs and belts, brown dwarfs missing from our star list, comets, spacecraft such as Voyager. If no catalogue lists it, it is not in the game.
 

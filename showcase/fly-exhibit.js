@@ -11,7 +11,7 @@ export function flyExhibit(stage, options = {}) {
   chosen = options.star ?? chosen;
   const cabin = game(stage, { keep: false, seed: 7, habits: { sound: false } }), { flight, ship } = cabin, system = flight.systems.get(chosen);
   const way = [Math.sin(1), 0, -Math.cos(1)];
-  Object.assign(flight, { system, bodies: placeBodies(system, flight.dice), at: times(way, -(options.distance ?? tuning.flight.arriveDistance)), velocity: times(way, tuning.flight.arriveSpeed), heading: [0, Math.sin(-0.5), 0, Math.cos(-0.5)], turning: [0, 0, 0] });
+  Object.assign(flight, { system, beside: null, pass: null, port: false, bodies: placeBodies(system, flight.dice), at: times(way, -(options.distance ?? tuning.flight.arriveDistance)), velocity: times(way, tuning.flight.arriveSpeed), heading: [0, Math.sin(-0.5), 0, Math.cos(-0.5)], turning: [0, 0, 0] });
   ship.state.fuel = 0.3;
   ship.controls.stabiliser = stabiliser;
   ship.step(1 / 120);

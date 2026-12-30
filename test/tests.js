@@ -19,6 +19,7 @@ import { cabinTests } from './cabin.js';
 import { flyingTests } from './flying.js';
 import { handsAndTablet } from './hands-and-tablet.js';
 import { saturnTests } from './saturn.js';
+import { planetTests } from './planets.js';
 
 const results = [];
 const rad = (d) => (d * Math.PI) / 180;
@@ -292,6 +293,7 @@ await cabinTests({ test, ok, near, stars, stage, run });
 await flyingTests({ test, ok, near, stars, stage, run });
 await handsAndTablet({ test, ok, near, stars, stage, run });
 await saturnTests({ test, ok, near, stars, stage, run });
+await planetTests({ test, ok, near, stars, stage, run });
 
 const report = { results, gl: (() => { const gl = stage.renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; })() };
 document.getElementById('out').textContent = results.map((r) => `${r.passed ? 'pass' : 'FAIL'}  ${r.name}${r.note ? `\n      ${r.note}` : ''}`).join('\n');

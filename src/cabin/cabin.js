@@ -116,11 +116,11 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     ship.on('destroyed', () => { kick = 1.6; }),
     flight.on('crossing', ({ on }) => { kick = Math.max(kick, on ? 0.5 : 0.9); }),
     flight.on('arrived', ({ system }) => { if (system.id !== 'sun') log.push({ name: system.name, ly: system.ly }); }),
+    flight.on('port', () => burn(0)), // port mends her
     flight.on('home', ({ towed, destroyed }) => {
-      burn(0); // home mends her
       // A trip she did not come back from was never written down.
-      if (destroyed) while (log.length > 1 && log.at(-1).name !== 'Sun') log.pop();
-      else log.push({ name: 'Sun', ly: 0, note: towed ? 'towed home' : 'home' });
+      if (destroyed) while (log.length > 1 && log.at(-1).ly !== 0) log.pop();
+      else log.push({ name: 'Earth', ly: 0, note: towed ? 'towed home' : 'home' });
     }),
   ];
 

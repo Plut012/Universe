@@ -10,7 +10,7 @@ import { Ship } from '../src/ship/ship.js';
 import { Flight } from '../src/world/flight.js';
 import { plus, unit } from '../src/world/near-star.js';
 import { tuning } from '../src/tuning.js';
-import { steer } from './pilots.js';
+import { steer, sunward } from './pilots.js';
 
 export async function cabinTests({ test, ok, near, stars, stage, run }) {
   const deg = 180 / Math.PI;
@@ -134,7 +134,7 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
   });
 
   await test('Cabin: needles and lamps follow the ship, and everything lit dims with the bus', () => {
-    const { cabin, ship } = seated();
+    const { cabin, ship } = seated(sunward(fresh())); // not in port, where she would mend
     run(1);
     const calm = cabin.state();
     // Nothing on the dash says that all is well: at rest every lamp on it is dark.
@@ -174,10 +174,10 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
     const sinking = over(4, [0, 0, -1], [0, 1, 0], [0, -0.8, 0]); ok(sinking.soon < sinking.height - 0.05, `sinking: ${sinking.soon} under ${sinking.height}`);
     // Far from anything, and crossing: no ball, and the card counts seconds.
     place({ at: [0, 400, 0], velocity: [0, 0, -1], skim: { height: 400, depth: 0, closing: 0 } }); run(1); ok(!read().down && read().over === null, 'nothing below out there');
-    const to = flight.toWorld(flight.worlds[0]).direction; place({ heading: look(to, [0, 1, 0]) }); ok(flight.cross(true) === null, 'crossing'); flight.ship.controls.throttle = 1; run(6);
-    ok(Math.abs(read().seconds - flight.toWorld(flight.worlds[0]).seconds) < 0.5 && read().speed > 0, `seconds: ${read().seconds}`);
+    const to = flight.toWorld(flight.worlds.find((w) => w.id === 'saturn')).direction; place({ heading: look(to, [0, 1, 0]) }); ok(flight.cross(true) === null, 'crossing'); flight.ship.controls.throttle = 1; run(6);
+    ok(Math.abs(read().seconds - flight.toWorld(flight.worlds.find((w) => w.id === 'saturn')).seconds) < 0.5 && read().speed > 0, `seconds: ${read().seconds}`);
     // Beside Saturn: the ice light comes on before the ice does.
-    const [saturn] = flight.worlds, { pole } = saturn.facts, out = unit([pole[1], -pole[0], 0]);
+    const saturn = flight.worlds.find((w) => w.id === 'saturn'), { pole } = saturn.facts, out = unit([pole[1], -pole[0], 0]);
     place({ crossing: null, beside: saturn, pass: { id: 'saturn', frames: [], taking: 0, low: false, height: 1, depth: 0, closing: 0 }, at: out.map((v, i) => v * 1.8 + pole[i] * 1.2), velocity: pole.map((v) => -v * 0.3) }); run(0.5);
     ok(flight.iceAhead.seconds > 2.5 && flight.iceAhead.seconds < 4 && read().lamps.ice > 0.4, `ice in ${flight.iceAhead.seconds} s, its light at ${read().lamps.ice}`);
     place({ velocity: pole.map((v) => v * 0.3) }); run(1.5); ok(!flight.iceAhead && read().lamps.ice < 0.1, 'and goes out when she turns away');

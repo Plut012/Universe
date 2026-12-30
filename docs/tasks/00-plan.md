@@ -21,6 +21,20 @@ Third stretch, from the new vision (2026-12-30):
 
 - [x] **13 Cockpit and controls.** From the owner: "the cockpit ui and controls are bad". The stick, the open window, the panel. Research and reasons in `docs/research/cockpit-and-controls.md`. **Waits for the owner's hand.**
 
+- [x] **14 The other planets, and Earth as the port.** All nine worlds to cross to and pass; a new game, the jump home, a tow and waking all end in orbit of Earth; recordings are safe only there. Depends on: 10, 13. **Waits for the owner's hand** (`./run.sh --showcase`, The pass).
+
+**Found while building 14, for the playtest and for selling**
+- Crossing from Earth, a script that keeps the world 3 to 5 seconds ahead, over many dates: Venus and Mercury 27 to 51 s, Mars 29 to 54, Jupiter 32 to 50, Saturn 44 to 60, Uranus 51 to 68, Neptune 52 to 70, Pluto 62 to 86. Most of it is slowing down: nerve is worth more than distance. If the far ones still drag, the number is `cross.wayInSeconds`; under 27 it changes Saturn.
+- The throttle's range follows from the world she is bound for, so the same place on the lever is a different speed on the way to Mercury and to Pluto. The hoop and the seconds are what to fly by.
+- One pass at 0.2 radii up: of 20 scripts one was lost at Venus, one at Saturn, two at Neptune, and none elsewhere, each of them by flying into it. Where there is no air nothing but the ground pushes back, so Mercury, Mars and Pluto are the easy ones. Pay, or something else, will have to know that.
+- Jupiter's air is the shallowest of the deep ones (0.08 radii to Venus's 0.22), because its pull is strong: that is true, and it makes Jupiter the hardest place to take on gas.
+- Making port takes 10 to 12 s from beside Earth, however clumsily, because she settles by herself once low, slow and shut down (`port` in the tuning). It is the one place where something moves her that is neither engine nor gravity.
+- From the outer planets Earth stands within two degrees of the Sun and of its neighbours, so in the ring the port wins. To reach Venus from Neptune, go by way of Earth, or put the nose well to the side of it.
+- A planet behind the Sun, or behind the world she is beside, is not named. In orbit of Earth one can be gone for ten seconds or so, and then comes round.
+- `src/world/ledger.js` has `aboard` and `ashore`, by world: the best share and how many passes. Selling can read `ashore`; it does not yet know what has been paid for.
+- Events: `port` every time she settles, `home` only when she has been away. `ship.mend` fills and mends; `refit` is only for a new hull.
+- In software rendering a frame low over any of them costs what the Sirius dive does (290 to 320 ms, against 302). Not measured on a real graphics card.
+
 **Found while building 13, for the playtest**
 - The question to settle by feel: should the stick stay (now) or spring back (menu)? Full turn, then hands off: staying, a click stops her within 12°; springing back, she runs on 22° in 1.5 s. Before, it was 57° in 4.5 s.
 - `flight.sideGrip` bends her course after her nose near planets: 4 s for a right angle, not 10, and she loses less speed than before. It is off on the fall to a star, which is as it was. Whether stars should have it too is a question for whoever flies.
@@ -32,8 +46,8 @@ Third stretch, from the new vision (2026-12-30):
 - Gears became one drive: engaged, the throttle picks a speed by ratios, 0.1 to 75 solar radii a second; let go, she stops in about a second beside whatever is near. True distances work: Sun to Saturn is 44 to 70 s, depending on nerve. No squeezing was needed.
 - Beside a world all lengths are in its radii (`flight.beside`), so the handling that was tuned for stars is the same there. `flight.fromStar` is where she is whatever she is beside.
 - Scripted passes, over 30 years of ring tilts: wide (1.5 radii up) fills about 10 in a hundred of the film and is never lost; low 23, lost about one time in ten; bold 40, lost about half the time, nearly always to the rings. Nobody human has flown it. If the rings kill too readily, the number is `world.ice`, and it is touchy: making one crossing of the B ring certain death, instead of 1% of a hull left, took low passes from 3 lost in 40 to 17; for how much height matters, `world.recordFrom`. Flown level and low, Saturn's edge is in the glass about 40% of the time, as at Sirius: the nose has to dip to see it.
-- To add a world: its shape in `src/world/world-facts.js`, its paints in `src/space/planet.js`. The painter's bands are Saturn's own; a rocky world needs another. Earth is not there yet, and Saturn's globe turns too slowly to see, so it is still.
-- The way back to the Sun is F again, or a jump to a star. H does nothing while still in the solar system.
+- To add a world: its shape in `src/world/world-facts.js`, its paints in `src/space/planet.js`. Since 14 there is a painter for each kind.
+- H does nothing while still in the solar system: the way back to Earth is F.
 - Old saves load, and find Saturn there.
 
 **Found while building 07, for 08 and 09**

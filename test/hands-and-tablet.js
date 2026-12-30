@@ -6,6 +6,7 @@ import { Guide } from '../src/guide.js';
 import { Ship } from '../src/ship/ship.js';
 import { Sound } from '../src/sound.js';
 import { Flight } from '../src/world/flight.js';
+import { swing } from '../src/world/near-star.js';
 import { tuning } from '../src/tuning.js';
 import { arrive, dive, GOOD, GREEDY, obey, pass } from './pilots.js';
 
@@ -342,6 +343,14 @@ export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
     const all = [...flight.systems.values()].filter((s) => s.id !== 'sun');
     for (const s of all) { for (const touch of [false, true]) ok(asked(touch, s.id).id === 'turn', 'should ask for a turn'); asked(false, s.id, { phase: 'jumping', trip: { from: flight.systems.get('sun'), to: s } }); }
     for (const touch of [false, true]) for (const raised of [false, true]) ok(asked(touch, null, {}, raised).id === 'pick', 'should ask for a star');
+    // And everything it says among the planets: at each of them, coming, passing, too low and leaving; and about the port.
+    for (const touch of [false, true]) for (const { id } of flight.worlds) {
+      const x = new Flight({ ship: new Ship({ seed: 2 }), stars, seed: 2 }), g = new Guide({ ship: x.ship, flight: x, touch }), w = x.worlds.find((k) => k.id === id), say = (want, more, took = false) => { Object.assign(x, more); g.took = took; const card = g.step(0); ok(card.id === want, `${id} should say '${want}': ${card.id}`); seen.set(card.title + card.text, card); };
+      const film = { id, frames: [], taking: 0, low: false, height: 9, depth: 0, closing: 0 }, here = { crossing: null, beside: w, pass: film, away: true, port: false, at: [0, 9, 0], velocity: [0, 0, 0] }, by = id === 'earth' ? 'berth' : 'slip';
+      say('cross', { crossing: 'on', beside: null, bound: w }); say(by, here); say(by, { ...here, pass: { ...film, height: 1 } }); say('leave', { ...here, pass: { ...film, height: 0.05, depth: 0.9, closing: 1 } });
+      if (id !== 'earth') say('away', here, true); else { x.ship.state.hull = 0.5; x.ship.step(1 / 120); say('port', { ...here, port: true }); x.ship.state.fuel = 0.01; x.ship.step(1 / 120); say('earth', { crossing: null, beside: null, pass: null, port: false, bound: null, skim: { height: 400, depth: 0, closing: 0 } }); }
+      if (id !== 'earth') { const y = new Flight({ ship: new Ship({ seed: 2 }), stars, seed: 2 }), h = new Guide({ ship: y.ship, flight: y, touch }); y.bound = y.worlds.find((k) => k.id === id); y.heading = swing([0, 0, -1], y.toWorld(y.bound).direction); const card = h.step(0); ok(card.id === 'ahead', `${id} ahead: ${card.id}`); seen.set(card.title + card.text, card); h.state.trips = 2; y.heading = swing([0, 0, -1], y.toWorld(y.bound).direction.map((v) => -v)); const next = h.step(0); ok(next.id === 'pick', next.id); seen.set(next.title + next.text, next); }
+    }
     const [W, H] = tablet.read().size, foot = tablet.read().foot;
     let fullest = 0, tightest = '';
     for (const raised of [false, true]) for (const card of seen.values()) {

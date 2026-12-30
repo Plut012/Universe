@@ -55,6 +55,9 @@ The cabin of `#cabin`, in the same five states, with the outside of `#space` beh
 ## Flying (`#fly`)
 The real game, coming out of a jump at Sirius, Barnard's Star, Alpha Centauri, UV Ceti or the Sun, with room in the tank. Nothing in it is saved. Press "Hold the mouse" to fly with it as a stick; Esc lets go. T raises the tablet. **Notice:** does the half minute of falling feel long enough to choose in, and does it frighten you? Keep the nose a ring's width off the star's edge: does she swing round it like something heavy? Then nearer, or slower: do you know when you are too low? Go in too deep once, on purpose.
 
+## The pass (`#pass`)
+The real game, beside whichever of the nine worlds you pick, just let go of the crossing drive. "Again" puts you back. Earth is there too, to practise making port. **Notice:** do you want to go round again, and would you know each world without its name?
+
 ## The page
 - One quiet strip switches between the three, gives the one line to notice, and offers restart. It stays out of the way, can be hidden, and is plainly not part of the ship.
 - Each exhibit has its own link (`#long-wave`, `#star-sight`, `#prism`) and is one entry in a list.

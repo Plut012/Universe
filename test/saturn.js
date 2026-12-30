@@ -8,16 +8,19 @@ import { Ship } from '../src/ship/ship.js';
 import { Flight, FRAMES, worth } from '../src/world/flight.js';
 import { cross, dot, plus, size, swing, times, unit } from '../src/world/near-star.js';
 import { heightOver, placeOnOrbit, ringCrossed } from '../src/world/worlds.js';
-import { crossTo, flyBy, pass, steer } from './pilots.js';
+import { crossTo, flyBy, pass, steer, sunward } from './pilots.js';
 
 const f = (v, n = 2) => v.toFixed(n), DAY = today(new Date(Date.UTC(2026, 11, 30)));
+
+/** Saturn, among the worlds of a flight or of what it shows. */
+const the = (of) => of.worlds.find((w) => w.id === 'saturn');
 
 export async function saturnTests({ test, ok, near, stars, stage, run }) {
   const fresh = (seed = 3) => new Flight({ ship: new Ship({ seed }), stars, seed, day: DAY });
   const there = (seed) => { const flight = fresh(seed); ok(crossTo(flight, 'saturn') !== null, 'she got there'); return flight; };
 
   await test('Saturn is where it truly is today, and leans as it truly leans', () => {
-    const [saturn] = fresh().worlds, AU = 149597870.7 / 695700;
+    const saturn = the(fresh()), AU = 149597870.7 / 695700;
     // From JPL's ephemeris by way of astropy 7, 30 December 2026, Saturn from the Sun, in this project's axes.
     const want = [9.12359, 0.52807, -2.2306];
     ok(size(plus(times(saturn.at, 1 / AU), want, -1)) < 0.04, `at ${times(saturn.at, 1 / AU).map((v) => f(v, 3))}, wanted ${want}`);
@@ -31,7 +34,7 @@ export async function saturnTests({ test, ok, near, stars, stage, run }) {
   });
 
   await test('Rings: solid ice where it is thick, nothing in the gap Cassini flew through, more of it on a slant', () => {
-    const { facts } = fresh().worlds[0], out = unit(cross(facts.pole, [1, 0, 0])), KM = 58232;
+    const { facts } = the(fresh()), out = unit(cross(facts.pole, [1, 0, 0])), KM = 58232;
     const through = (km, lean = 0) => { const at = times(out, km / KM), way = unit(plus(facts.pole, out, lean)); return ringCrossed(facts, plus(at, way, -0.001), plus(at, way, 0.001)); };
     ok(through(64000) === null && through(150000) === null, 'inside the rings and beyond them there is nothing');
     ok(through(100000).ring === 'B' && through(100000).thick > 1 && through(80000).thick < 0.3 && through(133500).thick === 0, 'B thick, C thin, Encke empty');
@@ -53,7 +56,7 @@ export async function saturnTests({ test, ok, near, stars, stage, run }) {
 
   await test('Nothing slows her for a planet: flat out she goes into Saturn, or straight by it', () => {
     const flat = (aside, back = 600) => {
-      const flight = fresh(), [saturn] = flight.worlds, way = unit(plus(saturn.at, flight.at, -1)), side = unit(cross(way, [0, 1, 0]));
+      const flight = sunward(fresh()), saturn = the(flight), way = unit(plus(saturn.at, flight.at, -1)), side = unit(cross(way, [0, 1, 0]));
       Object.assign(flight, { at: plus(plus(saturn.at, way, -back), side, aside * saturn.radius), velocity: times(way, 1), heading: swing([0, 0, -1], way), skim: { height: 1e3, depth: 0, closing: 0 }, crossing: null });
       ok(flight.cross(true) === null, 'the drive takes'); flight.ship.controls.throttle = 1; 
       let fastest = 0, beside = 1e9; const least = { d: 1e9 };
@@ -69,13 +72,13 @@ export async function saturnTests({ test, ok, near, stars, stage, run }) {
   });
 
   await test('The crossing drive will not start beside a star, nor where there is nowhere to go, and is no way out of a dive', () => {
-    const flight = fresh();
+    const flight = sunward(fresh());
     Object.assign(flight, { at: [0, 2.5, 0], velocity: [0, 0, 0] }); flight.step(1 / 60);
     ok(flight.cross(true) === 'deep' && !flight.crossing, 'deep');
     const away = fresh(); away.worlds = [];
     ok(away.cross(true) === 'nowhere', 'nowhere');
     const back = there(); ok(back.cross(true) === null && back.crossing === 'on' && !back.beside, 'and from Saturn it starts');
-    near(size(back.at), size(back.worlds[0].at), 3, 'from where she was');
+    near(size(back.at), size(the(back).at), 3, 'from where she was');
   });
 
   await test('Passes: wide is safe and poor, low is rich and costs hull, careless is the end of her', () => {
@@ -117,7 +120,7 @@ export async function saturnTests({ test, ok, near, stars, stage, run }) {
     const log = flyBy(flight, { height: 0.3 });
     ok(heard.length === 1 && Math.abs(heard[0] - log.share) < 0.02 && worth(flight.pass) === 0, `told once: ${heard.map((v) => f(v))}`);
     const lost = there(); flyBy(lost, { height: 0.3, away: 1 }); lost.ship.destroy('hull'); pass(lost, () => lost.phase === 'cruise');
-    ok(!lost.pass && !lost.beside && lost.system.id === 'sun' && size(lost.at) < 30, 'destroyed, she wakes at home with nothing');
+    ok(!lost.pass.frames.length && lost.beside.id === 'earth' && lost.port, 'destroyed, she wakes at Earth with nothing');
   });
 
   await test('The same hands give the same pass, and one put away in the middle goes on exactly as it was', () => {
@@ -133,9 +136,9 @@ export async function saturnTests({ test, ok, near, stars, stage, run }) {
       ok(end(copy) === end(flight), 'and goes on the same');
     }
     // One saved before there were planets.
-    const old = fresh(5).save(); for (const k of ['day', 'crossing', 'beside', 'dropTo', 'pass']) delete old[k];
+    const old = sunward(fresh(5)).save(); for (const k of ['day', 'crossing', 'beside', 'dropTo', 'pass']) delete old[k];
     const woken = Flight.load(old, { ship: new Ship({ seed: 5 }), stars });
-    ok(!woken.beside && !woken.crossing && woken.worlds.length === 1, 'an old game loads, and finds Saturn there');
+    ok(!woken.beside && !woken.crossing && the(woken), 'an old game loads, and finds Saturn there');
   });
 
   // The nose level, the edge is 37 degrees down at a quarter of a radius up, and the glass ends 24 under the nose: a player who wants to see it dips the nose, which this script never does for the view.
@@ -143,31 +146,31 @@ export async function saturnTests({ test, ok, near, stars, stage, run }) {
     let low = 0, seen = 0;
     for (let i = 0; i < 8; i++) { const flight = new Flight({ ship: new Ship({ seed: i }), stars, seed: i, day: DAY + i * 540 }); crossTo(flight, 'saturn'); flyBy(flight, { height: 0.25, throttle: 0.5, watch: (flight) => {
       if (flight.pass.height > 1.5) return;
-      const view = seatView(flight.view), w = view.worlds[0], to = fromSeat(w.direction, view), edge = Math.asin(Math.min(1, 1 / w.distance));
+      const view = seatView(flight.view), w = the(view), to = fromSeat(w.direction, view), edge = Math.asin(Math.min(1, 1 / w.distance));
       const u = unit(cross(to, Math.abs(to[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), v = cross(to, u);
       low++;
       for (let i = 0; i < 90; i++) { const a = (i / 45) * Math.PI; if (glassShows(plus(times(to, Math.cos(edge)), plus(times(u, Math.cos(a)), v, Math.sin(a)), Math.sin(edge)))) { seen++; break; } }
     } }); }
     ok(seen / low > 0.2, `in the glass ${f((100 * seen) / low, 0)}% of the time`);
     const flight = there(); flight.ship.state.fuel = 0.00001; pass(flight, () => flight.phase === 'towed', () => { flight.ship.controls.throttle = 1; }, 10);
-    pass(flight, () => flight.phase === 'cruise'); ok(size(flight.at) < 30 && !flight.beside, 'out of fuel, she is towed to the Sun');
+    pass(flight, () => flight.phase === 'cruise'); ok(flight.beside.id === 'earth' && flight.port, 'out of fuel, she is towed to Earth');
     return `in the glass ${f((100 * seen) / low, 0)}% of ${f(low / 30, 0)} s below one and a half radii`;
   });
 
   await test('In the cabin: F and the switch work the crossing drive, it refuses with a red lamp, the hoop shuts as Saturn nears, and the film shows its frames', () => {
-    const cabin = stage.enter((s) => game(s, { keep: false, seed: 5 })) ?? stage.cockpit, { flight } = cabin, key = (type, k) => document.body.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true }));
+    const cabin = stage.enter((s) => game(s, { keep: false, seed: 5 })) ?? stage.cockpit, flight = sunward(cabin.flight), key = (type, k) => document.body.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true }));
     const press = () => { key('keydown', 'f'); run(0.1); key('keyup', 'f'); run(0.4); };
-    const face = () => { const to = flight.toWorld(flight.worlds[0]).direction; Object.assign(flight, { heading: swing([0, 0, -1], to), turning: [0, 0, 0] }); };
+    const face = () => { const to = flight.toWorld(the(flight)).direction; Object.assign(flight, { heading: swing([0, 0, -1], to), turning: [0, 0, 0] }); };
     face(); run(0.5);
     const said = cabin.sight.read(); ok(said.mark && said.called === 'SATURN' && said.hoop === null, 'Saturn is pointed out');
     ok(cabin.guide.step(0).id === 'ahead', `and the tablet says so: ${cabin.guide.step(0).id}`);
     press(); ok(flight.crossing === 'on' && cabin.state().crossing.state === 1 && cabin.state().crossing.lamp > 0.4, 'on');
     flight.ship.controls.throttle = 1; face(); run(5);
     const open = cabin.sight.read().hoop; ok(open === 1, `far off the hoop is whole: ${open}`);
-    pass(flight, () => flight.toWorld(flight.worlds[0]).seconds < 4, face, 60); run(0.02);
+    pass(flight, () => flight.toWorld(the(flight)).seconds < 4, face, 60); run(0.02);
     ok(cabin.sight.read().hoop < 0.5, `and shuts: ${cabin.sight.read().hoop}`);
     press(); run(2.5); ok(!flight.crossing && cabin.state().crossing.state === 0, 'off');
-    const [saturn] = flight.worlds, { pole } = saturn.facts, up = unit(cross(pole, [1, 0, 0]));
+    const saturn = the(flight), { pole } = saturn.facts, up = unit(cross(pole, [1, 0, 0]));
     Object.assign(flight, { beside: saturn, crossing: null, pass: { id: 'saturn', frames: [], taking: 0, low: false, height: 9, depth: 0, closing: 0 }, at: times(unit(plus(up, pole, 0.4)), 1.4), velocity: times(cross(pole, up), 0.6), phase: 'cruise' });
     run(1); ok(cabin.sight.read().film >= 1, `frames shown: ${cabin.sight.read().film}`);
     Object.assign(flight, { beside: null, pass: null, at: [0, 2, 0], velocity: [0, 0, 0] }); run(0.1);

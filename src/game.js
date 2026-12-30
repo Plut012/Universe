@@ -8,6 +8,7 @@ import { seatView } from './cabin/seat.js';
 import { makeSpace } from './space/space.js';
 import { Ship } from './ship/ship.js';
 import { Flight } from './world/flight.js';
+import { Ledger } from './world/ledger.js';
 import { Guide } from './guide.js';
 import { HABITS, Pilot } from './pilot.js';
 import { Aboard } from './aboard.js';
@@ -16,7 +17,7 @@ import { forget, recall, remember } from './keep.js';
 import { Pause } from './pause.js';
 import { tuning } from './tuning.js';
 
-const HOME_PORT = { name: 'Sun', ly: 0, note: 'home port' };
+const HOME_PORT = { name: 'Earth', ly: 0, note: 'home port' };
 
 /** A new ship and flight, or the ones that were saved. */
 export function begin(stars, saved, seed) {
@@ -24,23 +25,23 @@ export function begin(stars, saved, seed) {
   if (saved) try {
     const ship = Ship.load(saved.ship), flight = Flight.load(saved.flight, { ship, stars, day: dayNow() });
     if (![...flight.at, ...flight.heading, ship.readings.fuel, ship.readings.core].every(Number.isFinite)) throw new Error('not numbers');
-    return { ship, flight, log: saved.log, guide: new Guide({ ship, flight, touch, state: saved.guide }), resumed: true };
+    return { ship, flight, ledger: new Ledger({ flight, saved: saved.ledger }), log: saved.log, guide: new Guide({ ship, flight, touch, state: saved.guide }), resumed: true };
   } catch (error) { console.warn(`The saved game could not be read, so this is a new one: ${error.message}`); }
   const ship = new Ship({ seed });
   ship.controls.cooling = true; // left on by whoever parked her, as anyone would
   const flight = new Flight({ ship, stars, seed, day: dayNow() }); // the planets are where they are today
-  return { ship, flight, log: [{ ...HOME_PORT }], guide: new Guide({ ship, flight, touch }), resumed: false };
+  return { ship, flight, ledger: new Ledger({ flight }), log: [{ ...HOME_PORT }], guide: new Guide({ ship, flight, touch }), resumed: false };
 }
 
 /** Everything worth keeping, as plain data. */
-export const packed = ({ ship, flight, log, guide }, habits) => ({ version: 1, ship: ship.save(), flight: flight.save(), log, guide: guide.save(), habits: { ...habits } });
+export const packed = ({ ship, flight, ledger, log, guide }, habits) => ({ version: 1, ship: ship.save(), flight: flight.save(), ledger: ledger?.save(), log, guide: guide.save(), habits: { ...habits } });
 
 /**
  * The game as something to put on a stage. `habits` (see HABITS in src/pilot.js) outlive a new start.
  * `keep` is false for tests that must not touch what the browser remembers.
  */
 export function game(stage, { saved = null, habits: own = {}, keep = true, seed = 1 + Math.floor(Math.random() * 1e9) } = {}) {
-  const habits = Object.assign(own, { ...HABITS, ...own }), world = begin(stage.stars, saved, seed), { ship, flight, guide, log } = world;
+  const habits = Object.assign(own, { ...HABITS, ...own }), world = begin(stage.stars, saved, seed), { ship, flight, ledger, guide, log } = world;
   const pilot = new Pilot({ ship, habits }), space = makeSpace(stage.renderer, stage.stars);
   const save = () => { if (keep) remember(packed(world, habits)); };
   const sound = { get on() { return habits.sound; }, set(on) { habits.sound = on; stage.sound.setOn(on); save(); } };
@@ -53,7 +54,7 @@ export function game(stage, { saved = null, habits: own = {}, keep = true, seed 
   const hidden = () => { if (document.hidden) save(); stage.sound.hold('hidden', document.hidden); };
   for (const type of WAKING) addEventListener(type, wake, true);
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', hidden);
-  const off = [flight.on('departed', save), flight.on('arrived', save), flight.on('home', save)];
+  const off = [flight.on('departed', save), flight.on('arrived', save), flight.on('port', save)];
 
   // The end of her: white, then dark, and home comes up out of it. Nothing of it is drawn unless it is happening.
   const veil = Object.assign(document.createElement('div'), { className: 'veil', hidden: true });
@@ -93,9 +94,9 @@ export function game(stage, { saved = null, habits: own = {}, keep = true, seed 
     for (const type of WAKING) removeEventListener(type, wake, true);
     removeEventListener('pagehide', save); document.removeEventListener('visibilitychange', hidden);
     for (const f of off) f();
-    noise.dispose(); guide.dispose(); pilot.dispose(); dispose();
+    noise.dispose(); guide.dispose(); ledger.dispose(); pilot.dispose(); dispose();
   };
-  return Object.assign(cabin, { world, ship, flight, guide, pilot, habits, noise, save, start: () => { keep = false; forget(); } });
+  return Object.assign(cabin, { world, ship, flight, ledger, guide, pilot, habits, noise, save, start: () => { keep = false; forget(); } });
 }
 
 /** Opens the game in a page: `holder` gets the canvas, `sign` is shown while it is paused, as it is to begin with. Returns { stage, habits, pause, aboard, startOver }. */

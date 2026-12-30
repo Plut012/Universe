@@ -15,7 +15,7 @@ import { Flight } from '../src/world/flight.js';
 import { bands, conditions, cross, dot, plus, size, times, turned, unit } from '../src/world/near-star.js';
 import { tuning } from '../src/tuning.js';
 import { falling } from './living-ship.js';
-import { arrive, dive, GOOD, GREEDY, Hands, jumpTo, obey, pass, steer } from './pilots.js';
+import { arrive, dive, GOOD, GREEDY, Hands, jumpTo, obey, pass, steer, sunward } from './pilots.js';
 
 const RAD = Math.PI / 180, f = (v, n = 2) => v.toFixed(n);
 
@@ -361,7 +361,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
   }
 
   for (const [how, star, said] of [['keys', 'sirius', 'by keys alone'], ['mouse', 'alpha-centauri', 'by the held mouse, with keys for the switches'], ['touch', 'barnards-star', 'by touch alone']]) {
-    await test(`A stranger who only reads the tablet goes from the Sun to a star, skims it and comes home, ${said}`, () => {
+    await test(`A stranger who only reads the tablet goes from Earth to a star, skims it and comes home, ${said}`, () => {
       const c = seat(), heard = [], held = [];
       for (const e of ['destroyed', 'scorched']) c.ship.on(e, () => heard.push(e));
       const down = stage.hands.down.bind(stage.hands); stage.hands.down = (e) => { down(e); if (stage.hands.held.size) held.push(1); };
@@ -375,7 +375,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       for (const id of ['pick', 'turn', 'charge', 'pull', 'approach', 'skim', 'home']) ok(told.find((s) => s.id === id).offered, `'${id}' was new to them, and was not offered`);
       ok(told.some((s) => !s.offered && ['turn', 'charge', 'pull'].includes(s.id)), `done once on the way out, turning, charging and pulling should not be pressed on them again on the way home: ${JSON.stringify(told.map((s) => [s.id, s.offered]))}`);
       ok(!heard.includes('destroyed') && most > least + 0.05, `destroyed, or no fuel: ${heard}, ${f(least)} to ${f(most)}`);
-      ok(c.log.map((e) => e.name).join() === `Sun,${c.flight.systems.get(star).name},Sun`, `the log: ${c.log.map((e) => e.name)}`);
+      ok(c.log.map((e) => e.name).join() === `Earth,${c.flight.systems.get(star).name},Earth`, `the log: ${c.log.map((e) => e.name)}`);
       ok(how !== 'mouse' || !held.length, 'with the mouse held, nothing should have been pressed');
       return `${f(seconds, 0)} s, filled to ${f(most)}, hull ${f(c.ship.readings.hull)} at home. ${told.map((s) => s.title).join(' / ')}`;
     });
@@ -383,7 +383,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
 
   await test('A returning player flies the whole trip without the tablet saying a word, and raises it once, to choose the star', () => {
     const c = seat(), { tablet } = c, seen = [];
-    Object.assign(c.guide.state, { trips: 3, done: Object.fromEntries(['pick', 'turn', 'charge', 'hold', 'pull', 'jump', 'approach', 'skim', 'ease', 'leave', 'full', 'hot', 'out', 'cool', 'home', 'flare'].map((id) => [id, true])) });
+    Object.assign(c.guide.state, { trips: 3, done: Object.fromEntries(['pick', 'turn', 'charge', 'hold', 'pull', 'jump', 'approach', 'skim', 'ease', 'leave', 'full', 'hot', 'out', 'cool', 'home', 'flare', 'port'].map((id) => [id, true])) });
     let raises = 0; const raise = tablet.raise; tablet.raise = (on) => { if (on && !tablet.up) raises++; raise(on); };
     const update = tablet.update; tablet.update = (dt, s) => { const m = update(dt, s), now = tablet.read(); if (now.offered) seen.push(now.offered.id); return m; };
     run(1);
@@ -533,7 +533,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
   });
 
   await test('The sight: ring on the nose, diamond on the target when the glass shows it, an arrow the right way when it does not', () => {
-    const c = seat(), { flight } = c, read = () => c.sight.read();
+    const c = seat(), flight = sunward(c.flight), read = () => c.sight.read();
     flight.choose('sirius'); run(0.2);
     const way = () => { const [x, y, z, w] = flight.heading; return turned(flight.view.aim, [-x, -y, -z, w]); };
     const turnTo = (deg) => { const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(...flight.view.aim), new THREE.Vector3(0, 1, 0))); flight.heading = q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -deg * RAD)).toArray(); flight.turning = [0, 0, 0]; run(1 / 60); };

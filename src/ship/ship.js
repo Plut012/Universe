@@ -195,7 +195,17 @@ export class Ship {
     this.#read();
   }
 
-  /** Flight: home. Fuelled, mended and cool, with every part still fitted. */
+  /** Flight: in port. She fills, mends and cools over a few seconds, all together, so that it can be watched. */
+  mend(dt) {
+    const s = this.state, t = tuning.port, up = dt / t.mendSeconds;
+    if (s.destroyed) return;
+    for (const k of ['hull', 'fuel', 'battery']) s[k] = Math.min(1, s[k] + up);
+    for (const k of ['skin', 'frame', 'core']) if (s[k] > NEW[k]) s[k] = towards(s[k], NEW[k], dt, t.mendSeconds / 4);
+    s.hurtFrom = s.hull;
+    this.#read();
+  }
+
+  /** Flight: woken after the end of her. As new, with every part still fitted. */
   refit() {
     Object.assign(this.state, structuredClone(NEW), { time: this.state.time });
     Object.assign(this.controls, { throttle: 0, brake: 0, charge: false });

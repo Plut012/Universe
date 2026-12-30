@@ -15,9 +15,10 @@ One click steps aboard: full screen, the mouse held, sound on. Esc lets go and p
 - **The dash:** seven instruments, with caution lights over them that are dark unless something is up. In the middle SPEED (thick: how fast; thin: what you asked; crossing, it counts seconds to go), the ball (pale is sky, brown is what is below) and HEIGHT (thin: where you will be in three seconds; amber mark: gas; red mark: death). Outside them HEAT (thick inside her, thin her skin), HULL, FUEL (brass mark: enough to get home) and POWER. Three lights by the lever come on as she has a course, points along it and is charged.
 - **Touch:** drag on the glass to steer, down for nose up. Press or drag anything else: the brass lens on the dash is the tablet, the brass pointers on the posts turn your head. The throttle held hard down brakes.
 - **She has momentum.** Shut the throttle and she coasts for ever. Open, her course comes round after her nose, late near planets and very late falling to a star; the small winged dot on the glass is where she is truly going.
-- **Near a star:** keep the nose a little off its edge with the engine on, and she swings round it. Nearer the edge, or slower, is deeper: more fuel, more heat, and at last a depth that kills in about three seconds. Nothing will stop you. Destroyed, you wake at home, whole, without that trip.
-- **To Saturn:** at home, put the nose on SATURN and press F (or the switch by the throttle). The throttle now sets a speed from a crawl to Saturn in half a minute. The hoop round its diamond is how long you have; ease the throttle to keep it open, and press F again as it shuts. Nothing stops you if you don't.
-- **The pass:** the recorders run by themselves close over Saturn, a bead of light round the ring for each patch of ground, brighter for lower, slower and steadier. Rings are ice: thick ones destroy her, thin ones hurt. The gap between the rings and the clouds is clear.
+- **Near a star:** keep the nose a little off its edge with the engine on, and she swings round it. Nearer the edge, or slower, is deeper: more fuel, more heat, and at last a depth that kills in about three seconds. Nothing will stop you. Destroyed, you wake at Earth, whole, without that trip.
+- **To a planet:** the glass names the one your nose is nearest. Put it in the ring and press F (or the switch by the throttle). The throttle now sets a speed, from a crawl beside that world to being there in half a minute. The hoop round its diamond is how long you have; ease the throttle to keep it open, and press F again as it shuts. Nothing stops you if you don't. If she will not start, the world below you is in the way.
+- **The pass:** the recorders run by themselves close over a world, a bead of light round the ring for each patch of ground, brighter for lower, slower and steadier. Venus and the giants have deep air, with fuel in it; Mercury, Mars and Pluto have none to warn you of the ground. Saturn's rings are ice: thick ones destroy her, thin ones hurt, and the gap between the rings and the clouds is clear. The other giants' rings are threads and dust.
+- **Port is Earth.** You begin there, and the jump home, a tow and waking after the worst all end there. From another planet, cross to it, go in low, shut the throttle and brake: she settles into a circle by herself. There, and nowhere else, she fills and mends, and what you have recorded goes ashore. Until then it is lost if she is.
 - **Menu**, top right while paused: the keys, which way up the mouse and the arrows are, roll on the mouse as in Elite, start over, and the feel numbers. The game keeps itself in the browser.
 
 - `docs/vision.md`: what this is
@@ -32,7 +33,7 @@ One click steps aboard: full screen, the mouse held, sound on. Esc lets go and p
 - `src/stage.js`: the seat. One renderer, one loop, the pilot's head. `stage.enter(cockpit)` swaps what is in front of it.
 - `src/sky/`: the arithmetic of the sky, the catalogue, and how it is painted.
 - `src/ship/`: the ship as a simulation: heat, power, fuel and hull, with its parts as data. No graphics.
-- `src/world/`: stars as places. Their facts with sources, the systems, space near a star, and flight between them. No graphics either.
+- `src/world/`: stars and planets as places. Their facts with sources, the systems, space near a star or a world, flight between them, and the ledger of what she has recorded (`ledger.js`). No graphics either.
 - `src/controls/`: knob, lever, switch, key, needle, lamp and counter, with their physics. `hands.js` joins them to mouse, touch and keyboard.
 - `src/look/`: flat paint, ink outlines, shapes and lettering.
 - `src/cabin/`: the room you sit in. `shell.js` is the canopy and where the dash's lip is, `forward.js` the dash, `tablet.js` the tablet and its chart, `seat.js` how the seat lies to the nose, `sight.js` the ring on the glass.
@@ -45,5 +46,6 @@ There is no build step. Any static file server will do.
 - Stars: HYG 4.4 by David Nash, CC BY-SA 4.0, https://codeberg.org/astronexus/hyg. `data/` is a packed subset made by `tools/bake_sky.py`, under the same licence.
 - Planets and moons: Open Exoplanet Catalogue, MIT, in `data/sources/oec/` with its licence. `data/worlds.json` is made from it by `tools/worlds.py`.
 - three.js 0.188.0, MIT, in `vendor/three/`.
-- Saturn's shape, rings and moons' brightness: NASA's planetary fact sheets, cited in `src/world/world-facts.js`.
+- The planets' shapes, air, rings and moons' brightness: NASA's planetary fact sheets, and how they turn: the IAU's reports, both cited in `src/world/world-facts.js`.
+- The faces in `data/faces/`, made by `tools/bake_faces.py`: Earth from Natural Earth 5, public domain; Mars from NASA's Viking colour map, free and without copyright, github.com/nasa/NASA-3D-Resources; Mercury and Pluto drawn from the places in the IAU/USGS Gazetteer of Planetary Nomenclature (`data/sources/craters.json`), public domain.
 - Fonts from Google Fonts, SIL Open Font License, in `vendor/fonts/` with their licences: Jost, Grand Hotel, Courier Prime, Barlow Condensed, Saira Stencil One, Federo.

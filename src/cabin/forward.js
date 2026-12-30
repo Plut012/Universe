@@ -207,7 +207,7 @@ export function buildForward(env) {
       shown.down = !!down; shown.height = down?.height ?? null;
       height.needles[1].update(dt, down ? heightAt(down.height) + s.tremble(7) * 0.3 : 1);
       height.needles[0].update(dt, down ? heightAt(down.height - down.closing * 3) : 1);
-      gasBug.arm.visible = killBug.arm.visible = !!down;
+      gasBug.arm.visible = down?.top > 0; killBug.arm.visible = !!down;
       if (down) { gasBug.update(dt, heightAt(down.top)); killBug.update(dt, heightAt(down.kill)); }
       if (down) {
         // The pole of the globe is up. Nose up, more sky comes round to the front, as it does in the window.
@@ -232,7 +232,8 @@ export function buildForward(env) {
       // What is outside: too deep, ice in the way, a flare coming, and the recorders at work.
       const depth = cruising ? flight.pass?.depth ?? flight.skim.depth : 0, ice = cruising ? flight.iceAhead : null, flare = cruising ? flight.flare : 0;
       const say = (l, bad, watch) => lampTo(l, dt, bad ? beat : watch ? steady : 0, bad ? RED : C.amber);
-      say(lights.low, depth > 0.8, depth > 0.55); say(lights.ice, ice?.seconds < 2.5, ice?.seconds < 6); say(lights.flare, flare > 0.3, flare > 0);
+      const ground = down?.kill === 0 && down.closing > 0 ? down.height / down.closing : Infinity; // no air to be deep in: seconds to the ground
+      say(lights.low, depth > 0.8 || ground < 2, depth > 0.55 || ground < 4); say(lights.ice, ice?.seconds < 2.5, ice?.seconds < 6); say(lights.flare, flare > 0.3, flare > 0);
       lampTo(lights.rec, dt, flight.pass?.taking > 0.03 ? (0.4 + 0.6 * flight.pass.taking) * s.power : 0, C.lit);
       warnLight(worst === 2 ? 0.5 + 0.4 * s.pulse : worst === 1 ? 0.3 : 0);
       warnTint.set(worst === 2 ? '#ff4a30' : C.amber);

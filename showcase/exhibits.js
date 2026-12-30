@@ -5,7 +5,7 @@ import { prism } from '../src/cockpits/prism.js';
 import { spaceBench } from './space-exhibit.js';
 import { cabinExhibit, chartExhibit, shipExhibit } from './cabin-exhibit.js';
 import { flyExhibit } from './fly-exhibit.js';
-import { saturnExhibit } from './saturn-exhibit.js';
+import { passExhibit } from './pass-exhibit.js';
 
 export const exhibits = [
   { id: 'long-wave', title: 'Long Wave', make: longWave, notice: 'Notice: does turning the knob feel good with nothing else happening?' },
@@ -16,5 +16,5 @@ export const exhibits = [
   { id: 'chart', title: 'The tablet', make: chartExhibit, notice: 'Notice: is it faint enough to forget and plain enough to read? Which stars can you reach, at 5 light-years and at 16?' },
   { id: 'ship', title: 'The ship outside', make: shipExhibit, notice: 'Notice: the cabin with the painted outside behind the glass. Does the star light the cabin from where it truly is?' },
   { id: 'fly', title: 'Flying', make: flyExhibit, notice: 'Notice: is the fall long enough to choose in? Keep the nose a ring’s width off the star’s edge: does she swing round it like something heavy?' },
-  { id: 'saturn', title: 'The Saturn pass', make: saturnExhibit, notice: 'Notice: do you want to go round again? Over the poles you must stay wide of the rings, or go between them and the clouds.' },
+  { id: 'pass', title: 'The pass', make: passExhibit, notice: 'Notice: do you want to go round again? At Saturn, stay wide of the rings over the poles, or go between them and the clouds. Would you know each world without its name?' },
 ];

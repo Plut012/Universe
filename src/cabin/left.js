@@ -45,58 +45,55 @@ const SLOTS = [['drive-coil', 'DRIVE COIL'], ['fins', 'COOLING FINS'], ['gyro', 
 
 export function buildLeft({ look, P, stage, ship, flight }, on) {
   const { hands } = stage;
-  const desk = look.group({ on, at: [0, -2.58, -9.57], turn: [-0.44, 0, 0] });
+  const desk = look.group({ on, at: [-0.8, -2.58, -9.57], turn: [-0.44, 0, 0] }); // clear of the forward dash, where the bays meet
   look.mesh(S.slab(9.7, 3.6, 0.5, 0.1), P.umber, { on: desk, at: [0, -0.1, -0.5] });
   look.mesh(S.face(9.6, 3.5), look.paint('#ffffff', { gloss: 0.12, print: printed(9.6, 3.5, (pen, w, h) => walnut(pen, w, h, 12), { density: 90 }) }), { on: desk, at: [0, -0.1, 0.004], cast: false });
   const top = 0.12, W = 9.1, H = 2.5, cx = W / 2, cy = H / 2;
+  // Where each thing on the panel is, [x, y] from its middle, so that its lettering can be checked against it.
+  const AT = { skin: [-4.0, -0.1], core: [-3.25, -0.1], trend: [-2.6, -0.34], bus: [-1.52, 0.4], load: [-0.38, 0.4], draws: [[-1.72, -0.56], [-0.95, -0.56], [-0.18, -0.56]], fuel: [0.8, -0.1], wheel: [1.5, 0.35], hull: [2.62, 0.02], strain: [3.85, 0.02] };
   const word = (pen, text, x, y, how) => pen.text(text, cx + x, cy - y, { ...LABEL, weight: 700, size: 0.13, fill: C.ink, ...how });
   const panel = plate(look, desk, { w: W, h: H, at: [0, 0.05, 0], colour: C.cream, seed: 21, worn: 0.6, screws: P.brass, density: 170, art: (pen) => {
     // Three groups, ruled off, each with its heading.
     for (const x of [-2.25, 0.35, 1.95]) pen.line([[cx + x, 0.22], [cx + x, H - 0.22]], 0.014, '#b7a27a');
     word(pen, 'HEAT', -3.4, 1.07, { size: 0.16 }); word(pen, 'POWER', -0.95, 1.07, { size: 0.16 }); word(pen, 'FUEL', 1.15, 1.07, { size: 0.16 }); word(pen, 'HULL', 3.2, 1.07, { size: 0.16 });
-    word(pen, 'SKIN', -4.0, -1.12, { size: 0.11 }); word(pen, 'CORE', -3.25, -1.12, { size: 0.11 });
+    word(pen, 'SKIN', AT.skin[0], -1.14, { size: 0.11 }); word(pen, 'CORE', AT.core[0], -1.14, { size: 0.11 });
     // Heat soaks inward: the arrow between the two glasses says which way.
     pen.line([[cx - 3.76, cy - 0.78], [cx - 3.5, cy - 0.78]], 0.022, C.ink); pen.line([[cx - 3.57, cy - 0.84], [cx - 3.5, cy - 0.78], [cx - 3.57, cy - 0.72]], 0.022, C.ink);
-    word(pen, 'CORE', -2.6, 0.34, { size: 0.1 }); word(pen, 'TREND', -2.6, 0.2, { size: 0.1 });
-    word(pen, 'COOLING', -1.72, -0.31, { size: 0.1 }); word(pen, 'STEADY', -0.95, -0.31, { size: 0.1 }); word(pen, 'DRIVE', -0.18, -0.31, { size: 0.1 });
-    word(pen, 'DRAWING ON THE BUS', -0.95, -0.165, { size: 0.095 });
-    word(pen, 'FLOW IN', 1.5, -0.3, { size: 0.1 });
+    ['COOLING', 'STEADY', 'DRIVE'].forEach((text, i) => word(pen, text, AT.draws[i][0], -0.28, { size: 0.1 }));
   } });
 
   // --- Heat: skin and core on one scale, and which way the core is going ---------------------------
   const t = tuning.ship;
-  const skin = column(look, P, panel, { at: [-4.0, -0.1, top], h: 1.72, zones: [[0.85, 1, BAD]], colour: '#ff9a3c' });
-  const core = column(look, P, panel, { at: [-3.25, -0.1, top], h: 1.72, zones: [[t.heatWatch, t.heatBad, WATCH], [t.heatBad, 1, BAD]], colour: '#fff0c8' });
-  const trend = dial(look, P, panel, { at: [-2.6, -0.34, top], r: 0.34, needles: [{ length: 0.8, width: 0.05 }], print: dialFace(0.34, { marks: 2, draw: (pen) => {
+  const skin = column(look, P, panel, { at: [...AT.skin, top], h: 1.72, zones: [[0.85, 1, BAD]], colour: '#ff9a3c' });
+  const core = column(look, P, panel, { at: [...AT.core, top], h: 1.72, zones: [[t.heatWatch, t.heatBad, WATCH], [t.heatBad, 1, BAD]], colour: '#fff0c8' });
+  const trend = dial(look, P, panel, { at: [...AT.trend, top], r: 0.34, needles: [{ length: 0.8, width: 0.05 }], print: dialFace(0.34, { marks: 2, draw: (pen) => {
     pen.text('▼', -0.17, 0.17, { ...NUM, size: 0.13, fill: C.lit }); pen.text('▲', 0.17, 0.17, { ...NUM, size: 0.13, fill: '#ff8a4a' });
   } }) });
   let coreWas = ship.readings.core, climb = 0;
 
   // --- Power: the one bus, and who is on it --------------------------------------------------------
-  const bus = dial(look, P, panel, { at: [-1.52, 0.48, top], r: 0.42, print: dialFace(0.42, { label: 'BUS', zones: [[0, 0.38, BAD], [0.38, 0.6, WATCH]] }) });
-  const load = dial(look, P, panel, { at: [-0.38, 0.48, top], r: 0.42, print: dialFace(0.42, { label: 'LOAD', zones: [[0.75, 1, WATCH]] }) });
-  const draws = [-1.72, -0.95, -0.18].map((x) => jewel(look, P, panel, { at: [x, -0.5, top], size: 0.09 }));
-  const cooling = toggle(look, P, hands, panel, { at: [-1.72, -0.9, top], name: 'Cooling', start: ship.controls.cooling ? 1 : 0, words: ['off', 'on'], size: 0.8, onThrow: (v) => { ship.controls.cooling = !!v; } });
-  const stabiliser = toggle(look, P, hands, panel, { at: [-0.95, -0.9, top], name: 'Stabiliser', start: ship.controls.stabiliser ? 1 : 0, words: ['off', 'on'], size: 0.8, onThrow: (v) => { ship.controls.stabiliser = !!v; } });
+  const bus = dial(look, P, panel, { at: [...AT.bus, top], r: 0.42, print: dialFace(0.42, { label: 'BUS', zones: [[0, 0.38, BAD], [0.38, 0.6, WATCH]] }) });
+  const load = dial(look, P, panel, { at: [...AT.load, top], r: 0.42, print: dialFace(0.42, { label: 'LOAD', zones: [[0.75, 1, WATCH]] }) });
+  const draws = AT.draws.map((at) => jewel(look, P, panel, { at: [...at, top], size: 0.09 }));
+  const cooling = toggle(look, P, hands, panel, { at: [AT.draws[0][0], -0.95, top], name: 'Cooling', start: ship.controls.cooling ? 1 : 0, words: ['off', 'on'], size: 0.8, onThrow: (v) => { ship.controls.cooling = !!v; } });
+  const stabiliser = toggle(look, P, hands, panel, { at: [AT.draws[1][0], -0.95, top], name: 'Stabiliser', start: ship.controls.stabiliser ? 1 : 0, words: ['off', 'on'], size: 0.8, onThrow: (v) => { ship.controls.stabiliser = !!v; } });
 
   // --- Fuel: a sight glass, and a wheel that turns as it comes in ----------------------------------
-  const fuel = column(look, P, panel, { at: [0.8, -0.1, top], h: 1.72, w: 0.34, colour: '#e8a23a', ends: ['E', 'F'], zones: [[0, 0.06, BAD]] });
-  look.mesh(S.ring(0.36, 0.28, 0.12, 0.03, 36), P.brass, { on: panel, at: [1.5, 0.35, top] });
+  const fuel = column(look, P, panel, { at: [...AT.fuel, top], h: 1.72, w: 0.34, colour: '#e8a23a', ends: ['E', 'F'], zones: [[0, 0.06, BAD]] });
+  look.mesh(S.ring(0.36, 0.28, 0.12, 0.03, 36), P.brass, { on: panel, at: [...AT.wheel, top] });
   const wheel = look.mesh(S.discFace(0.285, 36), look.paint('#ffffff', { flat: 0.5, print: printed(0.57, 0.57, (pen) => {
     pen.fillStyle = C.glass; pen.fillRect(0, 0, 0.57, 0.57); pen.translate(0.285, 0.285);
     for (let i = 0; i < 6; i++) { pen.rotate(Math.PI / 3); pen.beginPath(); pen.moveTo(0.03, 0); pen.lineTo(0.25, -0.06); pen.lineTo(0.25, 0.06); pen.fillStyle = i % 2 ? C.amber : C.lit; pen.fill(); }
-  }, { density: 300 }) }), { on: panel, at: [1.5, 0.35, top + 0.02], cast: false });
+  }, { density: 300 }) }), { on: panel, at: [AT.wheel[0], AT.wheel[1], top + 0.02], cast: false });
 
   // --- Hull: what is left of it, and how hard it is being pulled ------------------------------------
-  const hull = dial(look, P, panel, { at: [2.62, 0.02, top], r: 0.5, print: dialFace(0.5, { label: 'SOUND', zones: [[0, 0.3, BAD], [0.3, 0.6, WATCH]], ends: ['0', ''] }) });
-  const strain = dial(look, P, panel, { at: [3.85, 0.02, top], r: 0.5, needles: [{ speed: 16 }], print: dialFace(0.5, { label: 'STRAIN', sub: 'CREAKS · HURTS', zones: [[t.creakAt, t.hurtAt, WATCH], [t.hurtAt, 1, BAD]], ends: ['0', ''] }) });
+  const hull = dial(look, P, panel, { at: [...AT.hull, top], r: 0.5, print: dialFace(0.5, { label: 'SOUND', zones: [[0, 0.3, BAD], [0.3, 0.6, WATCH]], ends: ['0', ''] }) });
+  const strain = dial(look, P, panel, { at: [...AT.strain, top], r: 0.5, needles: [{ speed: 16 }], print: dialFace(0.5, { label: 'STRAIN', zones: [[t.creakAt, t.hurtAt, WATCH], [t.hurtAt, 1, BAD]], ends: ['0', ''] }) });
   const glow = look.lamp(look.group({ on: panel, at: [0, 0.1, 1.2] }), C.amber, 3.4);
 
   // --- Fittings: four slots on the wall, each under a cover shaped like what is missing --------------
   const wall = look.group({ on, at: [-4.3, 1.72, -WALL + 0.8] });
   plate(look, wall, { w: 5.5, h: 5.3, depth: 0.16, wood: true, seed: 31, r: 0.2, density: 110 });
-  look.mesh(S.slab(2.3, 0.42, 0.08, 0.08, 0.03), P.brass, { on: wall, at: [0, 2.32, 0.16] });
-  look.mesh(S.face(2.2, 0.34), look.paint('#ffffff', { decal: true, print: printed(2.2, 0.34, (pen) => pen.text('FITTINGS', 1.1, 0.18, { ...LABEL, weight: 700, size: 0.2, spacing: 0.2, fill: C.ink })) }), { on: wall, at: [0, 2.32, 0.245], cast: false });
   const steel = look.paint('#b4c0b0', { gloss: 0.5 }), copper = look.paint('#d9783a', { gloss: 1 });
   const slots = SLOTS.map(([id, name], i) => {
     const g = look.group({ on: wall, at: [(i % 2 ? 1 : -1) * 1.33, i < 2 ? 0.95 : -1.42, 0.16] });
@@ -108,12 +105,9 @@ export function buildLeft({ look, P, stage, ship, flight }, on) {
     make(steel, cover, 0.1);
     cover.add(S.screws(P.brass, [[-0.95, -0.8, 0.12], [0.95, -0.8, 0.12], [-0.95, 0.8, 0.12], [0.95, 0.8, 0.12]], 0.06));
     make(copper, part, 0.02);
-    const tag = (text, colour) => look.mesh(S.face(2.0, 0.42), look.paint('#ffffff', { decal: true, print: printed(2.0, 0.42, (pen) => {
-      // In from the edge, clear of the screws in the cover's corners.
-      pen.text(name, 0.17, 0.13, { ...LABEL, weight: 700, size: 0.17, align: 'left', fill: colour });
-      pen.text(text, 0.17, 0.32, { ...LABEL, weight: 700, size: 0.12, align: 'left', fill: colour === C.lit ? colour : '#9a3a22' });
-    }, { density: 240 }) }), { cast: false });
-    const empty = tag('NOT FITTED', '#23302c'), fitted = tag('FITTED', C.lit);
+    // Its name, stamped on the cover and engraved under the part: in from the edge, clear of the screws in the corners.
+    const tag = (colour) => look.mesh(S.face(2.0, 0.42), look.paint('#ffffff', { decal: true, print: printed(2.0, 0.42, (pen) => pen.text(name, 0.17, 0.24, { ...LABEL, weight: 700, size: 0.17, align: 'left', fill: colour }), { density: 240 }) }), { cast: false });
+    const empty = tag('#23302c'), fitted = tag(C.lit);
     empty.position.set(0, -0.66, 0.125); cover.add(empty);
     fitted.position.set(0, -0.76, 0.01); part.add(fitted);
     return { id, cover, part };
@@ -162,6 +156,12 @@ export function buildLeft({ look, P, stage, ship, flight }, on) {
 
   return {
     parts: { cooling, stabiliser }, readouts: { skin, core, trend, bus, load, fuel, hull, strain }, slots, wing,
+    /** What the instruments are showing, for tools and tests. */
+    read: () => ({ bus: bus.needles[0].spring.value, load: load.needles[0].spring.value, hull: hull.needles[0].spring.value, strain: strain.needles[0].spring.value }),
+    /** The panel's lettering and everything that stands on it, as boxes about its middle with y upward, for a test that nothing covers a word. */
+    lettering: () => ({ words: panel.face.material.uniforms.uPrint.value.words.map((w) => ({ text: w.text, left: w.left - (W - 0.07) / 2, right: w.right - (W - 0.07) / 2, top: (H - 0.07) / 2 - w.top, bottom: (H - 0.07) / 2 - w.bottom })),
+      stands: [...[AT.skin, AT.core].map(([x, y]) => ({ x, y, w: 0.5, h: 1.92 })), { x: AT.fuel[0], y: AT.fuel[1], w: 0.54, h: 1.92 }, ...[[AT.trend, 0.47], [AT.bus, 0.55], [AT.load, 0.55], [AT.hull, 0.63], [AT.strain, 0.63], [AT.wheel, 0.36], ...AT.draws.map((at) => [at, 0.15])].map(([[x, y], r]) => ({ x, y, w: 2 * r, h: 2 * r, round: true })),
+        ...[cooling, stabiliser].map((sw) => ({ x: sw.body.parent.position.x, y: sw.body.parent.position.y, w: 0.42, h: 0.42, round: true }))] }),
     /** Burnt once more. `level` grows with every scorching and never comes back by itself. */
     scorched(level) { scorch.level = level; skinPrint.redraw(); finPaint.uniforms.uColour.value.copy(dull).lerp(burnt, Math.min(1, level / 3)); },
     update(dt, s) {

@@ -6,6 +6,8 @@
 //   Glass   for a finger, or a mouse the browser would not let the game hold: press and drag, and the farther
 //           from where you pressed, the harder she turns.
 //   Keys    see KEYS. Everything in the cabin that can be worked has one.
+//   Tablet  while it is raised (T), the hand that steers is on it: the mouse moves its mark instead of the
+//           stick, which eases back to the middle, and a press sets her course. Lowered, the stick starts from the middle.
 // docs/research/flight-controls.md says where this layout comes from.
 import { Control } from './controls/control.js';
 import { tuning } from './tuning.js';
@@ -16,7 +18,7 @@ const STEER = { ArrowLeft: ['x', -1], ArrowRight: ['x', 1], a: ['x', -1], d: ['x
 const THROTTLE = { w: 1, s: -1 }, WAYS = { 1: 'left', 2: 'forward', 3: 'right' };
 /** What the keys do, for the page's list of them. */
 export const KEYS = [['Mouse', 'the stick: pull back and the nose comes up'], ['Q, E', 'tilt left, right'], ['A, D', 'turn left, right'], ['Arrow keys', 'the stick, without a mouse'], ['W, S', 'throttle up, down'], ['S, held', 'brakes, once the throttle is shut'], ['Wheel', 'throttle, and a touch of brake below shut'], ['0', 'throttle shut'],
-  ['Right button', 'hold to look round'], ['1, 2, 3', 'look left, forward, right: tap to stay, hold to glance'], ['T', 'choose the next lit star (Shift: the one before)'], ['C', 'charge the drive'], ['Space', 'pull the lever'], ['H', 'home'], ['Z, X', 'cooling, stabiliser'], ['M', 'sound'], ['P', 'pause, and go on'], ['Esc', 'let go of the mouse, and pause']];
+  ['Right button', 'hold to look round'], ['1, 2, 3', 'look left, forward, right: tap to stay, hold to glance'], ['T', 'the tablet: raise it, move the mouse to a lit star, click (or arrow keys and Enter)'], ['C', 'charge the drive'], ['Space', 'pull the lever'], ['H', 'home'], ['Z, X', 'cooling, stabiliser'], ['M', 'sound'], ['P', 'pause, and go on'], ['Esc', 'let go of the mouse, and pause']];
 /** What a player may set, and how it starts. */
 export const HABITS = { sound: true, flipMouse: false, flipKeys: false, mouseRolls: false };
 
@@ -83,7 +85,8 @@ export class Pilot {
       if (Math.abs(this.stick[k]) < 0.004 && !goal[k]) this.stick[k] = 0;
     }
     // A stick held by the mouse goes back to the middle by itself.
-    if (stage?.held) { const back = Math.exp(-dt / tuning.flight.stickRest); this.hand = { x: this.hand.x * back, y: this.hand.y * back }; }
+    // With that hand on the tablet, it goes back at once: she steadies instead of lurching.
+    if (stage?.held) { const back = Math.exp(-dt / (this.cabin?.tablet?.up ? 0.12 : tuning.flight.stickRest)); this.hand = { x: this.hand.x * back, y: this.hand.y * back }; }
 
     const c = ship.controls;
     if (open) this.nudge(Math.sign(open) * dt * 0.75);
@@ -97,7 +100,12 @@ export class Pilot {
     if (!this.look.on) { const back = Math.exp(-dt / 0.16); this.look.yaw *= back; this.look.pitch *= back; }
   }
 
-  #button(e) { if (e.pointerType === 'mouse' && e.button === 2 && this.stage && (this.stage.held || e.target === this.stage.canvas)) this.look.on = true; }
+  #button(e) {
+    if (e.pointerType !== 'mouse' || !this.stage) return;
+    if (e.button === 2 && (this.stage.held || e.target === this.stage.canvas)) this.look.on = true;
+    // A held mouse points at nothing, so its button is the tablet's while that is raised.
+    else if (e.button === 0 && this.stage.held && this.cabin?.tablet?.up) { if (!this.cabin.tablet.set()) this.cabin.tablet.raise(false); }
+  }
   #mouse(e) {
     if (e.pointerType !== 'mouse' || !this.stage) return;
     if (this.look.on && !(e.buttons & 2)) this.look.on = false;
@@ -106,7 +114,8 @@ export class Pilot {
     if (this.look.on) {
       this.look.yaw = clamp(this.look.yaw - x * 0.0035, -1.9, 1.9);
       this.look.pitch = clamp(this.look.pitch - y * 0.0035, -0.7, 0.8);
-    } else if (this.stage.held) { const reach = tuning.flight.stickReach; this.hand = within({ x: this.hand.x + x / reach, y: this.hand.y + y / reach }); }
+    } else if (this.stage.held && this.cabin?.tablet?.up) this.cabin.tablet.move(x, y);
+    else if (this.stage.held) { const reach = tuning.flight.stickReach; this.hand = within({ x: this.hand.x + x / reach, y: this.hand.y + y / reach }); }
   }
 
   #key(e, down) {
@@ -118,6 +127,11 @@ export class Pilot {
     // A control reached with Tab keeps its own keys; one merely clicked on does not.
     const holding = this.stage.hands.controls.find((c) => c.focused && !c.backdrop);
     if (holding && (k.startsWith('Arrow') || k === ' ' || k === 'Enter')) return;
+    const tablet = this.cabin.tablet;
+    if (tablet?.up && (k.startsWith('Arrow') || k === 'Enter')) {
+      if (down && k === 'Enter') { if (!e.repeat && !tablet.set()) tablet.raise(false); } else if (down) tablet.step(k === 'ArrowRight' || k === 'ArrowUp' ? 1 : -1);
+      return this.#taken(e);
+    }
     if (STEER[k] || THROTTLE[k]) { if (down) this.down.add(k); return this.#taken(e); }
     if (WAYS[k]) {
       if (down && !e.repeat) {
@@ -132,7 +146,7 @@ export class Pilot {
       return this.#taken(e);
     }
     if (!down || e.repeat) { if (k === ' ') this.#taken(e); return; }
-    const press = { ' ': () => parts.lever.press(), c: () => parts.charge.press(), h: () => parts.homeKey.press(), t: () => parts.chart.step(e.shiftKey ? -1 : 1),
+    const press = { ' ': () => parts.lever.press(), c: () => parts.charge.press(), h: () => this.cabin.home(), t: () => { for (const a of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) this.down.delete(a); tablet?.toggle(); },
       0: () => this.nudge(-1), z: () => parts.cooling.press(), x: () => parts.stabiliser.press(), m: () => this.onSound() }[k];
     if (press) { press(); this.#taken(e); }
   }

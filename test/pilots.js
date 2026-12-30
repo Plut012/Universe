@@ -128,7 +128,7 @@ export function arrive(stars, id, { seed = 7, parts = [] } = {}) {
 }
 
 /**
- * Does what the card says, to the letter, `late` seconds after it says so, and nothing else: no judgement, no look at a
+ * Does what the tablet says, to the letter, `late` seconds after it says so, and nothing else: no judgement, no look at a
  * needle. A ring's width of dark beside the star is `off` degrees from the nose to its edge. Returns every card shown, each with its time `t`, up to `done` or the limit.
  */
 export function obey(flight, guide, { late = 0.5, off = 12, limit = 400, done = () => false } = {}) {
@@ -142,7 +142,7 @@ export function obey(flight, guide, { late = 0.5, off = 12, limit = 400, done = 
     Object.assign(c, { pitch: 0, yaw: 0, roll: 0, brake: 0 });
     if (!doing || flight.phase !== 'cruise') return;
     const { id, text } = doing;
-    if (id === 'approach' || id === 'skim') { hands.edge(text.includes('weak') ? off + 6 : off); c.throttle = 0.6; }
+    if (id === 'approach' || id === 'skim' || id === 'back') { hands.edge(text.includes('weak') ? off + 6 : off); c.throttle = 0.6; }
     else if (id === 'ease') { hands.edge(off + 20); c.throttle = 1; }
     else if (['flare', 'leave', 'hot', 'full', 'out'].includes(id)) hands.leave();
     else if (id === 'cool') c.throttle = 0;

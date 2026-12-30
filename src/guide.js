@@ -1,36 +1,65 @@
-// What to do next, worked out from the ship and the flight and nothing else. It is typed on the card
-// clipped to the canopy, and the part it speaks of glows. No drawing here, so it can be checked on its own.
+// What to do next, worked out from the ship and the flight and nothing else. The tablet shows it: unasked,
+// small and faint, only while it is news to whoever is flying; and always when the tablet is raised.
+// No drawing here, so it can be checked on its own.
 //
 // It never holds anything back and never blocks anything: a pilot who knows the way can ignore it.
+// Once a thing has been done it is not offered again, unless she seems stuck. Being destroyed is being stuck.
 
 import { tuning } from './tuning.js';
 import { bands } from './world/near-star.js';
 
 const BREAKING = 'SHE IS BREAKING';
-/** The cards that say something is wrong. While one of these is up, nothing in the cabin may say that all is well. */
-const WARNS = new Set(['tow', 'lost', 'flare', 'leave', 'hot', 'ease', 'out', 'cool']);
+/** The hints that say something is wrong. */
+const WARNS = new Set(['tow', 'lost', 'flare', 'leave', 'hot', 'ease', 'out', 'cool', 'back']);
+/** Offered every time: what became of her, and how to get back to a star she is drifting away from. */
+const ALWAYS = new Set(['tow', 'lost', 'back']);
+/** Seconds on one step before she is taken to be stuck on it. A step not listed is never that. */
+const STUCK = { pick: 25, turn: 25, charge: 10, pull: 8, approach: 12, home: 30 };
+/** What shows that a step was done: the steps that come after it when it goes right. Anything else, and it is still to learn. */
+const AFTER = {
+  pick: ['turn', 'charge', 'hold', 'pull'], turn: ['charge', 'hold', 'pull'], charge: ['hold', 'pull'], hold: ['pull', 'jump'], pull: ['jump'], home: ['turn', 'charge', 'hold', 'pull', 'jump'],
+  jump: ['approach', 'skim', 'pick', 'home', 'cool', 'out'], approach: ['skim'], skim: ['full', 'hot', 'out', 'cool', 'home', 'pick'], ease: ['skim', 'full', 'hot', 'out', 'cool', 'home'],
+  leave: ['out', 'cool', 'home', 'approach', 'pick'], flare: ['out', 'cool', 'home', 'approach', 'skim', 'pick'], full: ['out', 'cool', 'home', 'pick'], hot: ['out', 'cool', 'home', 'pick'],
+  out: ['cool', 'home', 'approach', 'pick'], cool: ['approach', 'home', 'pick'],
+};
+/** What a lost ship has plainly not learnt. */
+const DIVING = ['approach', 'skim', 'ease', 'leave', 'hot', 'full', 'out', 'cool', 'flare'];
 /** Close to a star she cannot cool: height above its face, in radii. */
 const DARK = 5;
+/** Farther out than this and going no nearer, she is adrift. */
+const ADRIFT = 10;
 
 export class Guide {
   constructor({ ship, flight, touch = false, state = null }) {
     Object.assign(this, { ship, flight, touch });
     // Whether she has been down in this star's gas since arriving, and how many trips have come home.
     // `leaving`: why she was told to go ('heat', 'hull' or 'full'), until she has. `hurting`, `cooling`: told so, until it is over. `onward`: told she may go. `lost`: seconds left of telling what became of her.
-    this.state = { skimmed: false, trips: 0, lost: 0, struck: false, leaving: null, hurting: false, cooling: false, onward: false, ...state };
+    // `done`: the steps already done once, which are no longer offered.
+    this.state = { skimmed: false, trips: 0, lost: 0, struck: false, leaving: null, hurting: false, cooling: false, onward: false, ...state, done: { ...state?.done } };
     if (this.state.leaving === true) this.state.leaving = 'heat'; // a game saved when that was the only reason
+    /** Whether the tablet is raised: asked, it says more. */
+    this.raised = false;
+    this.on = { id: null, t: 0 }; // the step it is on, and for how long without getting anywhere
+    this.adrift = 0;
     this.off = [
       flight.on('departed', () => { this.state.skimmed = false; }),
-      flight.on('home', ({ towed, destroyed }) => { if (destroyed) Object.assign(this.state, { lost: 12, skimmed: false }); else if (!towed) this.state.trips++; this.state.towed = towed; }),
+      flight.on('home', ({ towed, destroyed }) => {
+        if (destroyed) { Object.assign(this.state, { lost: 12, skimmed: false }); for (const id of DIVING) delete this.state.done[id]; } else if (!towed) this.state.trips++;
+        if (towed) delete this.state.done.approach;
+        this.state.towed = towed;
+      }),
       flight.on('flareWarning', () => { this.state.struck = false; }),
       flight.on('flare', () => { this.state.struck = true; }),
     ];
   }
 
-  save() { return { ...this.state }; }
+  save() { return { ...this.state, done: { ...this.state.done } }; }
   dispose() { for (const f of this.off) f(); }
 
-  /** Lets time pass, and returns the next step: { id, title, text, light, urgent, warns }. `light` names the part to look at; `warns`: something is wrong. */
+  /**
+   * Lets time pass, and returns the next step: { id, title, text, light, urgent, warns, offer }. `light` names the part to look at;
+   * `warns`: something is wrong; `offer`: worth showing unasked, because it is new to her or she is stuck.
+   */
   step(dt) {
     const s = this.state, { ship, flight } = this, { skim, phase } = flight, r = ship.readings, t = tuning.ship;
     if (phase === 'cruise') s.lost = flight.target ? 0 : Math.max(0, s.lost - dt);
@@ -40,12 +69,18 @@ export class Guide {
     const room = 0.06 + 0.24 * Math.min(1, Math.max(0, (0.6 - r.hull) / 0.3));
     s.hurting = phase === 'cruise' && r.stress > t.hurtAt - room - (s.hurting ? 0.12 : 0);
     if (phase === 'cruise' && skim.depth > 0 && r.fuelFlow > 0.05) s.skimmed = true;
-    const [id, title, text, light = null, urgent = false] = this.#next();
+    this.adrift = phase === 'cruise' && skim.height > ADRIFT && skim.closing < 0.02 ? this.adrift + dt : 0;
+    const [id, title, text, light = null, urgent = false] = this.#next(), on = this.on;
+    if (id !== on.id) {
+      if (AFTER[on.id]?.includes(id)) s.done[on.id] = true;
+      Object.assign(on, { id, t: 0 });
+    } else if (id !== 'approach' || skim.closing < 0.02) on.t += dt; // falling towards a star is getting somewhere
+    const offer = ALWAYS.has(id) || !s.done[id] || on.t > (STUCK[id] ?? Infinity);
     // It does not change its mind on the way out.
     if (id === 'full') s.leaving = 'full'; else if (id === 'hot' || id === 'leave') s.leaving = title === BREAKING ? 'hull' : 'heat';
     if (phase !== 'cruise' || skim.depth > 0) s.cooling = s.onward = false; else if (id === 'home') s.onward = true;
     if (id === 'cool' || (id === 'out' && title !== 'CLIMB FIRST')) s.cooling = true; else if (id === 'home' || id === 'approach') s.cooling = false; // half cooled is still too hot to go back down
-    return { id, title, text, light, urgent, warns: WARNS.has(id) };
+    return { id, title, text, light, urgent, warns: WARNS.has(id), offer };
   }
 
   /** On a touch screen there are no keys to speak of. */
@@ -53,52 +88,58 @@ export class Guide {
 
   #next() {
     const { ship, flight, state } = this, r = ship.readings, w = ship.warnings, { skim, target } = flight, home = flight.system.id === 'sun';
-    if (flight.phase === 'towed') return ['tow', 'OUT OF FUEL', 'A tow has hold of us. It is slow, but it is home.'];
+    if (flight.phase === 'towed') return ['tow', 'OUT OF FUEL', 'A tow has her. Slow, but it is home.'];
     if (flight.phase === 'jumping') {
       const { from, to } = flight.trip, ly = to.id === 'sun' ? from.ly : Math.hypot(...to.position.map((v, i) => v - from.position[i]));
       return ['jump', 'HOLD ON', `${ly.toFixed(1)} light-years to ${to.id === 'sun' ? 'home' : to.name}.`];
     }
     if (flight.phase === 'destroyed') return ['lost', 'LOST', 'The star has her.'];
-    if (state.lost > 0) return ['lost', 'HOME, AND WHOLE', 'That star had her. She is mended and full. The trip is gone from the log.'];
+    if (state.lost > 0) return ['lost', 'HOME, AND WHOLE', 'That star had her. The trip is gone from the log.'];
 
     // Where she is about to be counts for more than where she is: nothing stops her in a moment.
     const { top, kill } = bands(flight.system.facts), soon = skim.depth + Math.max(0, skim.closing) / (top - kill);
     const low = skim.depth > 0, gathering = flight.flare > (state.struck ? 0.3 : 0) && skim.height < 2.2;
     // Hard turns strain her too, and a weak hull has nothing left for that.
-    const weak = r.hull < 0.6, open = this.#how('throttle wide open', 'W to open the throttle'), away = `${weak ? 'Nose to the dark, but gently: a hard turn could break her' : 'Nose to the dark'}, ${open}.`;
+    const weak = r.hull < 0.6, away = `Nose to the dark${weak ? ', gently' : ''}, ${this.#how('throttle wide open', 'W for full throttle')}.`;
     if (gathering) return ['flare', state.struck ? 'FLARE!' : 'FLARE COMING', away, 'throttle', true];
     if (low && (w.heat === 'bad' || r.core > 0.66 || (soon > 1.1 && skim.depth > 0.65))) return ['leave', 'GET OUT NOW', away, 'throttle', true];
     // Enough fuel is enough to get home; at home, enough to go anywhere at all.
     const enough = home ? flight.reach().length > 0 : r.rangeHomeLy >= flight.system.ly * (state.onward ? 1.03 : 1.12); // climbing out burns a little
     // A hull mends only at home. So with the fuel to get there, a weak one means go; without it, going up and coming down again would only cost more.
     if (low && enough && ((state.hurting && r.hull < 0.6) || state.leaving === 'hull')) return ['leave', BREAKING, away, 'throttle', true];
-    if (low && state.hurting && !state.leaving) return ['ease', 'HULL IS HURTING', `Too deep. Nose up${weak ? ', gently,' : ''} and engine on until the creaking stops.`, null, true];
+    if (low && state.hurting && !state.leaving) return ['ease', 'TOO DEEP', `Nose up${weak ? ', gently,' : ''} and engine on, until the creaking stops.`, null, true];
 
     // Lining up a jump, or thinking about one, is no time to be falling into a star.
-    const falling = skim.height < DARK && skim.closing > 0.05, climb = ['out', 'CLIMB FIRST', `She is still falling at the star. ${away}`, ship.controls.throttle < 0.3 ? 'throttle' : null];
+    const falling = skim.height < DARK && skim.closing > 0.05, climb = ['out', 'CLIMB FIRST', `She is falling at the star. ${away}`, ship.controls.throttle < 0.3 ? 'throttle' : null];
     if (target) {
       const { alignedDegrees } = tuning.flight, name = target.id === 'sun' ? 'home' : target.name;
       if (r.charge >= 1 && flight.offTarget <= alignedDegrees) return ['pull', 'PULL THE LEVER', this.#how('The red one, all the way up.', 'Space.'), 'lever'];
       if (falling) return climb;
-      if (flight.offTarget > alignedDegrees) return ['turn', `TURN TO ${name.toUpperCase()}`, `Bring its diamond into the ring. ${this.#how('Drag on the glass: down lifts the nose.', 'Pull the mouse back and the nose comes up.')}`];
-      if (!ship.controls.charge) return ['charge', 'CHARGE THE DRIVE', this.#how('The switch beside the red lever.', 'C.'), 'charge'];
-      return ['hold', 'HOLD HER THERE', 'The drive is charging. It takes all the power she has.'];
+      if (flight.offTarget > alignedDegrees) return ['turn', `TURN TO ${name.toUpperCase()}`, 'Bring its diamond into the ring.'];
+      if (!ship.controls.charge) return ['charge', 'CHARGE THE DRIVE', this.#how('The switch by the red lever.', 'C.'), 'charge'];
+      return ['hold', 'HOLD HER THERE', 'The drive is charging.'];
     }
     if (low) {
       if (r.fuel > 0.95 || state.leaving === 'full') return ['full', 'TANK IS FULL', away, 'throttle'];
-      if (state.leaving || (w.heat === 'watch' && enough)) return ['hot', 'TIME TO GO', `Heat keeps soaking in after you leave. ${away}`, 'throttle'];
-      return ['skim', 'TAKING FUEL', weak ? 'Farther off the edge: her hull is weak.' : 'Nearer the edge is lower, and lower is faster. Too low kills. If she groans, nose away.'];
+      if (state.leaving || (w.heat === 'watch' && enough)) return ['hot', 'TIME TO GO', `Heat keeps soaking in. ${away}`, 'throttle'];
+      return ['skim', 'TAKING FUEL', weak ? 'Farther off the edge: her hull is weak.' : 'Nearer the edge is faster. Too low kills.'];
     }
-    if (home && enough) return ['pick', state.trips ? 'WHERE NEXT?' : 'PICK A STAR', `If it is lit, you can go. ${this.#how('Press one on the chart.', 'T goes through them.')}`, 'chart'];
+    const chart = this.raised ? `Lit stars are in reach. ${this.#how('Press one.', 'Move the mouse to one and click.')}` : this.#how('Press here for the chart.', 'T raises the chart.');
+    if (home && enough) return ['pick', state.trips ? 'WHERE NEXT?' : 'PICK A STAR', chart, 'tablet'];
     // Heat first: going down hot only means being told to get out again. And heat still in the frame has yet to reach the core.
     const dry = !enough || (!state.skimmed && r.fuel < 0.9), bar = dry ? (state.cooling ? 0.36 : 0.5) : state.onward ? 0.65 : 0.5; // once it has said she may go home, it stands by that
     if (ship.coreAhead > bar) {
-      if (skim.height < DARK) return ['out', 'FARTHER OUT', `She is hot, and this near the star she stays hot. ${away}`, ship.controls.throttle < 0.3 ? 'throttle' : null];
+      if (skim.height < DARK) return ['out', 'FARTHER OUT', `This near the star she stays hot. ${away}`, ship.controls.throttle < 0.3 ? 'throttle' : null];
       const running = ship.controls.throttle > 0.05;
-      return ['cool', 'LET HER COOL', `Heat is still soaking in. ${running ? `Shut the throttle${this.#how('', ', 0')}, and coast` : 'Coast'} out here in the dark a while.`, running ? 'throttle' : null];
+      return ['cool', 'LET HER COOL', running ? `Shut the throttle${this.#how('', ', 0')}, and coast a while.` : 'Coast out here in the dark a while.', running ? 'throttle' : null];
     }
-    if (dry) return ['approach', 'GO IN FOR FUEL', `Keep a ring’s width of dark between the ring and the star. ${this.#how('Throttle', 'W for throttle,')} about half.`, ship.controls.throttle < 0.3 && skim.closing < 0.3 ? 'throttle' : null];
+    if (dry) {
+      const half = `${this.#how('Throttle', 'W for throttle,')} about half.`;
+      // Past the star and going away, with too little aboard to jump: nothing out there will turn her round.
+      if (this.adrift > 4) return ['back', 'TURN BACK', `The star is behind you. Follow the arrow on the glass. ${half}`, ship.controls.throttle < 0.3 ? 'throttle' : null];
+      return ['approach', 'GO IN FOR FUEL', `Keep a ring’s width of dark between the ring and the star. ${half}`, ship.controls.throttle < 0.3 && skim.closing < 0.3 ? 'throttle' : null];
+    }
     if (falling) return climb;
-    return ['home', 'HOME, OR ONWARD', `${this.#how('Press HOME, above the chart.', 'H for home.')} Or pick another lit star.`, 'home'];
+    return ['home', 'HOME, OR ONWARD', this.raised ? `The little house is home. ${this.#how('Press it, or a lit star.', 'Click it, or a lit star.')}` : this.#how('Press here for the chart.', 'H for home, or T for another star.'), 'tablet'];
   }
 }

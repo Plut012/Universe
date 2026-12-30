@@ -61,7 +61,7 @@ export function buildSight({ look, stage, flight, pilot }) {
   const at = new THREE.Vector3(), nose = new THREE.Vector3();
   const put = (mesh, [x, y, z], turn = 0) => { mesh.position.set(x, y, z).multiplyScalar(FAR / Math.hypot(x, y, z)); mesh.up.set(0, 1, 0); mesh.lookAt(root.position); mesh.rotateZ(turn); };
   // The star itself is only pointed out while there is something to go down for.
-  const seeking = ({ next, r }) => (next ? next.id === 'approach' : r.fuel < 0.6);
+  const seeking = ({ next, r }) => (next ? next.id === 'approach' || next.id === 'back' : r.fuel < 0.6);
   let pointing = 0;
   const shown = { ring: 0, course: 0 };
   return {

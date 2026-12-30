@@ -1,14 +1,14 @@
-// Two finger-signs, one on each corner post, that turn your head. From the forward seat they point to
-// the sides: SHIP to the left, TRIP to the right. When you look aside the sign swings round on its post
-// and points the way back. A press turns your head and leaves it; holding is a glance, and letting go looks back.
-import { printed } from '../look/print.js';
+// Two small brass pointers, one on each corner post, that turn your head: for a finger, or a mouse that
+// points. Each points to its side; when you look that way it swings round on its post and points the way
+// back. A press turns your head and leaves it; holding is a glance, and letting go looks back.
+// They carry no words. With keys it is 1, 2 and 3.
+import * as THREE from 'three';
 import * as S from '../look/shapes.js';
 import { Control } from '../controls/control.js';
 import { Spring } from '../controls/motion.js';
-import { C, LABEL } from './kit.js';
 import { BAY } from './shell.js';
 
-const W = 1.3, H = 0.46, TIP = 0.32, OUT = 11.4;
+const W = 0.46, H = 0.28, TIP = 0.28;
 
 class Sign extends Control {
   constructor({ pose, side, gaze, looking, ...rest }) {
@@ -33,21 +33,17 @@ class Sign extends Control {
 
 export function buildSigns({ look, P, stage }, gaze, looking) {
   const parts = {};
-  for (const [key, side, s, text, name] of [['signLeft', 'left', -1, 'SHIP', 'Look left at the ship, or back'], ['signRight', 'right', 1, 'TRIP', 'Look right at the trip and the log, or back']]) {
-    const at = (s * BAY) / 2, post = look.group({ at: [Math.sin(at) * OUT, -0.8, -Math.cos(at) * OUT], turn: [0, -at, 0] });
-    look.mesh(S.rod([0, -0.75, 0], [0, 0.34, 0], 0.07, 12), P.steel, { on: post });
-    look.mesh(S.turned([[0.11, 0], [0.11, 0.1], [0, 0.14]], 16), P.brass, { on: post, at: [0, 0.32, 0], turn: [-Math.PI / 2, 0, 0], cast: false });
+  for (const [key, side, s, name] of [['signLeft', 'left', -1, 'Look left at the ship, or back'], ['signRight', 'right', 1, 'Look right at the trip and the log, or back']]) {
+    // On the brass collar of the rib that stands in front of each corner post.
+    const at = (s * BAY) / 2, post = look.group({ at: [s * 6.62, -0.9, -11.05], turn: [0, -at, 0] });
+    look.mesh(S.turned([[0.07, 0], [0.07, 0.2], [0, 0.24]], 14), P.brass, { on: post, at: [0, 0, -0.2], cast: false });
     const arm = look.group({ on: post });
-    // The board, tip towards the side it names. Its back reads FLY, and points the other way once it has swung round.
-    const board = (k) => S.polygon(s > 0
-      ? [[-W / 2 + k, -H / 2 + k], [W / 2 - k * 0.4, -H / 2 + k], [W / 2 + TIP - k * 1.5, 0], [W / 2 - k * 0.4, H / 2 - k], [-W / 2 + k, H / 2 - k]]
-      : [[-W / 2 + k * 0.4, -H / 2 + k], [W / 2 - k, -H / 2 + k], [W / 2 - k, H / 2 - k], [-W / 2 + k * 0.4, H / 2 - k], [-W / 2 - TIP + k * 1.5, 0]]);
-    look.mesh(S.cut(board(0), 0.12, 0.02), P.brass, { on: arm, at: [0, 0, 0.06] });
-    const cream = look.paint(C.cream, { gloss: 0.4 });
-    look.mesh(S.cut(board(0.055), 0.17, 0), cream, { on: arm, at: [0, 0, 0.035], cast: false });
-    const word = (says, turn, z) => look.mesh(S.face(W, H), look.paint('#ffffff', { decal: true, print: printed(W, H, (pen, w, h) => pen.text(says, w / 2, h / 2 + 0.02, { ...LABEL, weight: 800, size: 0.29, fill: C.ink })) }), { on: arm, at: [0, 0, z], turn: [0, turn, 0], cast: false });
-    word(text, 0, 0.215); word('FLY', Math.PI, 0.025);
-    parts[key] = stage.hands.add(new Sign({ name, body: post, side, gaze, looking, pose: (v) => { arm.rotation.y = v * Math.PI; arm.position.z = -0.12 * Math.cos(v * Math.PI); } }));
+    // An arrowhead, tip towards the side it turns you to. Swung round, it points the other way.
+    const board = S.polygon(s > 0 ? [[-W / 2, -H / 2], [W / 2, -H / 2], [W / 2 + TIP, 0], [W / 2, H / 2], [-W / 2, H / 2]] : [[-W / 2, -H / 2], [W / 2, -H / 2], [W / 2, H / 2], [-W / 2, H / 2], [-W / 2 - TIP, 0]]);
+    look.mesh(S.cut(board, 0.1, 0.025), P.brass, { on: arm, at: [0, 0, 0.05] });
+    const reach = look.mesh(new THREE.BoxGeometry(W + TIP + 0.5, H + 0.5, 0.5), P.brass, { on: post, cast: false }); // a finger is not that fine
+    reach.visible = false;
+    parts[key] = stage.hands.add(new Sign({ name, body: arm, hit: post, side, gaze, looking, pose: (v) => { arm.rotation.y = v * Math.PI; arm.position.z = -0.1 * Math.cos(v * Math.PI); } }));
   }
   return { parts };
 }

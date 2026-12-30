@@ -1,7 +1,9 @@
-// Proves the cabin: that the chart is true, that names do not collide, that every instrument
-// follows the ship, and that hands on the real page do what they look as if they do.
+// Proves the cabin: that most of what you see forward is glass, that nothing in it teaches, that the chart
+// is true and its names do not collide, that every instrument follows the ship, and that hands on the real
+// page do what they look as if they do.
 import * as THREE from 'three';
 import { makeCabin } from '../src/cabin/cabin.js';
+import { game } from '../src/game.js';
 import { planChart } from '../src/cabin/chart-plan.js';
 import { plainSpace } from '../src/cabin/plain-space.js';
 import { Ship } from '../src/ship/ship.js';
@@ -61,20 +63,34 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
     return counts.join(', ');
   });
 
-  await test('Cabin: a press on a lit star chooses it; a press on an unlit one does nothing', () => {
-    const { cabin, flight } = seated();
+  await test('Tablet: a press on the lens raises it; a press on a lit star sets her course and it falls away; a press on an unlit one does nothing', () => {
+    const { cabin, flight } = seated(), { tablet } = cabin, lens = () => stage.hands.project(tablet.lens);
     run(0.5);
-    const chart = cabin.forward.chart, unlit = chart.marks.find((m) => !m.lamp && m.ly > 11);
-    click(chart.place(unlit.id));
-    ok(flight.target === null, `an unlit star (${unlit.name}) was chosen`);
-    click(chart.place('sirius'));
-    ok(flight.target?.id === 'sirius', `pressed Sirius on the glass, target is ${flight.target?.id}`);
-    click(chart.place('alpha-centauri'));
-    ok(flight.target?.id === 'alpha-centauri', 'pressing another lit star changes the choice');
-    // By keyboard: arrows step through the lit stars, nearest first.
-    const el = cabin.parts.chart.element;
-    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    ok(flight.target?.id === 'barnards-star', `arrow right from Alpha Centauri gave ${flight.target?.id}`);
+    ok(!tablet.up && !tablet.read().shows, 'it begins down, and with nothing to say it shows nothing');
+    click(lens()); run(0.6);
+    ok(tablet.up && tablet.read().raised > 0.9, `a press on the lens should raise it: ${JSON.stringify(tablet.read().raised)}`);
+    const unlit = tablet.marks.find((m) => !m.lamp && m.ly > 10.5 && m.ly < 12.5);
+    click(tablet.place(unlit.id)); run(0.3);
+    ok(flight.target === null && tablet.up, `an unlit star (${unlit.name}) was chosen, or the tablet fell: ${flight.target?.id}, ${tablet.up}`);
+    click(tablet.place('sirius')); run(0.6);
+    ok(flight.target?.id === 'sirius' && !tablet.up && tablet.read().raised < 0.1, `pressed Sirius: target ${flight.target?.id}, raised ${tablet.read().raised}`);
+    click(lens()); run(0.5); click(tablet.place('alpha-centauri')); run(0.3);
+    ok(flight.target?.id === 'alpha-centauri' && !tablet.up, 'pressing another lit star changes the choice');
+    // The ring on it is how far she will jump, on the chart's own scale.
+    click(lens()); run(1.5);
+    const rim = Math.max(tuning.cabin.chartLy, tuning.ship.maxJumpLy + 1), sirius = tablet.marks.find((m) => m.id === 'sirius');
+    near(tablet.read().ring / Math.hypot(sirius.x, sirius.y), Math.min(flight.ship.readings.rangeLy, rim) / stars.get('Sirius').ly, 0.01, 'the ring, against Sirius, as her range is to its distance');
+    // A second press on the lens lets it fall, and changes nothing.
+    click(lens()); run(0.3);
+    ok(!tablet.up && flight.target?.id === 'alpha-centauri', 'a second press on the lens should let it fall');
+    // By keyboard, reached with Tab: arrows go through the lit stars, nearest first, and Enter sets.
+    const el = cabin.parts.tablet.element, press = (key) => { el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); run(0.1); };
+    press('ArrowRight');
+    ok(tablet.up && tablet.read().picked === 'barnards-star' && flight.target?.id === 'alpha-centauri', `arrow right from Alpha Centauri marks ${tablet.read().picked}, and sets nothing yet`);
+    press('Enter');
+    ok(flight.target?.id === 'barnards-star' && !tablet.up, `Enter should set it: ${flight.target?.id}`);
+    // It is not there to be raised in a jump.
+    flight.phase = 'jumping'; tablet.raise(true); ok(!tablet.up, 'it should stay down in a jump'); flight.phase = 'cruise';
   });
 
   await test('Cabin: the lever says why not on its own lamps, then jumps, and the handles follow the ship', () => {
@@ -89,14 +105,13 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
     hooks.fly = () => steer(flight, way);
     run(8);
     ok(flight.offTarget < 2, `lined up to ${flight.offTarget}`);
-    const cross = state().cross;
-    ok(Math.hypot(...cross) < 0.1, `the cross should sit in the ring when lined up: ${cross}`);
+    ok(cabin.sight.read().locked, 'the ring on the glass should say she is lined up');
     refusedAs(2, 'not charged');
     cabin.parts.charge.press();
     ok(ship.controls.charge === true, 'the charge switch should set the ship charging');
     run(7);
     const ready = state().locks;
-    ok(ready.every((l) => l > 0.5), `all four lamps should be lit when ready: ${ready}`);
+    ok(ready.length === 3 && ready.every((l) => l > 0.5), `all three lamps by the lever should be lit when ready: ${ready}`);
     // A real drag of the knob, from back to forward.
     const from = stage.hands.project(lever.grip);
     mouse('pointerdown', from);
@@ -109,33 +124,36 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
     run(9);
     ok(flight.phase === 'cruise' && flight.system.id === 'sirius' && state().lever === 0, `arrived at ${flight.system.id}, lever ${state().lever}`);
     ok(cabin.log.at(-1).name === 'Sirius', `the log should end with Sirius: ${cabin.log.map((e) => e.name)}`);
-    // HOME, this far out on what is left in the tank, is refused on the FUEL lamp: she must skim first.
-    cabin.parts.homeKey.press(); run(0.3);
-    ok(flight.target === null && state().refused[3] && state().refused.filter(Boolean).length === 1, `HOME without the fuel for it: target ${flight.target?.id}, lamps ${state().refused}`);
-    // With a full tank it aims the destination at the Sun, and the cross-pointer with it.
+    // Home, this far out on what is left in the tank, is refused on the fuel's own lamp: she must skim first.
+    ok(cabin.home() === 'fuel', 'home should be refused for want of fuel'); run(0.3);
+    ok(flight.target === null && state().refused[3] && state().refused.filter(Boolean).length === 1 && state().lamps.fuel > 0.5, `home without the fuel for it: target ${flight.target?.id}, lamps ${state().refused}, the fuel lamp ${state().lamps.fuel}`);
+    // With a full tank it sets her course for the Sun.
     ship.state.fuel = 1; run(1.8);
-    cabin.parts.homeKey.press(); run(0.3);
-    ok(flight.target?.id === 'sun', `HOME should aim for the Sun: ${flight.target?.id}`);
+    cabin.home(); run(0.3);
+    ok(flight.target?.id === 'sun', `home should aim for the Sun: ${flight.target?.id}`);
   });
 
   await test('Cabin: needles and lamps follow the ship, and everything lit dims with the bus', () => {
     const { cabin, ship } = seated();
     run(1);
     const calm = cabin.state();
-    ok(calm.well > 0.5 && Object.values(calm.lamps).every((l) => l < 0.05), `at rest ALL WELL alone should be lit: ${JSON.stringify(calm.lamps)}`);
-    near(calm.fuel, 1, 0.03, 'fuel needle, full');
-    Object.assign(ship.state, { core: 0.9, frame: 0.9, skin: 1.5, fuel: 0.4 });
+    // Nothing on the dash says that all is well: at rest every lamp on it is dark.
+    ok(Object.keys(calm.lamps).join() === 'heat,fuel,hull' && Object.values(calm.lamps).every((l) => l < 0.05) && calm.locks.every((l) => l < 0.05), `at rest no lamp should be lit: ${JSON.stringify(calm.lamps)}, ${calm.locks}`);
+    near(calm.fuel, 1, 0.03, 'the fuel glass, full');
+    Object.assign(ship.state, { core: 0.9, frame: 0.9, skin: 1.5, fuel: 0.4, hull: 0.45 });
     run(1.5);
     const hot = cabin.state();
     near(hot.core, ship.readings.core, 0.04, 'thick heat needle against the core reading');
     near(hot.skin, ship.readings.skin, 0.06, 'thin heat needle against the skin reading');
-    near(hot.fuel, ship.readings.fuel, 0.03, 'fuel needle');
-    ok(hot.lamps.heat > 0.4 && hot.well < 0.1, `HEAT should be lit and ALL WELL out: ${hot.lamps.heat}, ${hot.well}`);
+    near(hot.fuel, ship.readings.fuel, 0.03, 'the fuel glass');
+    near(hot.hull, ship.readings.hull, 0.04, 'hull needle');
+    near(cabin.forward.readouts.fuel.column.scale.x, ship.readings.fuel, 0.03, 'how much of the glass the fuel fills');
+    ok(hot.lamps.heat > 0.4 && hot.lamps.hull > 0.4 && hot.lamps.fuel < 0.05, `the heat and hull lamps should be lit, and the fuel's dark: ${JSON.stringify(hot.lamps)}`);
     Object.assign(ship.state, { battery: 0.04 });
     Object.assign(ship.controls, { cooling: true, stabiliser: true });
     run(1.5);
     const sagged = cabin.state();
-    near(sagged.bus, ship.readings.bus, 0.05, 'power needle against the bus');
+    near(cabin.left.read().bus, ship.readings.bus, 0.05, 'the bus needle, in the left bay, against the bus');
     ok(ship.readings.bus > 0.02 && ship.readings.bus < 0.4 && sagged.power < 0.45 && sagged.lit < hot.lit - 0.25, `bus ${ship.readings.bus}: lamp power ${sagged.power}, dial light ${hot.lit} then ${sagged.lit}`);
     ok(cabin.parts.cooling.state === 1 && cabin.parts.stabiliser.state === 1, 'switches should move to match the ship');
     return `lamp power ${sagged.power.toFixed(2)} at bus ${ship.readings.bus.toFixed(2)}`;
@@ -160,6 +178,49 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
       run(1.0);
       near(yaw(), 0, 1.5, `back from ${way} within a second`);
     }
+  });
+
+  await test('Looking forward, the glass is three quarters of the screen’s height, on a wide screen and on a phone, and over half of everything in view', () => {
+    const room = stage.holder, was = [room.style.width, room.style.height], lines = [];
+    /** How much of the picture is glass: of all of it, and of its height up the middle. Whatever the cabin paints is not glass. */
+    const glass = () => {
+      stage.step(1 / 60, true);
+      const t = stage.inker.target, w = t.width, h = t.height, px = new Uint8Array(w * h * 4), col = Math.floor(w / 2);
+      stage.renderer.readRenderTargetPixels(t, 0, 0, w, h, px);
+      let all = 0, mid = 0;
+      for (let i = 0; i < w * h; i++) if (px[i * 4 + 3] < 255) all++;
+      for (let y = 0; y < h; y++) if (px[(y * w + col) * 4 + 3] < 255) mid++;
+      return { area: all / (w * h), height: mid / h };
+    };
+    try {
+      for (const [w, h] of [[1920, 1080], [1280, 720], [844, 390]]) {
+        room.style.width = `${w}px`; room.style.height = `${h}px`; stage.resize();
+        seated(); stage.pointer = { x: 0, y: 0 }; run(1);
+        const { area, height } = glass();
+        lines.push(`${w}×${h}: ${(100 * height).toFixed(0)}% of the height, ${(100 * area).toFixed(0)}% of the picture`);
+        ok(height > 0.745 && height < 0.86, `the glass should be about three quarters of the height: ${lines.at(-1)}`);
+        ok(area > 0.5, `ribs, posts and dash should leave half the picture or more to the glass, with the bays at its sides: ${lines.at(-1)}`);
+      }
+    } finally { [room.style.width, room.style.height] = was; stage.resize(); }
+    return lines.join('; ');
+  });
+
+  await test('No teaching text in the cabin: nothing is printed in it but short engraved names, the log and the clock’s numerals', () => {
+    const NAMES = ['FUEL', 'E', 'F', 'HEAT', 'HULL', 'POWER', 'SKIN', 'CORE', 'COOLING', 'STEADY', 'DRIVE', 'BUS', 'LOAD', 'SOUND', 'STRAIN', 'DRIVE COIL', 'COOLING FINS', 'GYRO', 'CAMERA FILTERS', 'CAMERA', 'UT', '▼', '▲'];
+    stage.pointer = { x: 0, y: 0 };
+    const c = stage.enter((s) => game(s, { keep: false, seed: 11, habits: { sound: false } })), seen = new Set();
+    for (const raised of [false, true]) {
+      c.tablet.raise(raised); c.flight.choose(raised ? 'sirius' : null); run(0.6);
+      const sheet = c.tablet.read().words, named = c.sight.read().called;
+      for (const print of c.look.print) {
+        const words = (print.words ?? []).map((w) => w.text);
+        if (print.words === sheet || words.includes('SHIP’S LOG')) continue; // the tablet is where teaching lives; the log is a book
+        if (words.length === 1 && words[0] === named) continue; // the star's own name, on the glass beside its mark
+        for (const text of words.filter(Boolean)) { ok(NAMES.includes(text) || /^\d{1,2}$/.test(text), `'${text}' is printed in the cabin`); seen.add(text); }
+      }
+    }
+    for (const text of ['FUEL', 'HEAT', 'HULL']) ok(seen.has(text), `the forward dash should still name ${text}`);
+    return `${seen.size} different marks: ${[...seen].join(' ')}`;
   });
 
   await test('Leaving the cabin frees everything it made', () => {

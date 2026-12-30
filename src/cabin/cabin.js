@@ -10,7 +10,7 @@
 // cabin's own frame (-Z ahead, +Y up), colour [r, g, b] or a THREE.Color, strength 0 in the dark
 // to 1 or a little more close to a fierce star. Without it the cabin works the light out from flight.view.
 // `log` is the list of places already visited, oldest first: { name, ly, note? }.
-// `guide` (src/guide.js) types the next step on the card; without it the card is blank.
+// `guide` (src/guide.js) works out the hint the tablet shows; without it the tablet has only its chart.
 // `pilot` (src/pilot.js) steers, and turns the head with the right mouse button; without it the glass is only glass.
 // `sound`, if given, is { on, set(on) }: what the switch by the speaker works.
 import * as THREE from 'three';
@@ -23,11 +23,12 @@ import { Stick } from '../pilot.js';
 import { wander } from '../world/random.js';
 import { tuning } from '../tuning.js';
 import { paints } from './kit.js';
-import { BAY, WALL, buildShell } from './shell.js';
+import { BAY, LIP, WALL, buildShell } from './shell.js';
 import { buildForward } from './forward.js';
 import { fromSeat, seatView } from './seat.js';
 import { buildSight } from './sight.js';
 import { buildSigns } from './signs.js';
+import { buildTablet } from './tablet.js';
 import { buildLeft } from './left.js';
 import { buildRight } from './right.js';
 
@@ -58,19 +59,19 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
   const right = buildRight(env, shell.bays.right, log);
   const sight = buildSight(env);
   const signs = buildSigns(env, (way) => cabin.gaze(way), () => where);
+  const tablet = buildTablet(env);
   // The glass is steered by: a great pane behind everything, on every side.
   let stick = null;
   if (pilot) {
     const panes = paint.group(), body = paint.group();
     for (const side of [-1, 0, 1]) {
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(30, 16), new THREE.MeshBasicMaterial()), holder = paint.group({ on: panes, turn: [0, side * BAY, 0] });
-      pane.position.set(0, 6.7, -WALL - 1.2); // from just under the sill upwards
+      pane.position.set(0, side ? 6.7 : 8 - (WALL + 1.2) * Math.tan((LIP * Math.PI) / 180), -WALL - 1.2); // from just under the sill upwards
       pane.visible = false;
       holder.add(pane);
     }
     stick = stage.hands.add(new Stick({ name: 'Steering: drag on the glass, or arrow keys', body, hit: panes, pilot }));
   }
-  const chartLight = paint.lamp(forward.chart.group, '#7fd6cc', 3.4);
 
   // Near things are drawn first, so the costly paint is not laid down and then painted over.
   // (Left alone, three.js orders by paint before distance.) The seat never moves far, so once will do.
@@ -98,8 +99,9 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
   }, { density: 48 });
   const sootPaint = new THREE.MeshBasicMaterial({ map: soot, transparent: true, depthTest: false, depthWrite: false });
   for (const side of [0, 1]) {
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(15, 6.4), sootPaint), holder = new THREE.Group();
-    pane.position.set(0, 1.9, -WALL - 0.1);
+    // Forward the glass goes on down behind the lip, and the soot with it.
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(15, side ? 6.4 : 9.4), sootPaint), holder = new THREE.Group();
+    pane.position.set(0, side ? 1.9 : 0.4, -WALL - 0.1);
     holder.rotation.y = side * BAY;
     holder.add(pane);
     paint.glass.add(holder);
@@ -128,7 +130,8 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
   const hung = { x: new Spring(0, { speed: 2.6, ratio: 0.3 }), y: new Spring(0, { speed: 2.6, ratio: 0.3 }) };
   const was = { heading: [...flight.view.heading], key: new THREE.Vector3(), reachIn: 0 };
   const lit = { key: DOME.clone(), tint: new THREE.Color(), shade: new THREE.Color(), star: new THREE.Color(), warm: new THREE.Color(), d: new THREE.Vector3() };
-  let kick = 0, power = 1, shakeNow = 0, where = 'forward';
+  let kick = 0, power = 1, shakeNow = 0, where = 'forward', hinted = null;
+  const hintable = { throttle: forward.parts.throttle, charge: forward.parts.charge, lever: forward.parts.lever };
   const view = { pitch: -0.012, yaw: 0, fov: 45, width: 13.7, reach: 9.3, at: [0, 0, 0] };
 
   function shine(dt, s) {
@@ -163,18 +166,20 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
   }
 
   const cabin = {
-    sky, forward, left, right, shell, log,
+    sky, forward, left, right, shell, log, tablet,
     look: paint, sight,
-    parts: { ...forward.parts, ...left.parts, ...right.parts, ...signs.parts, stick },
+    parts: { ...forward.parts, ...left.parts, ...right.parts, ...signs.parts, tablet: tablet.control.lens, stick },
+    /** The one long jump home, or why not: 'fuel', 'home', 'busy', or null when she goes. */
+    home: () => forward.home(),
     /** Turns the head: 'left', 'forward' or 'right'. `atOnce` skips the movement. */
     gaze(way, atOnce = false) { where = way in WAYS ? way : 'forward'; gaze.target = WAYS[where]; if (atOnce) gaze.set(gaze.target); },
     get looking() { return where; },
-    state: () => ({ looking: where, turned: gaze.value, power, scorch, log: log.map((e) => e.name), target: flight.target?.id ?? null, ...forward.read() }),
+    state: () => ({ looking: where, turned: gaze.value, power, scorch, log: log.map((e) => e.name), target: flight.target?.id ?? null, tablet: tablet.up, ...forward.read() }),
     view(s) {
       const g = gaze.value, side = Math.abs(g), k = s.calm.matches ? 0.2 : 1, shake = shakeNow * tuning.cabin.shake * k;
       view.yaw = (g * tuning.cabin.lookDegrees * Math.PI) / 180;
       // The head dips a little as it comes round, and leans towards what it looks at.
-      view.pitch = -0.042 + 0.022 * side - 0.035 * Math.sin(Math.PI * Math.min(1, side));
+      view.pitch = -0.058 + 0.038 * side - 0.035 * Math.sin(Math.PI * Math.min(1, side));
       if (pilot) { view.yaw += pilot.look.yaw; view.pitch += pilot.look.pitch; }
       view.width = 13.7 + 0.8 * side;
       view.at[0] = -g * 0.6 + wander(sense.t * 9, 3, 1) * shake * 0.07;
@@ -216,9 +221,12 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       let moving = forward.update(dt, s);
       moving = left.update(dt, s) || moving;
       moving = right.update(dt, s) || moving;
-      s.next = forward.step;
+      moving = tablet.update(dt, s) || moving;
+      s.next = tablet.hint;
+      // What an offered hint speaks of glows a little, for as long as it is offered.
+      const part = (tablet.hint?.offer && hintable[tablet.hint.light]) || null;
+      if (part !== hinted) { if (hinted) hinted.hint = 0; if (part) part.hint = 1; hinted = part; }
       sight.update(dt, s);
-      chartLight(0.42 * power);
       moving = shine(dt, s) || moving;
       return moving || turning || shakeNow > 0.01;
     },

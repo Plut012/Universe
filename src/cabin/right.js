@@ -10,7 +10,7 @@ import { C, LABEL, NUM, holed, plate, toggle, walnut } from './kit.js';
 import { WALL } from './shell.js';
 
 export function buildRight({ look, P, stage, sound }, on, log) {
-  const desk = look.group({ on, at: [0, -2.58, -9.57], turn: [-0.44, 0, 0] });
+  const desk = look.group({ on, at: [0.8, -2.58, -9.57], turn: [-0.44, 0, 0] }); // clear of the forward dash, where the bays meet
   look.mesh(S.slab(9.7, 3.6, 0.5, 0.1), P.umber, { on: desk, at: [0, -0.1, -0.5] });
   look.mesh(S.face(9.6, 3.5), look.paint('#ffffff', { gloss: 0.12, print: printed(9.6, 3.5, (pen, w, h) => walnut(pen, w, h, 17), { density: 90 }) }), { on: desk, at: [0, -0.1, 0.004], cast: false });
   // A leather writing top, let into the wood.
@@ -45,14 +45,11 @@ export function buildRight({ look, P, stage, sound }, on, log) {
   const tray = look.group({ on: desk, at: [3.05, 0.1, 0] });
   look.mesh(S.cut(holed(S.roundedRect(2.7, 2.1, 0.14), S.roundedHole(2.4, 1.8, 0.08)), 0.14, 0.04), P.brass, { on: tray });
   look.mesh(S.face(2.4, 1.8), look.paint('#2f5a48'), { on: tray, at: [0, 0, 0.012], cast: false });
-  look.mesh(S.face(1.6, 0.24), look.paint('#ffffff', { decal: true, print: printed(1.6, 0.24, (pen) => pen.text('KEEPSAKES', 0.8, 0.13, { ...LABEL, weight: 700, size: 0.14, spacing: 0.18, fill: '#d9c08e' })) }), { on: tray, at: [0, -0.7, 0.02], cast: false });
 
   // --- The plate rack: empty until there is a camera -----------------------------------------------
   const rack = look.group({ on, at: [0.9, -1.3, -11.3], turn: [-Math.PI / 2, 0, 0] });
   look.mesh(S.slab(2.5, 1.5, 0.16, 0.08, 0.03), P.walnut, { on: rack });
   for (let i = 0; i < 8; i++) look.mesh(S.slab(0.07, 1.26, 0.95, 0.03, 0.02), P.brass, { on: rack, at: [-1.05 + i * 0.3, 0, 0.14] });
-  look.mesh(S.slab(1.5, 0.3, 0.05, 0.05, 0.02), P.brass, { on, at: [0.9, -1.12, -10.52] });
-  look.mesh(S.face(1.44, 0.26), look.paint('#ffffff', { decal: true, print: printed(1.44, 0.26, (pen) => pen.text('PLATES', 0.72, 0.14, { ...LABEL, weight: 700, size: 0.16, spacing: 0.18, fill: C.ink })) }), { on, at: [0.9, -1.12, -10.465], cast: false });
   // The book is held to the sloping desk as things are at sea: a ledge under it and a strap across.
   look.mesh(S.slab(4.5, 0.14, 0.26, 0.05, 0.03), P.brass, { on: desk, at: [-1.3, -1.2, 0.04] });
   look.mesh(S.slab(1.5, 0.16, 0.03, 0.02, 0.01), P.soot, { on: book, at: [1.55, 0.78, 0.09], turn: [0, 0, -0.8] });
@@ -89,7 +86,7 @@ export function buildRight({ look, P, stage, sound }, on, log) {
   look.mesh(S.face(0.95, 0.5, 0.05).translate(0, -0.47, 0), look.paint('#ffffff', { side: THREE.DoubleSide, print: printed(0.95, 0.5, (pen, w, h) => {
     pen.fillStyle = '#e9d7a6'; pen.fillRect(0, 0, w, h);
     pen.disc(w / 2, 0.07, 0.03, '#6b5a3a');
-    pen.text('CAMERA', w / 2, 0.24, { ...LABEL, weight: 700, size: 0.14, fill: C.ink }); pen.text('goes here', w / 2, 0.39, { font: 'Grand Hotel', size: 0.16, fill: '#2a2f55' });
+    pen.text('CAMERA', w / 2, 0.3, { ...LABEL, weight: 700, size: 0.15, fill: C.ink });
   }, { density: 260 }) }), { on: tag });
 
   // --- The wall: mounts for photographs not yet taken --------------------------------------------------
@@ -103,8 +100,6 @@ export function buildRight({ look, P, stage, sound }, on, log) {
       }
     }
   } });
-  look.mesh(S.slab(2.9, 0.42, 0.08, 0.08, 0.03), P.brass, { on: wall, at: [0, 2.32, 0.16] });
-  look.mesh(S.face(2.8, 0.34), look.paint('#ffffff', { decal: true, print: printed(2.8, 0.34, (pen) => pen.text('PHOTOGRAPHS', 1.4, 0.18, { ...LABEL, weight: 700, size: 0.2, spacing: 0.2, fill: C.ink })) }), { on: wall, at: [0, 2.32, 0.245], cast: false });
 
   // --- A loudspeaker, and the switch that shuts it up ------------------------------------------------------
   const speaker = look.group({ on, at: [0.25, 1.2, -WALL + 0.8] });

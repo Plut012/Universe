@@ -1,5 +1,5 @@
-// Proves what the first two reviews asked for: that the controls do what a hand expects, that a pause
-// stops everything, and that the card and the lamps never give bad advice.
+// Proves that the controls do what a hand expects, that a pause stops everything, and that the tablet
+// never gives bad advice, never runs off its own edge, and stops telling you what you have already done.
 import * as THREE from 'three';
 import { game } from '../src/game.js';
 import { Guide } from '../src/guide.js';
@@ -11,7 +11,7 @@ import { arrive, dive, GOOD, GREEDY, obey, pass } from './pilots.js';
 
 const RAD = Math.PI / 180, f = (v, n = 1) => v.toFixed(n);
 
-export async function handsAndCard({ test, ok, near, stars, stage, run }) {
+export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
   const key = (k, down = true, more = {}) => document.body.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, bubbles: true, cancelable: true, ...more }));
   const pointer = (type, p, kind = 'mouse') => stage.canvas.dispatchEvent(new PointerEvent(type, { clientX: p.x, clientY: p.y, pointerId: 1, pointerType: kind, button: 0, bubbles: true }));
   const seat = (options = {}) => { stage.pointer = { x: 0, y: 0 }; const c = stage.enter((s) => game(s, { keep: false, seed: 11, habits: { sound: false }, ...options })); run(0.2); return c; };
@@ -88,7 +88,7 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
     const there = eye(); pointer('pointermove', { x: box.right - 40, y: box.top + 20 }); const freely = pace(1.5);
     ok(there.distanceTo(eye()) > 0.4, 'the head should follow the mouse');
     // Cross the cabin to each control, stop on its very edge, and wait: it must still be there, and be what a press takes.
-    const names = ['throttle', 'charge', 'lever', 'homeKey', 'signLeft', 'signRight'], drift = [];
+    const names = ['throttle', 'charge', 'lever', 'tablet', 'signLeft', 'signRight'], drift = [];
     for (const name of names) {
       pointer('pointermove', { x: box.left + 30, y: box.top + 40 }); run(1.5);
       const part = c.parts[name];
@@ -109,15 +109,15 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
       ok(taken === part, `a press on the edge of ${name} took ${taken?.name}`);
       // Held down and dragged about, nothing moves.
       if (name === 'throttle') { pointer('pointermove', { x: at.x - 200, y: at.y }); run(0.5); ok(eye().distanceTo(held) === 0, `the head moved ${eye().distanceTo(held)} during a drag`); }
-      stage.hands.letGo(); pointer('pointerup', at); c.gaze('forward', true); c.flight.choose(null);
+      stage.hands.letGo(); pointer('pointerup', at); c.gaze('forward', true); c.flight.choose(null); c.tablet.raise(false); run(0.5);
     }
     // A mouse flung straight on to the edge of something, with the head still on its way there.
-    for (const name of ['lever', 'charge', 'homeKey']) {
+    for (const name of ['lever', 'charge', 'tablet']) {
       const part = c.parts[name], corner = { x: box.left + 20, y: box.top + 20 };
       pointer('pointermove', corner); run(1.5);
       const at = spot(part.grip ?? part.body); while (stage.hands.pick(at.x, at.y + 1) === part) at.y += 1;
       pointer('pointermove', at); run(1.5); pointer('pointerdown', at);
-      const taken = [...stage.hands.held.values()][0]; stage.hands.letGo(); pointer('pointerup', at); c.gaze('forward', true); c.flight.choose(null); c.ship.controls.charge = false;
+      const taken = [...stage.hands.held.values()][0]; stage.hands.letGo(); pointer('pointerup', at); c.gaze('forward', true); c.flight.choose(null); c.tablet.raise(false); c.ship.controls.charge = false;
       ok(taken === part, `flung on to the edge of ${name}, a press took ${taken?.name}`);
     }
     // Let go after a long drag on the glass: it catches up, gently.
@@ -165,7 +165,7 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
       const go = (seconds) => { for (let i = 0; i < seconds * 60; i++) s.step(1 / 60, false); };
       const press = (k, down = true, repeat = false) => doc.body.dispatchEvent(new page.KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, repeat, bubbles: true, cancelable: true }));
       const point = (type, p) => s.canvas.dispatchEvent(new page.PointerEvent(type, { clientX: p.x, clientY: p.y, pointerId: 1, pointerType: 'mouse', button: 0, bubbles: true }));
-      const everything = () => JSON.stringify({ ship: ship.save(), flight: flight.save(), guide: c.guide.save(), looking: c.state().turned, eye: s.camera.matrixWorld.elements, at: s.time });
+      const everything = () => JSON.stringify({ ship: ship.save(), flight: flight.save(), guide: c.guide.save(), looking: c.state().turned, tablet: c.tablet.up, eye: s.camera.matrixWorld.elements, at: s.time });
       // Nobody aboard yet: she waits, and asks for nothing. The browser's own answers are played by hand here, because a test may not have the mouse.
       ok(s.paused && !$('paused').hidden && $('paused').textContent.includes('Step aboard') && $('cabin').inert, 'it should begin by waiting to be boarded');
       go(0.1); const ashore = JSON.stringify(flight.save()); go(3); ok(JSON.stringify(flight.save()) === ashore, 'and nothing should move meanwhile');
@@ -229,7 +229,7 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
       press('Escape'); press('Escape', false); ok(s.paused, 'Esc pauses, held or not'); press('Escape'); press('Escape', false); ok(s.paused, 'and never goes on: it could not take hold of the mouse'); $('paused').click(); await tick(); ok(!s.paused, 'a press does');
       press('p'); press('p', false); $('menu').click(); $('menu').click(); ok(s.paused && !$('paused').hidden, 'paused by P, opening and shutting the menu leaves it paused');
       pause.goOn();
-      const keys = $('keys').textContent; for (const word of ['Wheel', 'throttle shut', 'pause', 'tilt', 'brakes', 'Right button']) ok(keys.includes(word), `the menu's list of keys should mention '${word}'`);
+      const keys = $('keys').textContent; for (const word of ['Wheel', 'throttle shut', 'pause', 'tilt', 'brakes', 'Right button', 'tablet']) ok(keys.includes(word), `the menu's list of keys should mention '${word}'`);
       $('menu').click(); for (const [id, habit] of [['flipMouse', 'flipMouse'], ['flipKeys', 'flipKeys'], ['mouseRolls', 'mouseRolls']]) { ok(!$(id).checked, `${id} starts off`); $(id).click(); ok(c.habits[habit] === true && c.pilot.habits[habit] === true, `the switch for ${habit} should reach the pilot`); $(id).click(); }
       $('over').click(); $('over').click(); await tick(); ok(!s.paused && s.cockpit !== c, 'starting over goes on at once, with a new ship');
       s.sound.context = null;
@@ -246,9 +246,9 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
     sound.hold('paused', false); ok(gain === 0.8 && calls.at(-1) === 'on', 'and going on');
   });
 
-  // --- The card ---------------------------------------------------------------------------------------------------
+  // --- The tablet's hints ---------------------------------------------------------------------------------------------------
 
-  /** Dives until she is hot, hurt and all but empty, and pulls away, with the card watching. */
+  /** Dives until she is hot, hurt and all but empty, and pulls away, with the guide watching. */
   const spent = (id, seed, touch = false, see = () => {}) => {
     const flight = arrive(stars, id, { seed }), guide = new Guide({ ship: flight.ship, flight, touch });
     dive(flight, { ...GOOD, depth: 0.8, leave: (r, t) => t > 7 || r.hull < 0.7, watch: () => see(guide.step(1 / 30)) });
@@ -256,7 +256,7 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
     return { flight, guide };
   };
   const NEAR = ['sirius', 'barnards-star', 'uv-ceti', 'alpha-centauri'];
-  /** One of every card the trips below bring up, warnings and all. */
+  /** One of every hint the trips below bring up, warnings and all. */
   const everyCard = () => {
     const seen = new Map(), keep = (card) => seen.set(card.title + card.text, card);
     for (const [id, off, hull] of [['sirius', 10], ['sirius', 7, 0.35], ['barnards-star', 6], ['uv-ceti', 8]]) for (const touch of [false, true]) {
@@ -270,7 +270,7 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
     return seen;
   };
 
-  await test('Hot, hurt and all but empty after a dive, a bad pilot who does just what the card says cools first, is never sent in hot or lost, and gets home', () => {
+  await test('Hot, hurt and all but empty after a dive, a bad pilot who does just what the tablet says cools first, is never sent in hot or lost, and gets home', () => {
     const lines = [];
     for (const id of NEAR) for (const [seed, off, hull] of [[7, 12], [8, 10], [9, 13, 0.35]]) {
       const { flight, guide } = spent(id, seed), { ship } = flight;
@@ -288,7 +288,7 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
     return lines.join('\n      ');
   });
 
-  await test('The card speaks up before the hull is hurt, with seconds to spare for whoever is sinking', () => {
+  await test('The tablet speaks up before the hull is hurt, with seconds to spare for whoever is sinking', () => {
     const lines = [];
     for (const id of ['barnards-star', 'lalande-21185', 'sirius']) {
       const flight = arrive(stars, id), { ship } = flight, guide = new Guide({ ship, flight });
@@ -324,44 +324,59 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
     return `${dives} dives, ${sent} told HOME, none of them told otherwise afterwards; the core never passed ${f(hottest, 2)} after that`;
   });
 
-  await test('ALL WELL is out while a flare gathers or strikes, and whenever the card is warning', () => {
-    const c = seat(), { flight, ship, guide } = c, well = () => c.state().well, real = guide.step;
-    run(1); ok(well() > 0.5, `at rest it is lit: ${f(well(), 2)}`);
-    ship.step = () => {}; // so that only the flare and the card can put it out
-    for (const flare of [0.02, 0.29, 1, 0.4]) { flight.step = () => { flight.flare = flare; }; run(1.5); ok(well() < 0.05 && Object.values(ship.warnings).every((l) => l === 'ok'), `with a flare at ${flare}: ${f(well(), 2)}`); flight.step = () => { flight.flare = 0; }; run(1); ok(well() > 0.5, 'and lit again after it'); }
-    const kinds = new Map([...everyCard().values()].map((card) => [card.id, card])), lit = [], out = [];
-    for (const card of kinds.values()) { guide.step = () => card; run(1.5); (well() > 0.4 ? lit : out).push(card.id); }
-    // Too little fuel to go anywhere: the blind above the chart must not send her in while the card says to cool.
-    ship.readings.fuel = ship.readings.rangeLy = ship.readings.rangeHomeLy = 0.01; flight.reach = () => [];
-    for (const [id, sends] of [['cool', false], ['approach', true]]) { const card = kinds.get(id); guide.step = () => card; run(1); flight.choose(null); run(0.1); ok(c.forward.chart.says.includes('SKIM FOR FUEL') === sends, `with the card saying '${card.title}', the blind says '${c.forward.chart.says}'`); }
-    guide.step = real;
-    for (const id of ['lost', 'leave', 'ease', 'cool', 'flare']) ok(out.includes(id), `the card said '${id}' with ALL WELL lit. Lit: ${lit}; out: ${out}`);
-    for (const id of ['skim', 'approach', 'home', 'turn']) ok(lit.includes(id), `'${id}' is no warning, yet ALL WELL was out`);
-    return `lit for ${lit.join(', ')}; out for ${out.join(', ')}`;
-  });
-
-  await test('No card is cut off, for any star’s name, with keys or by touch, and nor is the name on the glass', () => {
-    const c = seat(), { guide, flight } = c, real = guide.step, seen = everyCard();
-    // Every card that names a star, for every star there is, and the ones that name keys as a finger sees them.
-    const asked = (touch, id, more = {}) => { const x = new Flight({ ship: new Ship({ seed: 2 }), stars, seed: 2 }), g = new Guide({ ship: x.ship, flight: x, touch }); x.target = x.systems.get(id); Object.assign(x, more); const card = g.step(0); seen.set(card.title + card.text, card); return card; };
+  await test('No hint is cut off on the tablet, for any star’s name, with keys or by touch, unasked or raised, and nor is the name on the glass', () => {
+    const c = seat(), { guide, flight, tablet } = c, real = guide.step, seen = everyCard();
+    // Every hint that names a star, for every star there is, and the ones that name keys as a finger sees them; and what it says when raised.
+    const asked = (touch, id, more = {}, raised = false) => { const x = new Flight({ ship: new Ship({ seed: 2 }), stars, seed: 2 }), g = new Guide({ ship: x.ship, flight: x, touch }); g.raised = raised; x.target = id && x.systems.get(id); Object.assign(x, more); const card = g.step(0); seen.set(card.title + card.text, card); return card; };
     const all = [...flight.systems.values()].filter((s) => s.id !== 'sun');
     for (const s of all) { for (const touch of [false, true]) ok(asked(touch, s.id).id === 'turn', 'should ask for a turn'); asked(false, s.id, { phase: 'jumping', trip: { from: flight.systems.get('sun'), to: s } }); }
-    let smallest = 9, tightest = '';
-    for (const card of seen.values()) {
-      guide.step = () => card; run(1 / 60);
-      const { words } = c.forward.typed;
-      ok(words.map((w) => w.text).join(' ') === `${card.title} ${card.text}`, `the card shows '${words.map((w) => w.text).join(' ')}'`);
-      for (const w of words) ok(w.left > 0.05 && w.right < 2.2 - 0.05 && w.bottom < 2.62 - 0.05, `'${w.text}' runs off the card '${card.title}': ${[w.left, w.right, w.bottom].map((v) => f(v, 2))}`);
-      const x = words.at(-1).bottom; if (2.62 - x < smallest) { smallest = 2.62 - x; tightest = card.title; }
+    for (const touch of [false, true]) for (const raised of [false, true]) ok(asked(touch, null, {}, raised).id === 'pick', 'should ask for a star');
+    const [W, H] = tablet.read().size, foot = tablet.read().foot;
+    let fullest = 0, tightest = '';
+    for (const raised of [false, true]) for (const card of seen.values()) {
+      tablet.raise(raised); guide.step = () => ({ ...card, offer: true }); run(1 / 60);
+      const words = tablet.read().words.filter((w) => w.top > H - foot), lines = new Set(words.slice(1).map((w) => Math.round(w.top * 100)));
+      ok(words[0]?.text === card.title && words.slice(1).map((w) => w.text).join(' ') === card.text, `the tablet shows '${words.map((w) => w.text).join(' ')}' for '${card.title}. ${card.text}'`);
+      for (const w of words) ok(w.left > 0.05 && w.right < W - 0.05 && w.bottom < H - 0.02, `'${w.text}' runs off the tablet under '${card.title}': ${[w.left, w.right, w.bottom].map((v) => f(v, 2))}`);
+      ok(lines.size <= 3, `'${card.text}' takes ${lines.size} lines`);
+      const x = words.at(-1).bottom; if (x > fullest) { fullest = x; tightest = card.title; }
+      // Unasked, only the foot of it shows, and all of the hint is in that.
+      run(0.8); const { raised: shown, offered } = tablet.read();
+      if (!raised) ok(offered?.title === card.title && shown * H > foot && shown < 0.3 && words.every((w) => w.top > H * (1 - shown)), `unasked, ${f(shown * H, 2)} of ${H} shows for '${card.title}'`);
     }
-    guide.step = real;
+    // Everything else printed on the sheet stays on it too, at 6 lit stars.
+    tablet.raise(true); guide.step = real; run(0.3);
+    for (const w of tablet.read().words) ok(w.left > 0.02 && w.right < W - 0.02 && w.top > 0.02, `'${w.text}' runs off the tablet`);
+    tablet.raise(false);
     for (const s of all) { flight.target = s; run(1 / 60); const { called, name } = c.sight.read(); ok(called === s.name.toUpperCase() && name.words.every((w) => w.left > 0 && w.right < name.width), `the glass cuts off ${called}`); }
-    return `${seen.size} cards for ${all.length} systems; the fullest, '${tightest}', leaves ${f(smallest, 2)} of 2.62`;
+    return `${seen.size} hints for ${all.length} systems; the fullest, '${tightest}', comes to ${f(fullest, 2)} of ${H}`;
+  });
+
+  await test('The tablet offers a hint only while it is news: once a thing is done it is quiet, unless she is stuck, and being destroyed is being stuck', () => {
+    const flight = new Flight({ ship: new Ship({ seed: 4 }), stars, seed: 4 }), guide = new Guide({ ship: flight.ship, flight }), look = (seconds = 1 / 30) => { let s; for (let t = 0; t < seconds; t += 1 / 30) s = guide.step(1 / 30); return s; };
+    ok(look().id === 'pick' && look().offer, 'a newcomer is offered the first thing to do');
+    flight.choose('sirius'); ok(look().id === 'turn' && look().offer, 'and the next');
+    flight.choose(null); const again = look();
+    ok(again.id === 'pick' && !again.offer && guide.state.done.pick, 'having chosen a star once, they are not told how again');
+    ok(look(30).offer, 'unless half a minute goes by with nothing chosen');
+    flight.choose('sirius'); ok(look().id === 'turn' && look().offer, 'turning has not been done yet, so it is still offered');
+    // It is kept with the game.
+    const kept = new Guide({ ship: flight.ship, flight, state: JSON.parse(JSON.stringify(guide.save())) }); flight.choose(null);
+    ok(!kept.step(1 / 30).offer, 'what has been learnt should be saved with the game');
+    // A whole dive learnt, and then lost with the ship.
+    const there = arrive(stars, 'barnards-star'), deep = new Guide({ ship: there.ship, flight: there }), offered = new Set();
+    dive(there, { ...GOOD, watch: () => { const s = deep.step(1 / 30); if (s.offer) offered.add(s.id); } });
+    ok(offered.has('approach') && offered.has('skim') && deep.state.done.approach && deep.state.done.skim, `a first dive: offered ${[...offered]}, done ${Object.keys(deep.state.done)}`);
+    const second = arrive(stars, 'barnards-star'), wiser = new Guide({ ship: second.ship, flight: second, state: deep.save() }), twice = new Set();
+    dive(second, { ...GREEDY, watch: () => { const s = wiser.step(1 / 30); if (s.offer) twice.add(s.id); } });
+    ok(!twice.has('approach') && !twice.has('skim'), `a second dive was offered ${[...twice]}`);
+    pass(second, () => second.system.id === 'sun', () => wiser.step(1 / 30));
+    ok(second.phase === 'cruise' && !wiser.state.done.approach && !wiser.state.done.skim && wiser.step(1 / 30).id === 'lost' && wiser.step(1 / 30).offer, `destroyed, she should be told what became of her and be shown the dive again: ${Object.keys(wiser.state.done)}`);
   });
 
   await test('No label on a dial runs into another or under the bezel, and no screw covers one', () => {
-    const c = seat(), dials = [...c.look.print].filter((t) => t.words?.length && t.image.width === t.image.height && t.words.some((w) => ['HEAT', 'FUEL', 'POWER', 'BUS', 'LOAD', 'SOUND', 'STRAIN'].includes(w.text)));
-    ok(dials.length === 7, `${dials.length} dials with names`);
+    const c = seat(), dials = [...c.look.print].filter((t) => t.words?.length && t.image.width === t.image.height && t.words.some((w) => ['HEAT', 'HULL', 'BUS', 'LOAD', 'SOUND', 'STRAIN'].includes(w.text)));
+    ok(dials.length === 6, `${dials.length} dials with names`);
     for (const { words, image } of dials) {
       const r = image.width / 250 / 2, title = words.map((w) => w.text).join(', ');
       for (const [i, a] of words.entries()) {
@@ -385,7 +400,18 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
         tags += print.words.length;
       }
     }
-    ok(tags === 8, `${tags} words on the four covers`);
+    ok(tags === 4, `${tags} names on the four covers`);
+    // The left bay's panel: no dial, glass, lamp or switch stands on a word, and no word on another.
+    const { words, stands } = c.left.lettering();
+    ok(words.length >= 9 && stands.length >= 14, `${words.length} words and ${stands.length} things on the left panel`);
+    for (const [i, a] of words.entries()) {
+      for (const b of words.slice(i + 1)) ok(a.right < b.left || b.right < a.left || a.bottom > b.top || b.bottom > a.top, `'${a.text}' runs into '${b.text}' on the left panel`);
+      for (const s of stands) {
+        const dx = Math.max(a.left - s.x, 0, s.x - a.right), dy = Math.max(a.bottom - s.y, 0, s.y - a.top);
+        const clear = s.round ? Math.hypot(dx, dy) - s.w / 2 : Math.max(dx - s.w / 2, dy - s.h / 2);
+        ok(clear > 0.02, `'${a.text}' on the left panel is ${f(clear, 2)} from something standing on it at ${s.x}, ${s.y}`);
+      }
+    }
   });
   stage.leave();
 }

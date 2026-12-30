@@ -1,5 +1,6 @@
 // Proves the game: that the star is in the forward glass on the way down and round, that nothing flies the
-// ship but its pilot, that the card alone gets a stranger to a star and home by keys, mouse or touch,
+// ship but its pilot, that the tablet alone gets a stranger to a star and home by keys, mouse or touch, and that
+// somebody who knows the way never needs it but to choose a star,
 // that nothing is lost by closing the page, and that the ship sounds as it should.
 import * as THREE from 'three';
 import { glassShows } from '../src/cabin/shell.js';
@@ -14,7 +15,7 @@ import { Flight } from '../src/world/flight.js';
 import { bands, conditions, cross, dot, plus, size, times, turned, unit } from '../src/world/near-star.js';
 import { tuning } from '../src/tuning.js';
 import { falling } from './living-ship.js';
-import { arrive, dive, GOOD, GREEDY, Hands, jumpTo, pass, steer } from './pilots.js';
+import { arrive, dive, GOOD, GREEDY, Hands, jumpTo, obey, pass, steer } from './pilots.js';
 
 const RAD = Math.PI / 180, f = (v, n = 2) => v.toFixed(n);
 
@@ -24,7 +25,7 @@ export function inGlass(flight) {
   const u = unit(cross(to, Math.abs(to[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), v = cross(to, u);
   let limb = false, seen = 0, all = 0;
   for (let i = 0; i < 120 && !limb; i++) { const a = (i / 60) * Math.PI; limb = glassShows(plus(times(to, Math.cos(edge)), plus(times(u, Math.cos(a)), v, Math.sin(a)), Math.sin(edge))); }
-  for (let y = -4; y <= 18; y += 1) for (let x = -34; x <= 34; x += 2) { const d = unit([Math.tan(x * RAD), Math.tan(y * RAD), -1]); if (glassShows(d)) { all++; if (dot(d, to) > Math.cos(edge)) seen++; } }
+  for (let y = -14; y <= 19; y += 1) for (let x = -30; x <= 30; x += 2) { const d = unit([Math.tan(x * RAD), Math.tan(y * RAD), -1]); if (glassShows(d)) { all++; if (dot(d, to) > Math.cos(edge)) seen++; } }
   return { limb, fills: seen / all };
 }
 
@@ -42,7 +43,8 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
 
   await test('Falling in, the star is in the forward glass and swells until it fills it; going round, its edge comes back into the glass again and again', () => {
     const lines = [];
-    for (const [id, share] of [['sirius', 0.08], ['barnards-star', 0.5], ['sun', 0.3], ['uv-ceti', 0.5]]) {
+    // The scripted good pilot holds a depth by pitching, as far as 60° over the edge where the gas is deep (Sirius, Alpha Centauri); no window forward shows a star that far under the nose.
+    for (const [id, share] of [['sirius', 0.15], ['barnards-star', 0.7], ['sun', 0.6], ['uv-ceti', 0.65], ['alpha-centauri', 0.15]]) {
       let ticks = 0, limbs = 0, coming = 0, seen = 0;
       const wide = [];
       dive(at(id), { ...GOOD, watch: (t, flight) => {
@@ -53,6 +55,14 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       lines.push(`${id}: coming in, seen ${f((100 * seen) / coming, 0)}% of the time and ${wide.map((v) => f(v, 0)).join(', ')} degrees wide every five seconds; edge in the glass for ${f((100 * limbs) / ticks, 0)}% of ${f(ticks / 30, 0)} s of rich gas`);
       ok(seen / coming > 0.7 && wide.every((v, i) => !i || v > wide[i - 1]) && wide.at(-1) > 2.5 * wide[0], lines.at(-1));
       ok(limbs / ticks > share, lines.at(-1));
+    }
+    // Flown as the tablet says, a ring's width of dark between the ring and the star, its edge is in the glass all the way round, at every star.
+    for (const id of ['sirius', 'barnards-star', 'sun', 'uv-ceti', 'alpha-centauri']) {
+      const flight = at(id), hands = new Hands(flight); let gas = 0, edge = 0;
+      flight.ship.controls.stabiliser = true;
+      pass(flight, () => flight.phase !== 'cruise' || gas > 16 * 30, () => { hands.edge(12); flight.ship.controls.throttle = 0.6; if (flight.skim.depth > 0) { gas++; edge += inGlass(flight).limb; } }, 90);
+      lines.push(`${id}: with the nose 12° off the edge, it is in the glass for ${f((100 * edge) / gas, 0)}% of ${f(gas / 30, 0)} s in the gas`);
+      ok(flight.phase === 'cruise' && gas > 200 && edge / gas > 0.8, lines.at(-1));
     }
     // Going straight at it there is nothing else to see.
     const flight = at('sirius'), hands = new Hands(flight); let most = 0;
@@ -226,7 +236,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
 
   // --- The card -------------------------------------------------------------------------------------------
 
-  await test('The card names trouble as it happens: a flare, heat, a hull giving way, being lost, a tow', () => {
+  await test('The tablet names trouble as it happens: a flare, heat, a hull giving way, being lost, a tow, and drifting away from the only fuel there is', () => {
     const seen = (flight, during) => { const guide = new Guide(flight), ids = new Set(); during((dt = 1 / 30) => { const s = guide.step(dt); ids.add(s.id); return s; }); guide.dispose(); return ids; };
     const hot = at('sirius'), a = seen({ ship: hot.ship, flight: hot }, (look) => { dive(hot, { ...GOOD, depth: 0.78, leave: (r) => r.core > 0.52, watch: () => look() }); });
     for (const id of ['approach', 'skim', 'ease', 'leave', 'cool']) ok(a.has(id), `lingering at Sirius should have been told '${id}': ${[...a]}`);
@@ -239,6 +249,19 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     // Home with a tank too empty to go anywhere: the Sun is a star like any other.
     const empty = at('sun', { fuel: 0.2 }), d = seen({ ship: empty.ship, flight: empty }, (look) => { look(); dive(empty, { ...GOOD, watch: () => look() }); pass(empty, (t) => t > 25, () => look()); });
     ok(d.has('approach') && d.has('skim') && d.has('pick'), `low on fuel at home: ${[...d]}`);
+    // Coasting out past a star with too little aboard to jump: it notices, says how to get back, and doing only that gets her there.
+    for (const id of ['sirius', 'barnards-star']) {
+      const adrift = at(id, { fuel: 0.12 }), guide = new Guide({ ship: adrift.ship, flight: adrift }), out = unit(adrift.at);
+      Object.assign(adrift, { at: times(out, 14), velocity: times(out, 0.5) }); adrift.heading = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(...out), new THREE.Vector3(0, 1, 0))).toArray();
+      ok(adrift.reach().length === 0, 'she should have too little fuel to go anywhere');
+      const first = guide.step(1 / 30); let told = null;
+      const seconds = pass(adrift, () => !!told, (t) => { const s = guide.step(1 / 30); if (s.id === 'back') told = { ...s, t, far: adrift.view.star.distance }; }, 60);
+      ok(first.id === 'approach' && told && seconds < 8 && told.offer && /arrow/.test(told.text), `${id}: going away at half a radius a second she was told '${told?.title}' after ${f(seconds, 1)} s`);
+      // Even one who has been told everything before is told this.
+      Object.assign(guide.state.done, { approach: true, back: true, skim: true }); ok(guide.step(1 / 30).offer, 'it should be offered every time');
+      const { said } = obey(adrift, guide, { limit: 150, done: () => adrift.ship.readings.fuelFlow > 0.1 || adrift.phase !== 'cruise' });
+      ok(adrift.phase === 'cruise' && adrift.ship.readings.fuelFlow > 0.1, `${id}: told from ${f(told.far, 0)} radii out, she should have got back to its gas: ${said.map((s) => s.title).join(' / ')}`);
+    }
   });
 
   // --- The real game, by real events -----------------------------------------------------------------------
@@ -259,7 +282,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
         // Down lifts the nose, as pulling a stick back does.
         push: (x, y) => hold([x > 0.3 && 'ArrowRight', x < -0.3 && 'ArrowLeft', y > 0.3 && 'ArrowDown', y < -0.3 && 'ArrowUp'].filter(Boolean)),
         throttle: (v) => { for (let i = 0; i < 40 && Math.abs(c.ship.controls.throttle - v) > 0.05; i++) { hold([v > c.ship.controls.throttle ? 'w' : 's']); run(1 / 30); } hold([]); },
-        choose: (id) => { for (let i = 0; i < 12 && c.flight.target?.id !== id; i++) tap('t'); }, charge: () => tap('c'), lever: () => tap(' '), home: () => tap('h'),
+        ask: () => tap('t'), choose: (id) => { tap('t'); for (let i = 0; i < 12 && c.tablet.read().picked !== id; i++) tap('ArrowRight'); tap('Enter'); }, charge: () => tap('c'), lever: () => tap(' '), home: () => tap('h'),
       };
     },
     // The mouse as it is really flown: held by the game, with the wheel for a throttle and keys for the switches. It never presses anything.
@@ -272,7 +295,10 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
           if (Math.hypot(at.x, at.y) > 2) nudged(at.x, at.y);
         },
         throttle: (v) => { for (let i = 0; i < 20 && Math.abs(c.ship.controls.throttle - v) > 0.05; i++) { stage.canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: v > c.ship.controls.throttle ? -100 : 100, bubbles: true, cancelable: true })); run(1 / 30); } },
-        choose: (id) => { for (let i = 0; i < 12 && c.flight.target?.id !== id; i++) tap('t'); }, charge: () => tap('c'), lever: () => tap(' '), home: () => tap('h'),
+        ask: () => tap('t'),
+        // T, the mouse moved to the star, one press: the button of a mouse the game holds.
+        choose: (id) => { tap('t'); const m = c.tablet.marks.find((k) => k.id === id), far = Math.hypot(m.x, m.y), px = 300 / 2.4; for (let i = 0; i < 4; i++) { nudged((m.x * px) / 4, (-m.y * px) / 4); run(0.05); } ok(far > 0 && c.tablet.read().picked === id, `the mouse moved to ${id} marks ${c.tablet.read().picked}`); mouse('pointerdown', { x: 0, y: 0 }); mouse('pointerup', { x: 0, y: 0 }); run(0.3); },
+        charge: () => tap('c'), lever: () => tap(' '), home: () => tap('h'),
       };
     },
     touch: (c) => {
@@ -287,22 +313,36 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
           by('pointermove', { x: from.x + x * 150, y: from.y + y * 150 });
         },
         throttle: (v) => { const h = c.parts.throttle, now = h.spring.value, p = (k) => { h.pose(k); return stage.hands.project(h.grip); }, a = p(0), b = p(1); h.pose(now); const k = v - c.ship.controls.throttle; drag(h.grip, { x: (b.x - a.x) * k, y: (b.y - a.y) * k }); },
-        choose: (id) => { up(); click(c.forward.chart.place(id), 'touch'); }, charge: () => { up(); click(stage.hands.project(c.parts.charge.grip), 'touch'); },
-        lever: () => drag(c.parts.lever.grip, { x: -10, y: -150 }), home: () => { up(); click(stage.hands.project(c.parts.homeKey.body), 'touch'); },
+        ask: () => { up(); click(stage.hands.project(c.tablet.lens), 'touch'); run(0.3); },
+        choose: (id) => { up(); if (!c.tablet.up) { click(stage.hands.project(c.tablet.lens), 'touch'); run(0.5); } click(c.tablet.place(id), 'touch'); run(0.3); }, charge: () => { up(); click(stage.hands.project(c.parts.charge.grip), 'touch'); },
+        lever: () => drag(c.parts.lever.grip, { x: -4, y: -110 }), home: () => { up(); click(stage.hands.project(c.tablet.lens), 'touch'); run(0.5); click(c.tablet.place('sun'), 'touch'); run(0.3); },
       };
     },
   };
   const clip = (v) => Math.max(-1, Math.min(1, v));
-  /** A stranger who does what the card says and looks at nothing but the glass and the card. */
-  function follow(c, hand, star, limit = 260) {
+  /**
+   * A stranger who does what the tablet says and looks at nothing but the glass and the tablet: what it offers unasked,
+   * or, when it offers nothing, what it says when raised to be asked. `knows`: somebody who has done it all before, and
+   * is never told; they go by what they know, which here is what the tablet would have said.
+   */
+  function follow(c, hand, star, limit = 260, knows = false) {
     const { flight, ship } = c, told = [], aimed = (way) => { const [x, y, z, w] = flight.heading, l = turned(way, [-x, -y, -z, w]), off = D(Math.acos(clip(-l[2]))), k = Math.hypot(l[0], l[1]) || 1; return [(l[0] / k) * off, (l[1] / k) * off]; };
     const nudge = (v, slack, full) => (Math.abs(v) > slack ? clip(v / full) : 0), to = (way, slack = 2) => { const [x, y] = aimed(way); hand.push(nudge(x, slack, 14), nudge(y, slack, 14)); };
     /** `off` degrees out from the star's edge, whichever way she is going round. */
     const beside = (off) => { const down = flight.view.star.direction, up = times(down, -1), nose = Math.asin(1 / Math.max(1, flight.view.star.distance)) + off * RAD; let level = plus(flight.velocity, up, -dot(flight.velocity, up)); if (size(level) < 0.03) level = cross(up, [0.3, 1, 0.2]); return plus(times(unit(level), Math.sin(nose)), down, Math.cos(nose)); };
-    let away = false, t = 0;
+    let away = false, t = 0, asked = -9, answer = null;
+    const read = () => {
+      const now = c.tablet.read();
+      if (knows) return now.hint;
+      if (now.offered) { answer = null; return { ...now.offered, offered: true }; }
+      if (flight.phase !== 'cruise') return answer ?? now.hint; // nothing to be done in a jump, and nothing to ask
+      // Nothing offered: let go of the stick, raise it, read, and lower it again. Not more than every couple of seconds.
+      if (!answer || t - asked > 2) { hand.push(0, 0); hand.ask(); run(0.3); answer = c.tablet.read().up ? c.tablet.read().hint : answer; hand.ask(); run(0.2); asked = t; t += 0.9; }
+      return answer ?? { id: 'none', title: '' };
+    };
     for (; t < limit; t += 1 / 15) {
-      const step = c.forward.step, up = times(flight.view.star.direction, -1);
-      if (step.title !== told.at(-1)?.title) told.push({ title: step.title, id: step.id, t });
+      const step = read(), up = times(flight.view.star.direction, -1);
+      if (step.title !== told.at(-1)?.title) told.push({ title: step.title, id: step.id, t, offered: !!step.offered });
       if (flight.phase !== 'cruise') { hand.push(0, 0); away = true; if (flight.phase === 'destroyed') break; }
       else if (away && flight.system.id === 'sun') break;
       else if (step.id === 'pick') hand.choose(star);
@@ -310,7 +350,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       else if (step.id === 'charge') { hand.push(0, 0); hand.charge(); }
       else if (step.id === 'hold') hand.push(0, 0);
       else if (step.id === 'pull') { hand.push(0, 0); hand.lever(); }
-      else if (step.id === 'approach' || step.id === 'skim') { if (Math.abs(ship.controls.throttle - 0.6) > 0.1) hand.throttle(0.6); to(beside(12)); }
+      else if (step.id === 'approach' || step.id === 'skim' || step.id === 'back') { if (Math.abs(ship.controls.throttle - 0.6) > 0.1) hand.throttle(0.6); to(beside(12)); }
       else if (['ease', 'full', 'hot', 'leave', 'flare', 'out'].includes(step.id)) { if (ship.controls.throttle < 0.9) hand.throttle(1); to(step.id === 'ease' ? beside(35) : up, 6); }
       else if (step.id === 'cool') { if (ship.controls.throttle > 0.05) hand.throttle(0); else hand.push(0, 0); }
       else if (step.id === 'home') { hand.push(0, 0); hand.home(); }
@@ -321,7 +361,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
   }
 
   for (const [how, star, said] of [['keys', 'sirius', 'by keys alone'], ['mouse', 'alpha-centauri', 'by the held mouse, with keys for the switches'], ['touch', 'barnards-star', 'by touch alone']]) {
-    await test(`A stranger who only follows the card goes from the Sun to a star, skims it and comes home, ${said}`, () => {
+    await test(`A stranger who only reads the tablet goes from the Sun to a star, skims it and comes home, ${said}`, () => {
       const c = seat(), heard = [], held = [];
       for (const e of ['destroyed', 'scorched']) c.ship.on(e, () => heard.push(e));
       const down = stage.hands.down.bind(stage.hands); stage.hands.down = (e) => { down(e); if (stage.hands.held.size) held.push(1); };
@@ -330,13 +370,55 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       const { told, seconds } = follow(c, hands[how](c), star), ids = told.map((s) => s.id);
       stage.held = false;
       ok(c.flight.system.id === 'sun' && c.guide.state.trips === 1, `ended at ${c.flight.system.id} after ${f(seconds, 0)} s: ${ids}`);
-      for (const id of ['pick', 'turn', 'charge', 'hold', 'pull', 'jump', 'skim', 'home']) ok(ids.includes(id), `the card never said '${id}': ${ids}`);
+      for (const id of ['pick', 'turn', 'charge', 'hold', 'pull', 'jump', 'skim', 'home']) ok(ids.includes(id), `the tablet never said '${id}': ${ids}`);
+      // What is new to them it offers unasked; what they have done once already, it leaves them to ask for.
+      for (const id of ['pick', 'turn', 'charge', 'pull', 'approach', 'skim', 'home']) ok(told.find((s) => s.id === id).offered, `'${id}' was new to them, and was not offered`);
+      ok(told.some((s) => !s.offered && ['turn', 'charge', 'pull'].includes(s.id)), `done once on the way out, turning, charging and pulling should not be pressed on them again on the way home: ${JSON.stringify(told.map((s) => [s.id, s.offered]))}`);
       ok(!heard.includes('destroyed') && most > least + 0.05, `destroyed, or no fuel: ${heard}, ${f(least)} to ${f(most)}`);
       ok(c.log.map((e) => e.name).join() === `Sun,${c.flight.systems.get(star).name},Sun`, `the log: ${c.log.map((e) => e.name)}`);
       ok(how !== 'mouse' || !held.length, 'with the mouse held, nothing should have been pressed');
       return `${f(seconds, 0)} s, filled to ${f(most)}, hull ${f(c.ship.readings.hull)} at home. ${told.map((s) => s.title).join(' / ')}`;
     });
   }
+
+  await test('A returning player flies the whole trip without the tablet saying a word, and raises it once, to choose the star', () => {
+    const c = seat(), { tablet } = c, seen = [];
+    Object.assign(c.guide.state, { trips: 3, done: Object.fromEntries(['pick', 'turn', 'charge', 'hold', 'pull', 'jump', 'approach', 'skim', 'ease', 'leave', 'full', 'hot', 'out', 'cool', 'home', 'flare'].map((id) => [id, true])) });
+    let raises = 0; const raise = tablet.raise; tablet.raise = (on) => { if (on && !tablet.up) raises++; raise(on); };
+    const update = tablet.update; tablet.update = (dt, s) => { const m = update(dt, s), now = tablet.read(); if (now.offered) seen.push(now.offered.id); return m; };
+    run(1);
+    const { told, seconds } = follow(c, hands.keys(c), 'sirius', 260, true);
+    ok(c.flight.system.id === 'sun' && c.guide.state.trips === 4, `ended at ${c.flight.system.id} after ${f(seconds, 0)} s: ${told.map((s) => s.id)}`);
+    ok(!seen.length, `the tablet spoke unasked to somebody who knew it all: ${[...new Set(seen)]}`);
+    ok(raises === 1, `it was raised ${raises} times`);
+    return `${f(seconds, 0)} s by keys; raised once, and it offered nothing`;
+  });
+
+  await test('While the tablet is raised the held mouse moves its mark and not the ship, the stick goes back to the middle, and one press sets her course and hands the stick back', () => {
+    const c = seat(), { tablet, flight } = c, ctl = c.ship.controls;
+    stage.held = true;
+    try {
+      // Thrown hard over, then T: she must not go on turning with nobody's hand on the stick.
+      for (let i = 0; i < 8; i++) nudged(200, 0); run(0.15); ok(ctl.yaw > 0.7, 'hard over');
+      key('t'); run(0.05); key('t', false); run(0.55);
+      ok(tablet.up && Math.abs(ctl.yaw) < 0.03, `with the tablet raised the stick should be back in the middle within half a second: ${f(ctl.yaw)}`);
+      const heading = [...flight.heading]; flight.turning = [0, 0, 0];
+      const m = tablet.marks.find((k) => k.id === 'barnards-star'), px = 300 / 2.4;
+      for (let i = 0; i < 5; i++) { nudged((m.x * px) / 5, (-m.y * px) / 5); run(0.1); }
+      const turned_ = 2 * Math.acos(Math.min(1, Math.abs(heading.reduce((t, v, i) => t + v * flight.heading[i], 0)))) / RAD;
+      ok(!ctl.yaw && !ctl.pitch && turned_ < 0.05, `the mouse on the tablet steered her: yaw ${ctl.yaw}, pitch ${ctl.pitch}, turned ${f(turned_)}°`);
+      ok(tablet.read().picked === 'barnards-star' && flight.target === null, `the mark should be on Barnard's Star, and nothing set yet: ${tablet.read().picked}`);
+      // A little way off a star still takes it; far from any, nothing does.
+      nudged(12, -9); run(0.1); ok(tablet.read().picked === 'barnards-star', 'near enough is near enough');
+      mouse('pointerdown', { x: 0, y: 0 }); mouse('pointerup', { x: 0, y: 0 }); run(0.6);
+      ok(flight.target?.id === 'barnards-star' && !tablet.up && tablet.read().raised < 0.3, `one press: bound for ${flight.target?.id}, tablet ${tablet.up ? 'up' : 'down'}`);
+      ok(!ctl.yaw && !ctl.pitch && !stage.hands.held.size, 'and the stick is handed back in the middle, with nothing pressed');
+      nudged(0, 160); run(0.2); ok(ctl.pitch > 0.3, 'and is a stick again');
+      // T and T again changes nothing; a press with nothing marked only lowers it.
+      run(tuning.flight.stickRest * 6); key('t'); run(0.3); key('t', false); mouse('pointerdown', { x: 0, y: 0 }); mouse('pointerup', { x: 0, y: 0 }); run(0.3);
+      ok(!tablet.up && flight.target?.id === 'barnards-star', 'a press with the mark on nothing should lower it and leave her course alone');
+    } finally { stage.held = false; }
+  });
 
   await test('The held mouse is a stick: pulled back the nose comes up, it eases to the middle, and the switches turn it round or make it tilt her', () => {
     const c = seat(), got = () => ({ ...c.ship.controls }), rest = () => { run(tuning.flight.stickRest * 8); const { pitch, yaw, roll } = got(); ok(!pitch && !yaw && !roll, `the stick should ease back to nothing: ${pitch}, ${yaw}, ${roll}`); };
@@ -385,7 +467,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     ok(c.ship.controls.brake > 0.9, `a finger holding the handle hard down should brake: ${c.ship.controls.brake}`); mouse('pointerup', p, 'touch'); run(0.6); ok(c.ship.controls.brake === 0, 'and let go, stop');
   });
 
-  await test('A finger, or a mouse that is not held, steers by dragging on the glass; pressing any part of the cabin never does; keys steer even after a click on the chart', () => {
+  await test('A finger, or a mouse that is not held, steers by dragging on the glass; pressing any part of the cabin never does; keys steer even after a press on the tablet', () => {
     const c = seat(), stick = () => Math.hypot(c.ship.controls.pitch, c.ship.controls.yaw), b = stage.canvas.getBoundingClientRect(), glass = { x: b.left + b.width * 0.62, y: b.top + b.height * 0.2 };
     mouse('pointerdown', glass); run(0.2);
     ok(stick() === 0, 'a press alone should not turn her');
@@ -396,26 +478,26 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     c.gaze('forward'); run(0.8);
     mouse('pointerup', glass); run(0.7);
     ok(stick() === 0, 'let go, the stick centres');
-    for (const [name, part] of [['throttle', c.parts.throttle.grip], ['charge', c.parts.charge.grip], ['lever', c.parts.lever.grip], ['sign', c.parts.signLeft.body], ['HOME', c.parts.homeKey.body], ['chart', c.forward.chart.glass]]) {
+    for (const [name, part] of [['throttle', c.parts.throttle.grip], ['charge', c.parts.charge.grip], ['lever', c.parts.lever.grip], ['pointer', c.parts.signLeft.body], ['lens', c.tablet.lens]]) {
       const p = stage.hands.project(part);
       mouse('pointerdown', p); mouse('pointermove', { x: p.x + 60, y: p.y - 40 }); run(0.3);
       ok(stick() === 0, `dragging from the ${name} steered her`);
       mouse('pointerup', p); run(0.3);
-      c.gaze('forward', true); c.ship.controls.throttle = 0; run(0.2);
+      c.gaze('forward', true); c.tablet.raise(false); c.ship.controls.throttle = 0; run(0.2);
     }
-    click(c.forward.chart.place('sirius'));
+    click(stage.hands.project(c.tablet.lens)); run(0.5); click(c.tablet.place('sirius')); run(0.3);
     ok(c.flight.target?.id === 'sirius', 'Sirius chosen');
     key('ArrowRight'); run(0.4);
-    ok(c.flight.target?.id === 'sirius' && c.ship.controls.yaw > 0.8, `the arrow key should steer, not step the chart: ${c.flight.target?.id}, yaw ${c.ship.controls.yaw}`);
+    ok(c.flight.target?.id === 'sirius' && !c.tablet.up && c.ship.controls.yaw > 0.8, `with the tablet down again the arrow key should steer, not step the chart: ${c.flight.target?.id}, yaw ${c.ship.controls.yaw}`);
     key('ArrowRight', false); run(0.5);
     // Reached with Tab, though, the chart keeps its arrows.
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-    c.parts.chart.element.blur(); c.parts.chart.element.focus();
-    c.parts.chart.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); run(0.2);
-    ok(c.flight.target?.id !== 'sirius' && stick() === 0, 'with the keyboard on the chart, arrows step through the stars');
+    const el = c.parts.tablet.element; el.blur(); el.focus();
+    for (const k of ['ArrowRight', 'Enter']) { el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); run(0.2); }
+    ok(c.flight.target && c.flight.target.id !== 'sirius' && stick() === 0, 'with the keyboard on the tablet, arrows step through the stars and Enter sets one');
   });
 
-  await test('Looking aside: a tap stays, a held key or sign is a glance that comes back', () => {
+  await test('Looking aside: a tap stays, a held key or brass pointer is a glance that comes back', () => {
     const c = seat();
     key('1'); run(0.1); key('1', false); run(0.5);
     ok(c.looking === 'left', `tapped 1: ${c.looking}`);
@@ -426,8 +508,8 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     ok(c.looking === 'forward', 'let go after a second, the head comes back');
     run(1);
     const sign = () => stage.hands.project(c.parts.signLeft.body);
-    click(sign()); run(1); ok(c.looking === 'left', `the SHIP sign: ${c.looking}`);
-    click(sign()); run(1); ok(c.looking === 'forward', `the same sign, now FLY: ${c.looking}`);
+    click(sign()); run(1); ok(c.looking === 'left', `the pointer on the left post: ${c.looking}`);
+    click(sign()); run(1); ok(c.looking === 'forward', `the same pointer, swung round: ${c.looking}`);
     const p = sign(); mouse('pointerdown', p); run(1); ok(c.looking === 'left', 'held sign'); mouse('pointerup', p); run(0.1); ok(c.looking === 'forward', 'let go');
   });
 

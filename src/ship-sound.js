@@ -44,7 +44,7 @@ export class ShipSound {
   #positions() {
     const p = this.parts, at = {};
     for (const k of ['charge', 'cooling', 'stabiliser', 'lever', 'sound']) if (p[k]) at[k] = p[k].state;
-    if (p.homeKey) at.homeKey = p.homeKey.down ? 1 : 0;
+    if (p.tablet) at.tablet = p.tablet.tablet.up ? 1 : 0;
     at.target = this.flight.target?.id ?? '';
     return at;
   }

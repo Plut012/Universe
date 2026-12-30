@@ -7,7 +7,7 @@
 Chrome runs with its own throwaway profile, and only the process started here is stopped.
 Set CHROME to use a particular browser.
 """
-import json, os, shutil, subprocess, sys, tempfile, threading, time
+import json, os, re, shutil, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote
@@ -135,6 +135,29 @@ SABOTAGE = [
     ("a lost ship has learnt it all", "src/guide.js", "for (const id of DIVING) delete this.state.done[id];", "", "only while it is news"),
     ("nobody is told she is adrift", "src/guide.js", "if (this.adrift > 4) return ['back',", "if (false) return ['back',", "names trouble"),
     ("the tablet shows all of itself unasked", "src/cabin/tablet.js", "raised.target = up ? 1 : offer ? (FOOT + 0.02) / H : 0;", "raised.target = up || offer ? 1 : 0;", "No hint is cut"),
+    ("the scoop never shuts", "src/ship/ship.js", "const open = s.fuel < (s.scoop ? 1 : 0.99) &&", "const open = true &&", "The scoop opens"),
+    ("gas is drawn going in though the scoop is shut", "src/world/flight.js", "flow: this.ship.readings.scoop ? this.ship.readings.fuelFlow : 0", "flow: this.ship.readings.fuelFlow", "The scoop opens"),
+    ("harm mends by itself", "src/ship/ship.js", "if (harm <= s.worn) return;", "if (harm <= s.worn) { s.worn = harm; return; }", "Harm breaks"),
+    ("home leaves the marks", "src/ship/ship.js", "Object.assign(this.state, structuredClone(NEW), { time: this.state.time });", "Object.assign(this.state, structuredClone(NEW), { time: this.state.time, worn: this.state.worn });", "Harm breaks"),
+    ("heat breaks nothing", "src/ship/ship.js", "heat = clamp((s.core - t.heatWatch) / (1 - t.heatWatch)), harm", "heat = 0, harm", "Harm breaks"),
+    ("the fire is as high at the top of the gas as at the bottom", "src/space/gas.js", "Math.min(1.25, Math.max(0, depth - 0.12) / 0.88) ** 1.7", "Math.min(1.25, Math.max(0, Math.sign(depth)) * 0.6) ** 1.7", "Gas is seen going"),
+    ("nothing stands on her bow", "src/space/space.js", "fire: cruising ? fireAt(view.depth ?? 0, view.speed) : 0", "fire: 0", "With the dash covered"),
+    ("the view is thrown about", "src/cabin/cabin.js", "view.pitch += (wander(t * 3.4, 3, 7) * 0.011", "view.pitch += (wander(t * 3.4, 3, 7) * 0.08", "She is shaken"),
+    ("a buzz with no weight in it", "src/cabin/cabin.js", "view.pitch += (wander(t * 3.4, 3, 7) * 0.011", "view.pitch += (wander(t * 55, 3, 7) * 0.011", "She is shaken"),
+    ("reduced motion shakes as hard", "src/cabin/cabin.js", "slow = heave * tuning.cabin.shake * k;", "slow = heave * tuning.cabin.shake;", "She is shaken"),
+    ("a burst lamp goes on lighting her", "src/cabin/harm.js", "      dome = has('lampBursts') ? EMBER : 1;", "      dome = 1;", "The marks are"),
+    ("the crack is not drawn", "src/cabin/harm.js", "cracked.visible = split >= 0;", "cracked.visible = false;", "The marks are"),
+    ("lamps never flicker", "src/cabin/harm.js", "const trouble = gone() ? 0 :", "const trouble = true ? 0 :", "The marks are"),
+    ("snow on the dash", "src/look/look.js", "float curved = clamp(length(fwidth(n)) * 40., 0., 1.), speck", "float curved = 1., speck", "A flat face"),
+    ("the end fades in", "src/game.js", "veil.style.opacity = lost ? (space.calm ? Math.min(1, t / 0.4) : 1)", "veil.style.opacity = lost ? Math.min(1, t / 0.4)", "The end is white"),
+    ("the end drags on", "src/tuning.json", '"lostSeconds": 3', '"lostSeconds": 6', "The end is white"),
+    ("a star sounds the same at every depth", "src/ship-sound.js", "depth = cruising ? clamp(skim.depth, 0, 1.3) : 0", "depth = cruising ? 0.5 : 0", "Sound over depth"),
+    ("every star sounds alike", "src/ship-sound.js", "this.voice = { fierce: lookFor(facts).fierce,", "this.voice = { fierce: 0.5,", "Sound over depth"),
+    ("the roar is a hiss", "src/sound.js", "(-2 * Math.PI * 500) / c.sampleRate", "(-2 * Math.PI * 9000) / c.sampleRate", "Sound over depth"),
+    ("the scoop is heard though it is shut", "src/ship-sound.js", "const flow = r.scoop && cruising ? clamp(r.fuelFlow) : 0;", "const flow = cruising ? clamp(r.fuelFlow) : 0;", "Sound of the scoop"),
+    ("no hush after a dive", "src/ship-sound.js", "if (cruising) this.hush = Math.max(this.hush, Math.min(1, this.deepest * 1.15));", "", "Sound of the scoop"),
+    ("the end is a long boom", "src/ship-sound.js", "hit({ pitch: 150, fall: 0.3, decay: 0.09, loud: 0.5, noise: 0.85, cut: 1100 }); this.hush = 1; }),", "hit({ pitch: 150, fall: 0.3, decay: 2.5, loud: 0.5, noise: 0.85, cut: 1100 }); }),", "Sound of the scoop"),
+    ("the crack on the glass is never freed", "src/cabin/harm.js", "  look.print.add(crack);\n", "", "Ten jumps"),
     ("head turns the wrong way", "src/cabin/cabin.js", "const WAYS = { left: 1, forward: 0, right: -1 };", "const WAYS = { left: -1, forward: 0, right: 1 };", "head turns"),
 ]
 
@@ -177,8 +200,8 @@ class Browser:
             time.sleep(0.25)
 
 
-def run(change=None, only=""):
-    """One run of the page. `change` is (file, text, replacement), applied as the file is served. `only`: part of the name of the one test to run."""
+def run(change=None, only="", group=""):
+    """One run of the page. `change` is (file, text, replacement), applied as the file is served. `only`: part of the name of the one test to run. `group`: the one group of tests to run."""
     done, box = threading.Event(), {}
 
     class TestHandler(Handler):
@@ -201,7 +224,7 @@ def run(change=None, only=""):
 
     server = open_server(8180, TestHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    browser = Browser(f"http://localhost:{server.server_address[1]}/test/" + (f"?only={quote(only)}" if only else ""))
+    browser = Browser(f"http://localhost:{server.server_address[1]}/test/" + (f"?only={quote(only)}" if only else f"?group={quote(group)}" if group else ""))
     try:
         done.wait(TIMEOUT)
     finally:
@@ -210,10 +233,24 @@ def run(change=None, only=""):
     return box
 
 
+def everything():
+    """The whole suite, a group to a page and three pages at a time. The groups are read from test/tests.js, so a new one cannot be left out, and one that comes back empty is a failure."""
+    tests = (Path(__file__).resolve().parent.parent / "test" / "tests.js").read_text()
+    groups = ["own", *re.findall(r"^  (\w+): \(\) => \w+\(", tests, re.M)]
+    if len(groups) < 2 or len(groups) - 1 != len(re.findall(r"^import \{ \w+ \} from './[\w-]+\.js';$", tests, re.M)):
+        raise SystemExit("FAIL  test/tests.js imports groups of tests that are not in its GROUPS list, or the list could not be read")
+    report = {"results": [], "gl": "unknown"}
+    with ThreadPoolExecutor(3) as several:
+        for group, box in zip(groups, several.map(lambda g: run(group=g), groups)):
+            if not box.get("results"):
+                raise SystemExit(f"FAIL  the group '{group}' gave no results after {TIMEOUT} s. Open /test/?group={group} in a browser to see why.")
+            report["results"] += box["results"]
+            report["gl"] = box["gl"]
+    return report
+
+
 def main():
-    report = run()
-    if not report:
-        raise SystemExit(f"FAIL  no results after {TIMEOUT} s. Open /test/ in a browser to see why.")
+    report = everything()
     failed = [r for r in report["results"] if not r["passed"]]
     for r in report["results"]:
         print(f"{'pass' if r['passed'] else 'FAIL'}  {r['name']}" + (f"\n      {r['note']}" if r["note"] else ""))

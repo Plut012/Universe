@@ -35,7 +35,7 @@ export class Sound {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.hiss = data;
     // The same, with the top taken off: what a roar is made of. Filtered twice, so that nothing cut from it is shrill.
-    const dull = c.createBuffer(1, d.length, c.sampleRate), o = dull.getChannelData(0), k = 1 - Math.exp((-2 * Math.PI * 650) / c.sampleRate);
+    const dull = c.createBuffer(1, d.length, c.sampleRate), o = dull.getChannelData(0), k = 1 - Math.exp((-2 * Math.PI * 500) / c.sampleRate);
     let a = 0, b = 0, most = 0;
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < d.length; i++) { a += (d[i] - a) * k; b += (a - b) * k; o[i] = b; if (pass) most = Math.max(most, Math.abs(b)); } // the first pass only runs the filter in, so the loop has no click at its seam
     for (let i = 0; i < o.length; i++) o[i] /= most;

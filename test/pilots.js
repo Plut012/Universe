@@ -1,6 +1,8 @@
 // Pilots who fly the real controls and see only what a player sees: the needles, the star and the horizon.
 import { Flight } from '../src/world/flight.js';
-import { bands, cross, dot, plus, size, times, turned, unit } from '../src/world/near-star.js';
+import { bands, conditions, cross, dot, plus, size, times, turned, unit } from '../src/world/near-star.js';
+import { tuning } from '../src/tuning.js';
+import { wander } from '../src/world/random.js';
 import { Ship } from '../src/ship/ship.js';
 
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
@@ -153,4 +155,46 @@ export function obey(flight, guide, { late = 0.5, off = 12, limit = 400, done = 
     if (text.includes('gently')) { c.pitch *= 0.5; c.yaw *= 0.5; }
   }, limit);
   return { said, seconds };
+}
+
+/** The rotation whose -Z is `ahead` and whose +Y is as near `up` as that allows, as a quaternion. */
+function facing(ahead, up) {
+  const r = unit(cross(ahead, up)), u = cross(r, ahead), m = [r[0], u[0], -ahead[0], r[1], u[1], -ahead[1], r[2], u[2], -ahead[2]], tr = m[0] + m[4] + m[8];
+  if (tr > 0) { const k = 0.5 / Math.sqrt(tr + 1); return [(m[7] - m[5]) * k, (m[2] - m[6]) * k, (m[3] - m[1]) * k, 0.25 / k]; }
+  if (m[0] > m[4] && m[0] > m[8]) { const k = 2 * Math.sqrt(1 + m[0] - m[4] - m[8]); return [0.25 * k, (m[1] + m[3]) / k, (m[2] + m[6]) / k, (m[7] - m[5]) / k]; }
+  if (m[4] > m[8]) { const k = 2 * Math.sqrt(1 + m[4] - m[0] - m[8]); return [(m[1] + m[3]) / k, 0.25 * k, (m[5] + m[7]) / k, (m[2] - m[6]) / k]; }
+  const k = 2 * Math.sqrt(1 + m[8] - m[0] - m[4]); return [(m[2] + m[6]) / k, (m[5] + m[7]) / k, 0.25 * k, (m[3] - m[1]) / k];
+}
+
+/**
+ * Holds a ship going round the star she is at, at one depth, for as long as you like: for exhibits and for measuring, where a
+ * real dive would not stay put. The place is given; everything it does to her is real, because the ship is stepped by the same
+ * numbers a flight would hand it there. Returns `step(dt)`, to be called in place of flight.step, with these to change as it runs:
+ *   depth   in the gas: 0 at its top, 1 where it kills. Below 0 she is above it: -1 is far out, where a jump lets go.
+ *   speed   0..1, steady
+ *   above   degrees the nose is held over the star's edge
+ *   mend    keeps her whole and cool, to show a depth without its cost
+ */
+export function hover(flight, { depth = 0, speed = 0.8, above = 8, mend = false } = {}) {
+  const { ship } = flight;
+  let round = 0, time = 0, left = 0;
+  const step = (dt) => {
+    const t = tuning.flight, { top, kill } = bands(flight.system.facts), d = step.depth;
+    const far = 1 + (d >= 0 ? top - d * (top - kill) : top + d * d * (t.arriveDistance - 1 - top));
+    left += dt;
+    while (left >= 1 / 120 - 1e-9) {
+      left -= 1 / 120; time += 1 / 120;
+      const pace = step.speed * t.topSpeed;
+      round += (pace / far) / 120;
+      const up = [0, Math.cos(round), -Math.sin(round)], along = [0, -Math.sin(round), -Math.cos(round)], nose = Math.asin(1 / far) + step.above * RAD;
+      flight.at = times(up, far); flight.velocity = times(along, pace); flight.speed = step.speed; flight.turning = [0, 0, 0];
+      flight.heading = facing(unit(plus(times(along, Math.sin(nose)), up, -Math.cos(nose))), up);
+      const here = conditions(flight.bodies, flight.at);
+      flight.skim = { height: here.height, depth: here.depth, closing: 0 };
+      flight.felt = [2, 3, 4].map((k) => wander(time * 1.4, flight.seed, k) * here.gas * t.buffet * t.gusts * 6);
+      if (step.mend) Object.assign(ship.state, { hull: 1, hurtFrom: 1, core: Math.min(ship.state.core, 0.3), frame: Math.min(ship.state.frame, 0.3), worn: 0, soot: 0, fuel: Math.min(ship.state.fuel, 0.6) });
+      ship.step(1 / 120, { light: here.light, gas: here.gas, depth: here.depth, speed: step.speed, gravity: here.gravity / t.thrust, tide: here.tide, homeLy: flight.system.ly });
+    }
+  };
+  return Object.assign(step, { depth, speed, above, mend });
 }

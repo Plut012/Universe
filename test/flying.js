@@ -637,8 +637,8 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     const low = at('sirius'); const skim = over('sirius', 1.9), at_ = [...skim.at];
     ok(note('skimming', await heard(skim, 8, () => Object.assign(skim, { at: at_, velocity: [0.7, 0, 0] }))).loud > rest.loud * 1.8, `gas over the hull should be plain to hear: ${f(says.skimming.loud, 3)} against ${f(rest.loud, 3)}`);
     const trip = over('barnards-star', 1.4); trip.velocity = [0, -0.3, 0];
-    note('destroyed', await heard(trip, 2)); ok(trip.phase === 'destroyed', `should have been destroyed: ${trip.phase}`);
-    ok((await heard(trip, 2)).loud < 0.002, 'and after that there is silence');
+    note('destroyed', await heard(trip, 1.5)); ok(trip.phase === 'destroyed', `should have been destroyed: ${trip.phase}`);
+    ok((await heard(trip, 1.5)).loud < 0.002, 'and after that there is silence'); // she wakes at home three seconds after the end, so this listens before that
     low.ship.state.fuel = 1; Object.assign(low.ship.state, { charge: 1 }); low.ship.controls.charge = true; low.ship.step(1 / 120); low.choose('sun');
     low.heading = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(...low.view.aim), new THREE.Vector3(0, 1, 0))).toArray();
     ok(low.pullLever() === null, 'should jump');

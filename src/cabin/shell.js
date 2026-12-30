@@ -135,5 +135,12 @@ export function buildShell({ look, P }) {
   look.mesh(S.turned([[0.2, -0.02], [0.2, 0.02], [0.15, 0.04], [0, 0.04]], 28), P.brass, { on: hang, at: [0, -1.33, 0] });
   look.mesh(S.ring(0.11, 0.07, 0.03, 0.01, 20), P.brass, { on: hang, at: [0, -1.33, 0.04], cast: false });
 
-  return { bays, hang };
+  // A pencil left on the ledge behind the rail. It slides to the low side when she is thrown about, and fetches up against whichever end.
+  const pencil = look.group({ at: [1.6, lipY + 0.075, lipZ - 0.14] });
+  look.mesh(S.rod([-0.42, 0, 0], [0.36, 0, 0], 0.036, 6), look.paint('#e2b33a'), { on: pencil, cast: false });
+  look.mesh(S.rod([0.36, 0, 0], [0.47, 0, 0], 0.036, 6), look.paint('#c9a06a'), { on: pencil, cast: false });
+  look.mesh(S.rod([0.47, 0, 0], [0.5, 0, 0], 0.014, 5), P.soot, { on: pencil, cast: false });
+  look.mesh(S.rod([-0.5, 0, 0], [-0.42, 0, 0], 0.038, 6), P.red, { on: pencil, cast: false });
+
+  return { bays, hang, pencil, ledge: half - 0.6 };
 }

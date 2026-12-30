@@ -68,10 +68,11 @@ void main() {
   gl_FragColor = vec4(mix(spark, vec3(.86, .95, 1.), vHow.y), 1.);
 }`;
 
-export function buildHarm({ look, P, ship }, { left }) {
+export function buildHarm({ look, P, ship, flight }, { left }) {
   const r = ship.readings, t = () => tuning.ship;
   const has = (key) => r.worn >= t()[key];
   const drawn = { soot: -1, crack: -1 };
+  const gone = () => flight.phase === 'destroyed';
   let time = 0, calm = false;
 
   // --- Soot and the crack: printed on the glass, behind everything in the cabin ------------------------
@@ -105,7 +106,7 @@ export function buildHarm({ look, P, ship }, { left }) {
   look.print.add(soot);
 
   // The crack starts low and to one side, where the fire is, and each ship's is its own.
-  const CW = 15, CH = 9.4, lot = scatter(ship.seed % 9973 + 3), from = [lot(-1.9, 1.9), lot(-2.9, -1.9)];
+  const CW = 15, CH = 9.4, lot = scatter(((ship.seed ?? 7) % 9973) + 3), from = [lot(-1.9, 1.9), lot(-2.9, -1.9)];
   const rays = Array.from({ length: 9 }, (_, i) => {
     const points = [[...from]], reach = i % 3 === 0 ? lot(6, 9.5) : lot(1.6, 4.5), begins = i % 3 === 0 ? 0 : i % 3 === 1 ? lot(0.05, 0.3) : lot(0.3, 0.6);
     // Up and out across the pane: none of it runs down into the sill.
@@ -205,7 +206,7 @@ export function buildHarm({ look, P, ship }, { left }) {
 
       // Flicker. A dropout is a moment, not a dimming: wiring that makes and breaks.
       const strain = clamp((r.stress - T.creakAt) / (T.hurtAt - T.creakAt)), heat = clamp((r.core - (T.heatWatch - 0.12)) / 0.12), loose = Math.min(1, r.worn * 5) * clamp(r.shake * 1.6);
-      const trouble = ship.state.destroyed ? 0 : Math.max(strain, heat * 0.6, loose * 0.8), beat = wander(time * 19, 7, 1) + 0.6 * wander(time * 47, 7, 2);
+      const trouble = gone() ? 0 : Math.max(strain, heat * 0.6, loose * 0.8), beat = wander(time * 9, 7, 1) + 0.6 * wander(time * 23, 7, 2);
       const flicker = s.calm ? 1 - 0.12 * trouble : 1 - trouble * (0.1 + 0.75 * (beat > 1.05 - trouble * 0.95 ? 1 : 0));
 
       flash = Math.max(0, flash - dt * 9);
@@ -218,7 +219,7 @@ export function buildHarm({ look, P, ship }, { left }) {
       if (!cable.visible) drop.set(1.52);
       cable.rotation.z = drop.update(dt) + s.swing.x * 1.4; cable.rotation.x = s.swing.y * 1.4;
       nextArc -= dt * (0.12 + 2.2 * clamp(r.shake * 1.5) + 3 * clamp((r.worn - wornWas) / Math.max(dt, 1e-3) * 4));
-      if (out && nextArc <= 0 && !ship.state.destroyed) {
+      if (out && nextArc <= 0 && !gone()) {
         nextArc = 0.3 + Math.random() * 1.1;
         arcing = s.calm ? 0.25 : 1;
         cable.updateWorldMatrix(true, false);
@@ -230,7 +231,7 @@ export function buildHarm({ look, P, ship }, { left }) {
       // Smoke: as thick as the harm being done this moment, and a thread for as long as the mark is there.
       const rate = dt > 0 ? clamp(((r.worn - wornWas) / dt) * 6) : 0;
       wornWas = r.worn;
-      smoulder += ((has('smokeFrom') && !ship.state.destroyed ? Math.max(0.1, rate, clamp((r.core - T.heatBad) * 4)) : 0) - smoulder) * (1 - Math.exp(-dt / 1.2));
+      smoulder += ((has('smokeFrom') && !gone() ? Math.max(0.1, rate, clamp((r.core - T.heatBad) * 4)) : 0) - smoulder) * (1 - Math.exp(-dt / 1.2));
       puffIn -= dt * (0.5 + smoulder * 11) * (smoulder > 0.02 ? 1 : 0);
       let smoking = false;
       puffs.forEach((p, i) => {

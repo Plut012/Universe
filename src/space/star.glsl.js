@@ -202,8 +202,13 @@ void main() {
   }
   if (uFlash > 0.) {
     float towards = smoothstep(-.5, .9, dot(d, normalize(uCentre + uFlareAt)));
-    float white = uFlash * (.35 + .65 * towards);
-    colour = mix(colour, vec4(mix(uHot, vec3(1.), .7), 1.), step(dot_, white * 1.15));
+    // One sheet of light with a hard, ragged edge: everything at the instant it strikes, then drawing back to
+    // where it came from. Never a scatter of dots, which is what a broken picture looks like.
+    float ragged = textureLod(uCells, uSpin[0] * d, 2.).a - .5;
+    float sheet_ = step(1.15 - uFlash * 1.5, towards + ragged * .35);
+    float rim = step(1.15 - uFlash * 1.5, towards + ragged * .35 + .09) - sheet_;
+    colour = mix(colour, vec4(uGlow, 1.), rim);
+    colour = mix(colour, vec4(mix(uHot, vec3(1.), .7), 1.), sheet_);
   }
 
   colour.a *= uShow;

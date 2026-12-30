@@ -42,12 +42,12 @@ void main() {
   vec3 here = curve(along), tangent = curve(min(1., along + .03)) - curve(max(0., along - .03));
   vec3 across = normalize(cross(tangent, here));
   // A wisp where it is gathered from, full as it comes in over the nose, drawn thin again at the mouth.
-  float wide = (.1 + .2 * lot.w) * (.5 + .8 * uFlow) * smoothstep(0., .5, along) * (1. - .6 * smoothstep(.8, 1., along));
+  float wide = (.1 + .2 * lot.w) * (.72 + .6 * uFlow) * smoothstep(0., .5, along) * (1. - .6 * smoothstep(.8, 1., along));
   here += across * side * wide;
   vAt = vec2(side, along);
   vLot = lot.xyz;
   // The first few come with the first of the gas, and the rest as it thickens.
-  vShow = smoothstep(lot.z * .8, lot.z * .8 + .06, uFlow);
+  vShow = smoothstep(lot.z * .62 - .14, lot.z * .62 - .08, uFlow - .012); // three with the first of it, all of them by two thirds
   gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (uShip * here), 1.);
   gl_Position.z = gl_Position.w * .995;
   if (vShow <= 0.) gl_Position = vec4(2., 2., 2., 1.);

@@ -18,15 +18,19 @@ import { spaceOutside } from './space-outside.js';
 import { cabinTests } from './cabin.js';
 import { flyingTests } from './flying.js';
 import { handsAndTablet } from './hands-and-tablet.js';
+import { starPower } from './star-power.js';
 
 const results = [];
 const rad = (d) => (d * Math.PI) / 180;
 class Failed extends Error {}
 const ok = (yes, what) => { if (!yes) throw new Failed(what); };
 const near = (got, want, within, what) => ok(Math.abs(got - want) <= within, `${what}: got ${got}, wanted ${want} ± ${within}`);
-const only = new URLSearchParams(location.search).get('only'); // part of a test's name: run nothing else
+const asked = new URLSearchParams(location.search), only = asked.get('only'); // part of a test's name: run nothing else
+// A page may be asked for one group of tests, so that several pages can share the work. 'own' is the tests in this file.
+const group = asked.get('group');
+let skipping = !!group && group !== 'own';
 async function test(name, run) {
-  if (only && !name.includes(only)) return;
+  if (skipping || (only && !name.includes(only))) return;
   try { results.push({ name, passed: true, note: (await run()) ?? '' }); }
   catch (e) { results.push({ name, passed: false, note: e instanceof Failed ? e.message : String(e.stack ?? e) }); }
 }
@@ -285,11 +289,18 @@ await test('Leaving a cockpit frees everything it made', () => {
   return first;
 });
 
-await livingShip({ test, ok, near, stars });
-await spaceOutside({ test, ok, near, stars, renderer: stage.renderer });
-await cabinTests({ test, ok, near, stars, stage, run });
-await flyingTests({ test, ok, near, stars, stage, run });
-await handsAndTablet({ test, ok, near, stars, stage, run });
+// Every group of tests is listed here and nowhere else: tools/test.py reads this list to share them out, and fails if any comes back empty.
+const GROUPS = {
+  livingShip: () => livingShip({ test, ok, near, stars }),
+  spaceOutside: () => spaceOutside({ test, ok, near, stars, renderer: stage.renderer }),
+  cabinTests: () => cabinTests({ test, ok, near, stars, stage, run }),
+  flyingTests: () => flyingTests({ test, ok, near, stars, stage, run }),
+  handsAndTablet: () => handsAndTablet({ test, ok, near, stars, stage, run }),
+  starPower: () => starPower({ test, ok, near, stars, stage, run }),
+};
+skipping = false;
+if (group && group !== 'own' && !GROUPS[group]) results.push({ name: `The group of tests called ${group}`, passed: false, note: 'there is no such group' });
+for (const [name, tests] of Object.entries(GROUPS)) if (!group || group === name) await tests();
 
 const report = { results, gl: (() => { const gl = stage.renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; })() };
 document.getElementById('out').textContent = results.map((r) => `${r.passed ? 'pass' : 'FAIL'}  ${r.name}${r.note ? `\n      ${r.note}` : ''}`).join('\n');

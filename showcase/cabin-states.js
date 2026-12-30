@@ -7,7 +7,7 @@ import { Ship } from '../src/ship/ship.js';
 import { arrive, dive, GOOD, GREEDY, pass, steer } from '../test/pilots.js';
 
 const RATE = 30, SEED = 7;
-const HEARD = { ship: ['creak', 'sag', 'charged', 'hurt', 'full', 'destroyed', 'scorched', 'warning'], flight: ['arrived', 'departed', 'flareWarning', 'flare', 'clear', 'home'] };
+const HEARD = { ship: ['creak', 'sag', 'charged', 'hurt', 'full', 'destroyed', 'scorched', 'warning', 'broke', 'scoop'], flight: ['arrived', 'departed', 'flareWarning', 'flare', 'clear', 'home'] };
 
 /** Tapes a flight. Call `take()` once per pilot's tick. */
 function tape(flight) {

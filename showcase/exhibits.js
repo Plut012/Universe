@@ -5,6 +5,7 @@ import { prism } from '../src/cockpits/prism.js';
 import { spaceBench } from './space-exhibit.js';
 import { cabinExhibit, chartExhibit, shipExhibit } from './cabin-exhibit.js';
 import { flyExhibit } from './fly-exhibit.js';
+import { powerExhibit } from './power-exhibit.js';
 
 export const exhibits = [
   { id: 'long-wave', title: 'Long Wave', make: longWave, notice: 'Notice: does turning the knob feel good with nothing else happening?' },
@@ -15,4 +16,5 @@ export const exhibits = [
   { id: 'chart', title: 'The tablet', make: chartExhibit, notice: 'Notice: is it faint enough to forget and plain enough to read? Which stars can you reach, at 5 light-years and at 16?' },
   { id: 'ship', title: 'The ship outside', make: shipExhibit, notice: 'Notice: the cabin with the painted outside behind the glass. Does the star light the cabin from where it truly is?' },
   { id: 'fly', title: 'Flying', make: flyExhibit, notice: 'Notice: is the fall long enough to choose in? Keep the nose a ring’s width off the star’s edge: does she swing round it like something heavy?' },
+  { id: 'power', title: 'The star’s power', make: powerExhibit, notice: 'Notice: turn the sound on, cover the dash with a hand and drag the depth. Could you say how deep she is? Is the quiet far out a relief? Then let it hurt her.' },
 ];

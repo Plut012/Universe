@@ -32,7 +32,7 @@ export class ShipSound {
     this.engine = sound.voice({ kind: 'hiss', filter: ['lowpass', 90, 0.5] });
     this.rumble = sound.voice({ kind: 'hiss', filter: ['lowpass', 60, 1.4] });
     this.weight = sound.voice({ kind: 'triangle', pitch: 43, parts: [1, 1.5, 2.02, 3.01], tremble: [0.37, 22], filter: ['lowpass', 210, 0.6] });
-    this.roar = sound.voice({ kind: 'roar', filter: ['bandpass', 300, 0.5] });
+    this.roar = sound.voice({ kind: 'roar', filter: ['bandpass', 300, 0.8] });
     this.gas = sound.voice({ kind: 'roar', filter: ['bandpass', 300, 3.2] });
     this.gulp = sound.voice({ kind: 'triangle', pitch: 58, parts: [1, 2.01, 2.99], tremble: [4, 40], filter: ['lowpass', 260, 0.7] });
     this.groan = sound.voice({ kind: 'sawtooth', pitch: 41, parts: [1, 1.034], tremble: [0.7, 30], filter: ['lowpass', 120, 1.2] });
@@ -138,15 +138,15 @@ export class ShipSound {
     const cruising = flight.phase === 'cruise', skim = flight.skim, depth = cruising ? clamp(skim.depth, 0, 1.3) : 0, deep = clamp(depth);
     const star = this.#star(), near = cruising && Number.isFinite(skim.height) ? clamp(1 - skim.height / 7) ** 2 : 0, pace = 0.45 + 0.55 * view.speed;
     const ember = 1 - star.fierce;
-    this.rumble.set((0.8 * near ** 1.5 + 1.5 * deep ** 1.3) * (0.8 + 0.5 * ember) * open, { cut: 46 + 22 * star.fierce + 14 * deep });
+    this.rumble.set((0.8 * near ** 1.5 + 1.3 * deep ** 1.4) * (0.8 + 0.5 * ember) * open, { cut: 46 + 22 * star.fierce + 14 * deep });
     this.weight.set((0.04 * near ** 2 + 0.13 * deep ** 1.6) * (0.75 + 0.5 * ember) * open, { pitch: (36 + 12 * star.fierce + 7 * deep) * (1 + 0.03 * r.stress) });
-    this.roar.set(1.15 * deep ** 2 * (1 + 0.5 * clamp(depth - 1, 0, 0.3) / 0.3) * pace * (0.75 + 0.4 * star.fierce) * open, { cut: 150 + (200 + 330 * star.fierce) * deep });
+    this.roar.set(0.95 * deep ** 2 * (1 + 0.5 * clamp(depth - 1, 0, 0.3) / 0.3) * pace * (0.75 + 0.4 * star.fierce) * open, { cut: 140 + (170 + 250 * star.fierce) * deep });
     // The scoop: what is coming in. Shut, there is nothing of it at all.
     const flow = r.scoop && cruising ? clamp(r.fuelFlow) : 0;
-    this.gas.set(Math.sqrt(flow) * 0.9 * open, { cut: 220 + 560 * flow });
-    this.gulp.set(flow ** 0.8 * 0.13 * open, { pitch: 50 + 34 * flow });
+    this.gas.set(Math.sqrt(flow) * 1.7 * open, { cut: 210 + 480 * flow });
+    this.gulp.set(flow ** 0.8 * 0.2 * open, { pitch: 50 + 34 * flow });
     this.groan.set(clamp((r.stress - 0.3) * 1.6) * 0.12 * open, { pitch: 38 + 9 * r.stress });
-    this.howl.set(clamp((depth - 0.72) / 0.33) ** 2 * 0.13 * open, { pitch: 92 + 70 * clamp((depth - 0.72) / 0.5), cut: 420 + 380 * clamp((depth - 0.72) / 0.4) });
+    this.howl.set(clamp((depth - 0.72) / 0.33) ** 2 * 0.13 * open, { pitch: 92 + 70 * clamp((depth - 0.72) / 0.5), cut: 380 + 280 * clamp((depth - 0.72) / 0.4) });
     const go = jumping ? Math.sin(Math.PI * clamp(flight.phaseT * 1.02)) ** 0.5 : 0;
     this.rush.set(go * 0.7, { cut: 110 + 460 * go });
 

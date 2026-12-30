@@ -84,7 +84,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     o.renderOrder = 1 + Math.round(middle.copy(ball.center).applyMatrix4(o.matrixWorld).length() * 3 + ball.radius * 2);
   });
 
-  const harm = buildHarm(env, { left });
+  const harm = buildHarm(env, { left }), pencilY = shell.pencil.position.y;
   // The fire on her bow lights her from under the nose, and the gas going into the scoop glows amber there.
   const underNose = paint.lamp(paint.group({ at: [0, -3.5, -11.6] }), '#ffffff', 9.5), fireTint = paint.lamps.at(-1).tint, AMBER = new THREE.Color('#ffb545');
   const off = [
@@ -110,7 +110,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
   const hung = { x: new Spring(0, { speed: 2.6, ratio: 0.3 }), y: new Spring(0, { speed: 2.6, ratio: 0.3 }) };
   const was = { heading: [...flight.view.heading], key: new THREE.Vector3(), reachIn: 0 };
   const lit = { key: DOME.clone(), tint: new THREE.Color(), shade: new THREE.Color(), star: new THREE.Color(), warm: new THREE.Color(), d: new THREE.Vector3() };
-  let kick = 0, power = 1, shakeNow = 0, heave = 0, where = 'forward', hinted = null, lamp = { flicker: 1, dome: 1 };
+  let kick = 0, power = 1, shakeNow = 0, heave = 0, slide = 0, where = 'forward', hinted = null, lamp = { flicker: 1, dome: 1 };
   const hintable = { throttle: forward.parts.throttle, charge: forward.parts.charge, lever: forward.parts.lever };
   const view = { pitch: -0.012, yaw: 0, fov: 45, width: 13.7, reach: 9.3, at: [0, 0, 0] };
 
@@ -123,7 +123,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     d.y = Math.max(d.y, -0.4); d.z = Math.min(d.z, -0.3); d.normalize();
     // A star takes over from the cabin's own lamp when it is fierce, or when it fills the glass: then
     // the cabin is seen against it, in its colour, and only the lamps are still the ship's own.
-    const dome = tuning.cabin.domeLight * power * lamp.dome, t = Math.max(clamp((strength - 0.3) / 0.6), fills * open), share = t * t * (3 - 2 * t);
+    const dome = tuning.cabin.domeLight * power * (0.72 + 0.28 * lamp.flicker) * lamp.dome, t = // the lamp overhead only dips: a whole cabin going dark and light is hard on the eyes Math.max(clamp((strength - 0.3) / 0.6), fills * open), share = t * t * (3 - 2 * t);
     // A glaring star's light stands in the sky all round it, so it comes down through the canopy
     // as well, and the ribs throw their shadows across the desk.
     d.x *= 1 + 0.6 * glare; d.y += 2 * glare * share; d.z += 0.35 * glare * share; d.normalize();
@@ -158,7 +158,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     /** Turns the head: 'left', 'forward' or 'right'. `atOnce` skips the movement. */
     gaze(way, atOnce = false) { where = way in WAYS ? way : 'forward'; gaze.target = WAYS[where]; if (atOnce) gaze.set(gaze.target); },
     get looking() { return where; },
-    state: () => ({ looking: where, turned: gaze.value, power, scorch: harm.state().soot, harm: harm.state(), log: log.map((e) => e.name), target: flight.target?.id ?? null, tablet: tablet.up, ...forward.read() }),
+    state: () => ({ looking: where, turned: gaze.value, power, alight: sense.power, scorch: harm.state().soot, harm: harm.state(), log: log.map((e) => e.name), target: flight.target?.id ?? null, tablet: tablet.up, ...forward.read() }),
     view(s) {
       const g = gaze.value, side = Math.abs(g), k = s.calm.matches ? 0.2 : 1, shake = shakeNow * tuning.cabin.shake * k;
       view.yaw = (g * tuning.cabin.lookDegrees * Math.PI) / 180;
@@ -206,6 +206,16 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       const [aside, , back] = s.view.felt;
       hung.x.target = clamp(-aside * 0.9, -0.7, 0.7); hung.y.target = clamp(back * 0.9, -0.7, 0.7);
       shell.hang.rotation.z = s.swing.x + hung.x.update(dt); shell.hang.rotation.x = s.swing.y + hung.y.update(dt) * 0.7;
+      // The pencil stays put until the push is more than its rub on the ledge; then it slides, and knocks against the end.
+      if (!s.calm && dt > 0) {
+        const push = -aside * 7 - turnY * 0.9 + wander(t * 8.7, 5, 6) * heave * 1.6, rub = 0.5;
+        if (Math.abs(slide) > 1e-3 || Math.abs(push) > rub) slide += (push - Math.sign(slide || push) * rub - slide * 1.2) * dt; else slide = 0;
+        const x = shell.pencil.position.x + slide * dt, end = shell.ledge;
+        if (Math.abs(x) > end) slide *= -0.25;
+        shell.pencil.position.x = clamp(x, -end, end);
+        shell.pencil.rotation.x += slide * dt * 9; shell.pencil.rotation.y = clamp(slide * 0.05, -0.12, 0.12);
+        shell.pencil.position.y = pencilY + Math.abs(wander(t * 31, 5, 7)) * Math.min(1, shakeNow) * 0.03;
+      }
 
       if (s.calm) gaze.set(gaze.target);
       const turning = !gaze.settled;

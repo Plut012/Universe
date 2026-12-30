@@ -54,6 +54,10 @@ export function buildForward(env) {
   const liquid = look.paint('#ffb545', { flat: 1 });
   const column = look.mesh(new THREE.PlaneGeometry(TUBE, TH * 0.56).translate(TUBE / 2, 0, 0), liquid, { on: tube, at: [-TUBE / 2, -TH * 0.1, 0.024], cast: false });
   const level = new Spring(ship.readings.fuel, { speed: 7, ratio: 0.8 });
+  // Fuel coming in is seen coming in: bright beads run up the column to its head, quicker the more she is taking, and the head of it shines.
+  const froth = look.paint('#fff1c4', { flat: 1, decal: true, print: printed(0.1, 0.1, (pen) => { pen.fillStyle = '#ffffff'; pen.fillRect(0, 0, 0.1, 0.1); }, { density: 80 }) }), beads = Array.from({ length: 6 }, () => look.mesh(new THREE.PlaneGeometry(0.1, TH * 0.24), froth, { on: tube, at: [0, -TH * 0.1, 0.028], cast: false }));
+  const brim = look.mesh(new THREE.PlaneGeometry(0.07, TH * 0.56), froth, { on: tube, at: [0, -TH * 0.1, 0.029], cast: false }), still = new THREE.Color('#ffb545'), pouring = new THREE.Color('#ffd06a');
+  let run = 0;
   // One hard reflection along it, so it reads as glass.
   look.mesh(S.face(TUBE, TH), look.paint('#ffffff', { decal: true, flat: 1, print: printed(TUBE, TH, (pen, w, h) => {
     pen.fillStyle = 'rgba(255,246,220,.2)'; pen.fillRect(w * 0.03, h * 0.14, w * 0.94, h * 0.1);
@@ -144,6 +148,13 @@ export function buildForward(env) {
       level.target = Math.min(1, Math.max(0, r.fuel));
       column.scale.x = Math.max(0.002, level.update(dt) + s.tremble(3) * 0.2);
       if (!level.settled) moving = true;
+      const flow = r.scoop ? r.fuelFlow : 0, filled = column.scale.x * TUBE;
+      run = (run + dt * (0.35 + 2.4 * flow) * (s.calm ? 0.2 : 1)) % 1;
+      beads.forEach((bead, i) => { const u = (run + i / beads.length) % 1; bead.visible = flow > 0.01 && filled > 0.3; bead.position.x = -TUBE / 2 + u * (filled - 0.1); bead.position.y = -TH * 0.1 + (i % 3 - 1) * TH * 0.14; bead.scale.x = (0.5 + 1.5 * flow) * Math.sin(Math.PI * u); });
+      brim.visible = flow > 0.01; brim.position.x = -TUBE / 2 + filled - 0.03; brim.scale.x = 0.6 + 2 * flow;
+      liquid.uniforms.uColour.value.copy(still).lerp(pouring, Math.min(1, flow * 1.6));
+      froth.uniforms.uFlat.value = 0.35 + 0.65 * s.power;
+      if (flow > 0.01) moving = true;
       // Fuel to get home, from the two ranges the ship reports.
       if (r.rangeHomeLy > 0) bugAt.target = Math.min(1, (r.fuel * flight.system.ly) / r.rangeHomeLy);
       bug.position.x = (bugAt.update(dt) - 0.5) * TUBE;

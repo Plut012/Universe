@@ -64,21 +64,25 @@ void main() {
   vec3 n = normalize(vNormalWorld), nv = normalize(vNormalView);
   if (!gl_FrontFacing) { n = -n; nv = -nv; }
   // Speckle: edges between tones break up like sprayed paint.
-  float speck = hash3(floor(vWorld * 110.) + 7.) - .5;
+  float grain = hash3(floor(vWorld * 110.) + 7.) - .5;
+  // An edge between tones lies across a face that curves. A flat face has none: it is one tone all over, and
+  // speckled it would be snow. So the speckle is only as strong as the face is curved, and a flat one
+  // goes from tone to tone all at once, over a few degrees of the light's swing.
+  float curved = clamp(length(fwidth(n)) * 40., 0., 1.), speck = grain * curved, soft = .12 * (1. - curved);
   float facing = dot(n, uKeyDirection);
   float shadow = smoothstep(.35, .65, getShadowMask());
-  float lit = smoothstep(.0, .03, facing + speck * .07 - .1) * shadow;
-  float full = smoothstep(.0, .03, facing + speck * .06 - .4);
+  float lit = smoothstep(-soft, .03 + soft, facing + speck * .07 - .1) * shadow;
+  float full = smoothstep(-soft, .03 + soft, facing + speck * .06 - .4);
   vec3 colour = base * mix(uShadeTint, uKeyTint * mix(.86, 1., full), lit);
   // Starlight from the window, when a star fills it: comes from ahead and above.
-  colour += base * uStarTint * smoothstep(.12, .16, dot(n, normalize(vec3(0., .75, -.65))) + speck * .1);
+  colour += base * uStarTint * smoothstep(.12 - soft, .16 + soft, dot(n, normalize(vec3(0., .75, -.65))) + speck * .1);
   for (int i = 0; i < LAMPS; i++) {
     if (i >= uLampsLit) break;
     vec3 to = uLampAt[i].xyz - vWorld;
     float reach = length(to) / uLampAt[i].w;
     if (reach >= 1.) continue;
     float f = (1. - reach) * (1. - reach) * (.35 + .65 * max(dot(n, normalize(to)), 0.)) * 3.2;
-    f = f * .55 + (floor(f * 3.) + smoothstep(.42, .58, fract(f * 3.) + speck * .1)) / 3. * .45;
+    f = f * .55 + (floor(f * 3.) + smoothstep(.42, .58, fract(f * 3.) + grain * .1)) / 3. * .45;
     colour += (base * .85 + .05) * uLampColour[i] * f;
   }
   vec3 eye = normalize(cameraPosition - vWorld);

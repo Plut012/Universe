@@ -3,9 +3,23 @@
 //
 //   hum      the power bus: it sinks in pitch as the bus sags, and is there whenever she is alive
 //   drive    a rising strain while the drive charges, dragged flat by a weak bus
-//   engine   the throttle; gas: what rushes over the hull; groan: the frame under load
-//   and single sounds: creaks, relays, one soft gong when a lamp first comes on, the crackle
-//   before a flare, the thump of a jump, and hot metal ticking as it cools in the quiet afterwards.
+//   engine   the throttle
+//
+// A star is heard in layers, each coming in deeper than the last, so that how deep she is can be told with eyes shut:
+//   rumble   first, from far above the gas: low enough to feel. Deeper and heavier at a small dense ember.
+//   scoop    from the first gas worth taking: a rush that rises in pitch and weight with what is coming in,
+//            between the clunk of the scoop opening and the heavier one that says full
+//   roar     with depth: gas tearing over the hull, brighter at a hot star. A flare star crackles in it.
+//   rattle   fittings, once she is shaken: more of them and louder the more she is
+//   groan    the frame under load, and a long one each time the hull gives a little
+//   howl     near the depth that kills: a note that climbs, and beats against itself
+// and single sounds: creaks, relays, a lamp bursting, a cable arcing, glass cracking, one soft gong when a
+// lamp first comes on, the crackle before a flare, the thump of a jump and the slam of coming out of one at a
+// star. Climbing out of the gas, everything drops away, hum and all, and comes back slowly: hot metal ticks in
+// the quiet. The end is one crack and then nothing.
+import { lookFor } from './space/star-look.js';
+import { tuning } from './tuning.js';
+
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
 
 export class ShipSound {
@@ -16,11 +30,17 @@ export class ShipSound {
     this.under = sound.voice({ kind: 'sine', pitch: 38, parts: [1, 1.01] });
     this.drive = sound.voice({ kind: 'triangle', pitch: 80, parts: [1, 1.498, 2.01], tremble: [5.2, 9], filter: ['lowpass', 620, 0.5] });
     this.engine = sound.voice({ kind: 'hiss', filter: ['lowpass', 90, 0.5] });
-    this.gas = sound.voice({ kind: 'hiss', filter: ['lowpass', 260, 0.7] });
+    this.rumble = sound.voice({ kind: 'hiss', filter: ['lowpass', 60, 1.4] });
+    this.weight = sound.voice({ kind: 'triangle', pitch: 43, parts: [1, 1.5, 2.02, 3.01], tremble: [0.37, 22], filter: ['lowpass', 210, 0.6] });
+    this.roar = sound.voice({ kind: 'roar', filter: ['bandpass', 300, 0.5] });
+    this.gas = sound.voice({ kind: 'roar', filter: ['bandpass', 300, 3.2] });
+    this.gulp = sound.voice({ kind: 'triangle', pitch: 58, parts: [1, 2.01, 2.99], tremble: [4, 40], filter: ['lowpass', 260, 0.7] });
     this.groan = sound.voice({ kind: 'sawtooth', pitch: 41, parts: [1, 1.034], tremble: [0.7, 30], filter: ['lowpass', 120, 1.2] });
+    this.howl = sound.voice({ kind: 'sawtooth', pitch: 96, parts: [1, 1.493, 2.03], tremble: [9.5, 28], filter: ['lowpass', 760, 0.8] });
     this.rush = sound.voice({ kind: 'hiss', filter: ['lowpass', 150, 0.9] });
     this.hush = 0; // 1 just after a jump: everything drops away, then comes back
-    this.wait = { gong: 0, tick: 0, crackle: 0 };
+    this.wait = { gong: 0, tick: 0, crackle: 0, rattle: 0, spit: 0 };
+    this.deepest = 0; this.arced = 0; this.split = ship.readings.worn;
     this.skin = ship.readings.skin;
     this.was = this.#positions();
     const hit = (how) => sound.hit(how);
@@ -33,12 +53,46 @@ export class ShipSound {
       ship.on('charged', () => { hit({ pitch: 120, fall: 0.5, decay: 0.2, loud: 0.34, noise: 0.35, cut: 500 }); hit({ pitch: 294, decay: 1.4, loud: 0.1, parts: [1, 1.5, 2.01], after: 0.1 }); }),
       ship.on('sag', () => hit({ pitch: 66, fall: 0.5, decay: 0.7, loud: 0.28, noise: 0.2, cut: 220 })),
       ship.on('warning', ({ level }) => { if (this.wait.gong > 0) return; this.wait.gong = 5; hit({ pitch: level === 'bad' ? 233 : 311, decay: 1.8, loud: level === 'bad' ? 0.2 : 0.12, parts: [1, 2.0, 2.76] }); }),
-      ship.on('destroyed', () => { hit({ pitch: 46, fall: 0.35, decay: 1.6, loud: 0.62, noise: 0.5, cut: 200 }); this.hush = 1; }), // and then nothing at all
+      ship.on('destroyed', () => { hit({ pitch: 150, fall: 0.3, decay: 0.09, loud: 0.5, noise: 0.85, cut: 1100 }); this.hush = 1; }), // one crack, and then nothing at all
+      ship.on('scoop', ({ open }) => {
+        if (!open) return hit({ pitch: 72, fall: 0.6, decay: 0.13, loud: 0.22, noise: 0.4, cut: 420 });
+        hit({ pitch: 86, fall: 0.5, decay: 0.17, loud: 0.4, noise: 0.4, cut: 520 });
+        hit({ pitch: 190, fall: 0.7, decay: 0.05, loud: 0.2, noise: 0.7, cut: 1300, after: 0.08 });
+        hit({ pitch: 120, fall: 2.1, decay: 0.4, loud: 0.06, kind: 'sawtooth', after: 0.1 }); // the doors run open
+      }),
+      ship.on('full', () => {
+        hit({ pitch: 60, fall: 0.5, decay: 0.32, loud: 0.5, noise: 0.3, cut: 300 });
+        hit({ pitch: 122, decay: 0.7, loud: 0.11, parts: [1, 2.41] });
+        hit({ pitch: 170, fall: 0.7, decay: 0.05, loud: 0.2, noise: 0.7, cut: 1200, after: 0.07 });
+      }),
+      ship.on('hurt', ({ lost }) => hit({ pitch: 50 + Math.random() * 8, fall: 0.7, decay: 1.1, loud: Math.min(0.34, 0.2 + lost * 2), noise: 0.3, kind: 'sawtooth', parts: [1, 1.51], cut: 190 })),
+      ship.on('broke', ({ what }) => {
+        if (what === 'lamp') {
+          hit({ pitch: 300, decay: 0.06, loud: 0.4, noise: 1, cut: 1700 });
+          hit({ pitch: 118, fall: 0.5, decay: 0.12, loud: 0.24 });
+          for (let i = 0; i < 5; i++) hit({ pitch: 1400 + Math.random() * 900, decay: 0.07 + Math.random() * 0.14, loud: 0.045, kind: 'triangle', after: 0.12 + Math.random() * 0.7 });
+        } else if (what === 'smoke') hit({ pitch: 200, decay: 0.6, loud: 0.2, noise: 1, cut: 650 });
+        else if (what === 'glass') this.#crack(0.42);
+      }),
       flight.on('departed', ({ rough }) => { hit({ pitch: 74, fall: 0.35, decay: 1.5, loud: 0.62, noise: 0.35, cut: 160 }); if (rough > 0.4) hit({ pitch: 110, fall: 0.5, decay: 0.8, loud: 0.3, noise: 0.5, cut: 300, after: 0.25 }); }),
-      flight.on('arrived', ({ rough }) => { hit({ pitch: 48, fall: 0.6, decay: 1.8, loud: 0.5 + 0.12 * rough, noise: 0.25, cut: 140 }); this.hush = 1; }),
+      // Out of the jump the star is suddenly there, and is heard to be: a blow, and its own note under it, heavier for a fierce one.
+      flight.on('arrived', ({ rough, system }) => {
+        const fierce = lookFor(system.facts).fierce;
+        hit({ pitch: 48, fall: 0.6, decay: 1.8, loud: 0.42 + 0.1 * rough, noise: 0.25, cut: 140 });
+        hit({ pitch: 200, decay: 0.5 + 0.5 * fierce, loud: 0.16 + 0.16 * fierce, noise: 1, cut: 260 + 500 * fierce });
+        hit({ pitch: 62 + 40 * fierce, fall: 0.8, decay: 2.4, loud: 0.07 + 0.1 * fierce, kind: 'triangle', parts: [1, 1.5, 2.01], after: 0.05 });
+        this.hush = 1;
+      }),
       flight.on('flare', () => hit({ pitch: 44, fall: 0.6, decay: 2.2, loud: 0.45, noise: 0.6, cut: 210 })),
       flight.on('home', () => hit({ pitch: 196, decay: 2.6, loud: 0.12, parts: [1, 1.5, 2, 3.01], after: 1.2 })),
     ];
+  }
+
+  /** What kind of star she is at, as far as the ear is concerned: `fierce` 0 for an ember to 1 for Sirius, and whether it flares. */
+  #star() {
+    const facts = this.flight.system.facts;
+    if (this.facts !== facts) { this.facts = facts; this.voice = { fierce: lookFor(facts).fierce, flares: !!facts.flares }; }
+    return this.voice;
   }
 
   #positions() {
@@ -49,12 +103,19 @@ export class ShipSound {
     return at;
   }
 
+  /** Glass letting go: a hard snap, and the splinters of it. */
+  #crack(loud) {
+    this.sound.hit({ pitch: 300, decay: 0.035, loud, noise: 1, cut: 1500 });
+    this.sound.hit({ pitch: 880, fall: 0.5, decay: 0.12, loud: loud * 0.35, kind: 'triangle' });
+    for (let i = 0; i < 3; i++) this.sound.hit({ pitch: 1300 + Math.random() * 700, decay: 0.03, loud: loud * 0.25, noise: 0.7, cut: 1600, after: 0.05 + Math.random() * 0.3 });
+  }
+
   #relay(loud = 0.22, after = 0) { this.sound.hit({ pitch: 210 + Math.random() * 60, fall: 0.6, decay: 0.045, loud, noise: 0.6, cut: 1500, after }); }
 
   update(dt) {
     const { ship, flight, wait } = this, r = ship.readings, view = flight.view, c = ship.controls, jumping = flight.phase === 'jumping';
     for (const k of Object.keys(wait)) wait[k] = Math.max(0, wait[k] - dt);
-    this.hush *= Math.exp(-dt / 2.6);
+    this.hush *= Math.exp(-dt / 3.2);
     const gone = flight.phase === 'destroyed', open = gone ? 0 : 1 - 0.85 * this.hush, bus = clamp(r.bus, 0.05, 1), sag = 0.6 + 0.4 * bus;
 
     // What moved in the cabin since last time.
@@ -66,17 +127,32 @@ export class ShipSound {
     }
     this.was = now;
 
-    this.hum.set((0.09 + 0.05 * r.load) * (0.35 + 0.65 * bus) * open, { pitch: 52 * sag });
-    this.under.set(0.05 * open, { pitch: 38 * sag });
+    this.hum.set((0.07 + 0.04 * r.load) * (0.35 + 0.65 * bus) * open, { pitch: 52 * sag });
+    this.under.set(0.04 * open, { pitch: 38 * sag });
     const charging = c.charge ? 1 : 0;
     this.drive.set(clamp(r.charge * 1.4) * (0.035 + 0.05 * charging) * open, { pitch: (78 + 118 * r.charge ** 1.3) * sag, cut: 260 + 420 * r.charge });
     const push = Math.max(ship.throttle, ship.brake);
     this.engine.set(push * 0.34 * open, { cut: 70 + 190 * push });
-    const rushing = clamp(r.fuelFlow * 1.6 + r.shake * 0.45 * clamp(flight.skim.depth)) * (0.4 + 0.6 * view.speed);
-    this.gas.set(jumping ? 0 : rushing * 1.05 * open, { cut: 240 + 380 * clamp(r.fuelFlow * 1.2) });
-    this.groan.set(clamp((r.stress - 0.35) * 1.6) * 0.1 * open, { pitch: 38 + 9 * r.stress });
+
+    // The star. `near` is its presence before there is any gas: nothing a few radii out, and all of it at the surface.
+    const cruising = flight.phase === 'cruise', skim = flight.skim, depth = cruising ? clamp(skim.depth, 0, 1.3) : 0, deep = clamp(depth);
+    const star = this.#star(), near = cruising && Number.isFinite(skim.height) ? clamp(1 - skim.height / 7) ** 2 : 0, pace = 0.45 + 0.55 * view.speed;
+    const ember = 1 - star.fierce;
+    this.rumble.set((0.8 * near ** 1.5 + 1.5 * deep ** 1.3) * (0.8 + 0.5 * ember) * open, { cut: 46 + 22 * star.fierce + 14 * deep });
+    this.weight.set((0.04 * near ** 2 + 0.13 * deep ** 1.6) * (0.75 + 0.5 * ember) * open, { pitch: (36 + 12 * star.fierce + 7 * deep) * (1 + 0.03 * r.stress) });
+    this.roar.set(1.15 * deep ** 2 * (1 + 0.5 * clamp(depth - 1, 0, 0.3) / 0.3) * pace * (0.75 + 0.4 * star.fierce) * open, { cut: 150 + (200 + 330 * star.fierce) * deep });
+    // The scoop: what is coming in. Shut, there is nothing of it at all.
+    const flow = r.scoop && cruising ? clamp(r.fuelFlow) : 0;
+    this.gas.set(Math.sqrt(flow) * 0.9 * open, { cut: 220 + 560 * flow });
+    this.gulp.set(flow ** 0.8 * 0.13 * open, { pitch: 50 + 34 * flow });
+    this.groan.set(clamp((r.stress - 0.3) * 1.6) * 0.12 * open, { pitch: 38 + 9 * r.stress });
+    this.howl.set(clamp((depth - 0.72) / 0.33) ** 2 * 0.13 * open, { pitch: 92 + 70 * clamp((depth - 0.72) / 0.5), cut: 420 + 380 * clamp((depth - 0.72) / 0.4) });
     const go = jumping ? Math.sin(Math.PI * clamp(flight.phaseT * 1.02)) ** 0.5 : 0;
     this.rush.set(go * 0.7, { cut: 110 + 460 * go });
+
+    // Climbing out of the gas is climbing into quiet: the deeper she has been, the deeper the hush.
+    if (depth > 0) this.deepest = Math.max(this.deepest, deep);
+    else if (this.deepest > 0) { if (cruising) this.hush = Math.max(this.hush, Math.min(1, this.deepest * 1.15)); this.deepest = 0; }
 
     if (gone) { this.skin = r.skin; return; }
     // Before a flare, the wireless crackles.
@@ -85,12 +161,29 @@ export class ShipSound {
       wait.crackle = (0.03 + Math.random() * 0.3) * (1.3 - near);
       this.sound.hit({ pitch: 300, decay: 0.02 + Math.random() * 0.03, loud: 0.07 + 0.12 * near, noise: 1, cut: 900 + Math.random() * 900 });
     }
+    // Fittings, shaken; and at a flare star, the gas itself spits.
+    if (r.shake > 0.12 && wait.rattle <= 0) {
+      const k = clamp(r.shake);
+      wait.rattle = (0.03 + Math.random() * 0.22) / (0.25 + k);
+      this.sound.hit({ pitch: 240 + Math.random() * 500, fall: 0.8, decay: 0.018 + Math.random() * 0.03, loud: 0.025 + 0.08 * k * Math.random(), noise: 0.75, cut: 500 + Math.random() * 800 });
+    }
+    if (star.flares && deep > 0.15 && wait.spit <= 0) {
+      wait.spit = (0.05 + Math.random() * 0.5) / (0.3 + deep);
+      this.sound.hit({ pitch: 300, decay: 0.012 + Math.random() * 0.03, loud: 0.05 + 0.1 * deep * Math.random(), noise: 1, cut: 700 + Math.random() * 900 });
+    }
+    // The cable arcing, and the crack running on across the glass.
+    const arcing = this.parts.harm?.arcing ?? 0;
+    if (arcing > 0.5 && this.arced <= 0.5) for (let i = 0; i < 3; i++) this.sound.hit({ pitch: 300, decay: 0.012 + Math.random() * 0.025, loud: 0.12 + Math.random() * 0.12, noise: 1, cut: 1300 + Math.random() * 600, after: i * 0.035 * Math.random() });
+    this.arced = arcing;
+    const from = tuning.ship.glassCracks;
+    if (r.worn > from && Math.floor(((r.worn - from) / (1 - from)) * 16) > Math.floor(((Math.max(from, this.split) - from) / (1 - from)) * 16)) this.#crack(0.2);
+    this.split = r.worn;
     // Hot metal, shrinking.
     const cooling = dt > 0 ? clamp((this.skin - r.skin) / dt * 12) : 0;
     this.skin = r.skin;
     if (!jumping && cooling > 0.02 && wait.tick <= 0) {
       wait.tick = (0.12 + Math.random() * 0.9) / (0.3 + cooling);
-      this.sound.hit({ pitch: 700 + Math.random() * 500, fall: 0.9, decay: 0.03, loud: 0.035 + 0.05 * cooling, noise: 0.35, cut: 1700 });
+      this.sound.hit({ pitch: 700 + Math.random() * 500, fall: 0.9, decay: 0.03, loud: (0.035 + 0.05 * cooling) * (1 + this.hush), noise: 0.35, cut: 1700 });
     }
   }
 

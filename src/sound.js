@@ -34,16 +34,24 @@ export class Sound {
     const d = data.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.hiss = data;
+    // The same, with the top taken off: what a roar is made of. Filtered twice, so that nothing cut from it is shrill.
+    const dull = c.createBuffer(1, d.length, c.sampleRate), o = dull.getChannelData(0), k = 1 - Math.exp((-2 * Math.PI * 650) / c.sampleRate);
+    let a = 0, b = 0, most = 0;
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < d.length; i++) { a += (d[i] - a) * k; b += (a - b) * k; o[i] = b; if (pass) most = Math.max(most, Math.abs(b)); } // the first pass only runs the filter in, so the loop has no click at its seam
+    for (let i = 0; i < o.length; i++) o[i] /= most;
+    this.dull = dull;
     this.master = c.createGain();
     this.master.gain.value = 0;
+    // A limiter and no more: the quiet far out and the roar at the bottom are meant to be far apart.
     const soften = c.createDynamicsCompressor();
+    Object.assign(soften.threshold, { value: -9 }); Object.assign(soften.knee, { value: 8 }); Object.assign(soften.ratio, { value: 10 }); Object.assign(soften.attack, { value: 0.004 }); Object.assign(soften.release, { value: 0.3 });
     this.master.connect(soften).connect(c.destination);
     for (const v of this.voices) v.build();
   }
 
   /**
    * A sound that is always running at some level.
-   * `kind`: 'hiss' or an oscillator type. `parts`: frequency ratios that sound together.
+   * `kind`: 'hiss', 'roar' (hiss with the top taken off) or an oscillator type. `parts`: frequency ratios that sound together.
    * `filter`: [type, frequency, q].
    */
   voice({ kind, pitch = 220, parts = [1], filter = null, tremble = null }) {
@@ -61,9 +69,9 @@ export class Sound {
         into = voice.filter;
       }
       voice.sources = parts.map((ratio) => {
-        if (kind === 'hiss') {
+        if (kind === 'hiss' || kind === 'roar') {
           const s = c.createBufferSource();
-          Object.assign(s, { buffer: this.hiss, loop: true });
+          Object.assign(s, { buffer: kind === 'hiss' ? this.hiss : this.dull, loop: true });
           s.connect(into);
           s.start(0, Math.random() * 2);
           return s;

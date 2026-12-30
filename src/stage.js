@@ -148,7 +148,7 @@ export class Stage {
     const yaw = view.yaw ?? 0, across = x + (view.at?.[0] ?? 0), along = view.at?.[2] ?? 0;
     c.position.set(across * Math.cos(yaw) + along * Math.sin(yaw), y + (view.at?.[1] ?? 0), along * Math.cos(yaw) - across * Math.sin(yaw));
     // The eyes stay mostly on the middle of the window as the head moves.
-    c.rotation.set(view.pitch - y * 0.035, x * 0.035 + yaw, 0, 'YXZ');
+    c.rotation.set(view.pitch - y * 0.035, x * 0.035 + yaw, view.roll ?? 0, 'YXZ');
     if (this.calm.matches) this.near.set(this.near.target);
     const n = this.near.update(dt);
     if (n > 0.001 && this.lastPage) {

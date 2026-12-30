@@ -18,6 +18,7 @@ import { bakeCells, RAY_VERTEX } from './cells.js';
 import { Flames } from './flames.js';
 import { lookFor } from './star-look.js';
 import { Motes } from './motes.js';
+import { Gas, fireAt } from './gas.js';
 import { Tunnel } from './tunnel.js';
 import { STAR_FRAGMENT } from './star.glsl.js';
 
@@ -169,18 +170,19 @@ class Body {
  *                      `strength` is 0 in the dark and 1 when the cabin should be flooded.
  *                      Also `fills`, 0 to 1: how much of the sky its disc takes, whatever its heat;
  *                      `shade`, the colour it throws into shadows; `glare`, 0 to 1: how much of its
- *                      light stands in the sky round it instead of on its face; `flash`, a flare striking.
+ *                      light stands in the sky round it instead of on its face; `flash`, a flare striking;
+ *                      `fire`, 0 to a little over 1: how high the burning gas stands on her bow, which lights her from below.
  *   calm               set true for reduced motion: no shimmer, no rush, a gentler flash
  *   renderThrough(renderer, camera, target)   the same outside through another eye
  */
 export function makeSpace(renderer, stars) {
   const sky = new Sky(stars, NIGHT);
   const cells = bakeCells(renderer);
-  const bodies = [], motes = new Motes(sky.scene), tunnel = new Tunnel(sky.scene);
+  const bodies = [], motes = new Motes(sky.scene), tunnel = new Tunnel(sky.scene), gust = new Gas(sky.scene);
   const way = new THREE.Vector3(), at = new THREE.Vector3();
   let travelled = false;
   const heading = new THREE.Quaternion(), tilt = new THREE.Quaternion();
-  let time = 0, pixel = 0.001, disposed = false, dazzle = 0;
+  let time = 0, slow = 0, pixel = 0.001, disposed = false, dazzle = 0;
   sky.starUniforms.uNear.value = NEAR_LY;
 
   // The fainter stars arrive a moment later. Without them the sky is merely sparser.
@@ -191,7 +193,7 @@ export function makeSpace(renderer, stars) {
   const space = {
     sky,
     calm: false,
-    light: { direction: new THREE.Vector3(0, 0, -1), colour: new THREE.Color(0, 0, 0), strength: 0, fills: 0, shade: new THREE.Color(0, 0, 0), glare: 0, flash: 0 },
+    light: { direction: new THREE.Vector3(0, 0, -1), colour: new THREE.Color(0, 0, 0), strength: 0, fills: 0, shade: new THREE.Color(0, 0, 0), glare: 0, flash: 0, fire: 0 },
 
     update(dt, view) {
       time += dt;
@@ -227,6 +229,10 @@ export function makeSpace(renderer, stars) {
       // Gas thick enough to take fuel from is thick enough to see go by: that is how fast she is going.
       motes.move(at, clamp((gas / (gas + 0.12)) * 1.5 * (0.3 + 0.7 * view.speed) * tuning.space.sparks), Math.min(0.35, (view.star.distance - 0.9) * 0.12),
         cruising && !space.calm ? 0.85 * Math.min(1, view.speed * 1.5) : 0, dt, main.look);
+
+      // Fuel going in under the nose, and the fire on her bow. With reduced motion they are there, and all but still.
+      slow += dt * (space.calm ? 0.1 : 1);
+      gust.show({ heading, course: view.course && way.set(...view.course), flow: cruising ? view.flow ?? 0 : 0, fire: cruising ? fireAt(view.depth ?? 0, view.speed) : 0, look: main.look, time: slow, pixel, dt });
 
       // The jump.
       const travelling = !cruising && !!view.from && !!view.to;
@@ -266,16 +272,20 @@ export function makeSpace(renderer, stars) {
         light.glare = lit.body.look.veil;
         light.flash = clamp(lit.body.flash);
       }
+      light.fire = gust.level;
       if (go * 0.3 > light.strength) {
         light.direction.copy(way).applyQuaternion(tilt.copy(heading).invert());
         light.colour.copy(tunnel.pale);
         light.strength = go * 0.3;
-        light.fills = light.glare = light.flash = 0;
+        light.fills = light.glare = light.flash = light.fire = 0;
       }
     },
 
     /** How thickly sparks of gas are going by, 0 to 1. */
     get sparks() { return motes.points.visible ? motes.uniforms.uShow.value : 0; },
+    /** How much gas is seen going into the scoop, 0 to 1, and how high the fire stands on her bow, 0 to a little over 1. */
+    get streams() { return gust.ribbons.visible ? gust.flow : 0; },
+    get fire() { return gust.fire.visible ? gust.level : 0; },
     /** How plainly the dust shows that tells the pilot which way she is going, 0 to 1. */
     get dust() { return motes.points.visible ? motes.uniforms.uDust.value : 0; },
 
@@ -296,6 +306,7 @@ export function makeSpace(renderer, stars) {
       disposed = true;
       for (const body of bodies) body.dispose();
       motes.dispose();
+      gust.dispose();
       tunnel.dispose();
       cells.dispose();
       sky.dispose();

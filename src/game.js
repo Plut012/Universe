@@ -44,7 +44,7 @@ export function game(stage, { saved = null, habits: own = {}, keep = true, seed 
   const save = () => { if (keep) remember(packed(world, habits)); };
   const sound = { get on() { return habits.sound; }, set(on) { habits.sound = on; stage.sound.setOn(on); save(); } };
   const cabin = makeCabin(stage, { ship, flight, sky: space, light: () => space.light, log, guide, pilot, sound });
-  const noise = new ShipSound(stage.sound, { ship, flight, parts: cabin.parts });
+  const noise = new ShipSound(stage.sound, { ship, flight, parts: { ...cabin.parts, harm: cabin.harm } });
   pilot.attach(cabin, stage);
   pilot.onSound = () => sound.set(!habits.sound);
   // Browsers allow sound only after a press or a key; for a finger, only once it is lifted.
@@ -54,18 +54,18 @@ export function game(stage, { saved = null, habits: own = {}, keep = true, seed 
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', hidden);
   const off = [flight.on('departed', save), flight.on('arrived', save), flight.on('home', save)];
 
-  // The end of her: white, then dark, and home comes up out of it. Nothing of it is drawn unless it is happening.
+  // The end of her: white at once, with no sound; the white goes out; and home comes up out of the dark. Nothing of it is drawn unless it is happening.
   const veil = Object.assign(document.createElement('div'), { className: 'veil', hidden: true });
   stage.holder.append(veil);
   let dark = 0;
   const fall = (dt) => {
     const lost = flight.phase === 'destroyed', t = flight.phaseT * tuning.flight.lostSeconds;
-    dark = lost ? 1 : Math.max(0, dark - dt / 2.5);
+    dark = lost ? 1 : Math.max(0, dark - dt / 2);
     veil.hidden = dark === 0;
     if (!dark) return;
-    const white = lost && !space.calm ? Math.max(0, 1 - Math.max(0, t - 0.3) / 0.5) : 0;
+    const white = lost && !space.calm ? Math.max(0, 1 - Math.max(0, t - 0.35) / 0.7) ** 2 : 0;
     veil.style.background = `rgb(${[255, 250, 240].map((v) => Math.round(v * white))})`;
-    veil.style.opacity = lost ? Math.min(1, t / 0.12) : dark ** 1.5;
+    veil.style.opacity = lost ? (space.calm ? Math.min(1, t / 0.4) : 1) : dark ** 1.5;
   };
 
   const { update, dispose } = cabin;

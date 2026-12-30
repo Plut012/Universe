@@ -21,6 +21,7 @@
     "chargeSeconds": 5, "chargeFadeSeconds": 4, "chargeHeat": 0.03, "jumpHeat": 0.12, "jumpDamage": 0.12, "jumpStrain": 0.6,
     "gravityStrain": 0.9, "gasStrain": 0.7, "pressStrain": 1.0, "pressPower": 7, "tideStrain": 0.25, "hotTurnStrain": 0.08, "hotHullStrain": 0.4, "flareStrain": 1.6, "steadyEases": 0.65, "steadying": 1,
     "creakAt": 0.38, "hurtAt": 0.55, "strainDamage": 0.4, "scorchDamage": 0.05,
+    "lampBursts": 0.06, "smokeFrom": 0.18, "sparksFrom": 0.32, "glassCracks": 0.45,
     "lampForesight": 0.35, "heatWatch": 0.55, "heatBad": 0.8
   },
   "flight": {
@@ -30,7 +31,7 @@
     "gravity": 0.2, "gravityContrast": 0.35, "companionPull": 2.2, "companionSpread": 0.8, "tide": 3,
     "light": 1.8, "lightContrast": 2, "gasDepth": 0.5, "gasContrast": 1, "scoopGas": 0.02, "killGas": 0.45,
     "flareWarningSeconds": 5, "flareSeconds": 2.5, "flareReach": 0.9,
-    "alignedDegrees": 4, "jumpSeconds": 5.6, "towSeconds": 12, "lostSeconds": 4.5
+    "alignedDegrees": 4, "jumpSeconds": 5.6, "towSeconds": 12, "lostSeconds": 3
   },
   "space": { "glare": 1, "shimmer": 1, "sparks": 1, "streak": 3.2, "rush": 2.4, "detail": 0.75 },
   "cabin": { "chartLy": 13, "lookDegrees": 58, "domeLight": 1.0, "starShade": 0.46, "shake": 1.0, "needleTremble": 0.05, "seatDegrees": 9, "bankDegrees": 7 }

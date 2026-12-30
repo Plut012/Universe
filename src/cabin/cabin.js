@@ -15,7 +15,6 @@
 // `sound`, if given, is { on, set(on) }: what the switch by the speaker works.
 import * as THREE from 'three';
 import { Look } from '../look/look.js';
-import { printed, scatter } from '../look/print.js';
 import { Spring } from '../controls/motion.js';
 import { tint } from '../sky/catalogue.js';
 import { lookFor } from '../space/star-look.js';
@@ -31,6 +30,7 @@ import { buildSigns } from './signs.js';
 import { buildTablet } from './tablet.js';
 import { buildLeft } from './left.js';
 import { buildRight } from './right.js';
+import { buildHarm } from './harm.js';
 
 const DOME = new THREE.Vector3(0.06, 0.58, 0.81).normalize(); // the cabin's own lamp, above and behind the head
 const DOME_TINT = new THREE.Color('#ffe9c6'), SHADE = new THREE.Color('#565a7a');
@@ -84,39 +84,19 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     o.renderOrder = 1 + Math.round(middle.copy(ball.center).applyMatrix4(o.matrixWorld).length() * 3 + ball.radius * 2);
   });
 
-  // Soot on the glass, in front of the sky and behind everything else.
-  let scorch = 0;
-  const soot = printed(15, 6.4, (pen, w, h) => {
-    const r = scatter(19);
-    pen.globalAlpha = 0.05; pen.fillStyle = '#dff2f2';
-    for (const x of [3.6, 4.3, 9.6]) { pen.beginPath(); pen.moveTo(x, h); pen.lineTo(x + 0.35, h); pen.lineTo(x + 2.6, 0); pen.lineTo(x + 2.25, 0); pen.fill(); }
-    for (let i = 0; i < scorch * 22; i++) {
-      const x = r(0, w), y = h - r(0, 1) ** 2 * h * 0.85, l = r(0.5, 2.4), lean = r(-0.3, 0.3);
-      pen.globalAlpha = r(0.1, 0.3);
-      for (let k = 0; k < 4; k++) pen.line([[x + k * 0.05, y], [x + lean + k * 0.07, y - l * (1 - k * 0.18)]], r(0.03, 0.12), '#0c0a0a');
-    }
-    pen.globalAlpha = 1;
-  }, { density: 48 });
-  const sootPaint = new THREE.MeshBasicMaterial({ map: soot, transparent: true, depthTest: false, depthWrite: false });
-  for (const side of [0, 1]) {
-    // Forward the glass goes on down behind the lip, and the soot with it.
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(15, side ? 6.4 : 9.4), sootPaint), holder = new THREE.Group();
-    pane.position.set(0, side ? 1.9 : 0.4, -WALL - 0.1);
-    holder.rotation.y = side * BAY;
-    holder.add(pane);
-    paint.glass.add(holder);
-  }
-  paint.print.add(soot);
-
-  const burn = (level) => { scorch = Math.min(4, level); soot.redraw(); left.scorched(scorch); };
+  const harm = buildHarm(env, { left });
+  // The fire on her bow lights her from under the nose, and the gas going into the scoop glows amber there.
+  const underNose = paint.lamp(paint.group({ at: [0, -3.5, -11.6] }), '#ffffff', 9.5), fireTint = paint.lamps.at(-1).tint, AMBER = new THREE.Color('#ffb545');
   const off = [
-    ship.on('scorched', () => burn(scorch + 0.6)),
     ship.on('creak', ({ stress }) => { kick = Math.min(1, kick + 0.4 + stress * 0.5); }),
     ship.on('hurt', ({ lost }) => { kick = Math.min(1.6, kick + 0.3 + lost * 3); }),
+    ship.on('broke', () => { kick = Math.min(1.6, kick + 0.8); }),
+    ship.on('scoop', ({ open }) => { kick = Math.min(1.6, kick + (open ? 0.45 : 0.3)); }),
+    ship.on('full', () => { kick = Math.min(1.6, kick + 0.5); }),
     ship.on('destroyed', () => { kick = 1.6; }),
-    flight.on('arrived', ({ system }) => { if (system.id !== 'sun') log.push({ name: system.name, ly: system.ly }); }),
+    flight.on('flare', () => { kick = 1.6; }),
+    flight.on('arrived', ({ system, rough }) => { kick = Math.min(1.6, 1 + 0.6 * rough); if (system.id !== 'sun') log.push({ name: system.name, ly: system.ly }); }),
     flight.on('home', ({ towed, destroyed }) => {
-      burn(0); // home mends her
       // A trip she did not come back from was never written down.
       if (destroyed) while (log.length > 1 && log.at(-1).name !== 'Sun') log.pop();
       else log.push({ name: 'Sun', ly: 0, note: towed ? 'towed home' : 'home' });
@@ -130,7 +110,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
   const hung = { x: new Spring(0, { speed: 2.6, ratio: 0.3 }), y: new Spring(0, { speed: 2.6, ratio: 0.3 }) };
   const was = { heading: [...flight.view.heading], key: new THREE.Vector3(), reachIn: 0 };
   const lit = { key: DOME.clone(), tint: new THREE.Color(), shade: new THREE.Color(), star: new THREE.Color(), warm: new THREE.Color(), d: new THREE.Vector3() };
-  let kick = 0, power = 1, shakeNow = 0, where = 'forward', hinted = null;
+  let kick = 0, power = 1, shakeNow = 0, heave = 0, where = 'forward', hinted = null, lamp = { flicker: 1, dome: 1 };
   const hintable = { throttle: forward.parts.throttle, charge: forward.parts.charge, lever: forward.parts.lever };
   const view = { pitch: -0.012, yaw: 0, fov: 45, width: 13.7, reach: 9.3, at: [0, 0, 0] };
 
@@ -143,7 +123,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     d.y = Math.max(d.y, -0.4); d.z = Math.min(d.z, -0.3); d.normalize();
     // A star takes over from the cabin's own lamp when it is fierce, or when it fills the glass: then
     // the cabin is seen against it, in its colour, and only the lamps are still the ship's own.
-    const dome = tuning.cabin.domeLight * power, t = Math.max(clamp((strength - 0.3) / 0.6), fills * open), share = t * t * (3 - 2 * t);
+    const dome = tuning.cabin.domeLight * power * lamp.dome, t = Math.max(clamp((strength - 0.3) / 0.6), fills * open), share = t * t * (3 - 2 * t);
     // A glaring star's light stands in the sky all round it, so it comes down through the canopy
     // as well, and the ribs throw their shadows across the desk.
     d.x *= 1 + 0.6 * glare; d.y += 2 * glare * share; d.z += 0.35 * glare * share; d.normalize();
@@ -158,6 +138,10 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     u.uKeyDirection.value.copy(lit.key);
     u.uKeyTint.value.copy(lit.tint);
     u.uShadeTint.value.copy(lit.shade);
+    // Under the nose: the fire's colour, and amber for the fuel going in. Both waver.
+    const fire = clamp(from.fire ?? 0), flow = s.r.scoop ? s.r.fuelFlow : 0, waver = s.calm ? 1 : 0.8 + 0.2 * wander(s.t * 23, 9, 3);
+    fireTint.copy(lit.star).lerp(AMBER, flow / (flow + fire + 1e-3));
+    underNose(Math.min(1.1, fire * 0.85 + flow * 0.55) * waver);
     u.uStarTint.value.copy(lit.star).multiplyScalar((0.14 + 0.46 * share) * Math.max(Math.min(1, from.strength), 0.5 * fills) * clamp(-d.z)); // a star that fills the glass lights the desk from there
     sun.position.copy(lit.key).multiplyScalar(24).add(centre);
     if (lit.key.distanceTo(was.key) < 0.004) return false;
@@ -166,7 +150,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
   }
 
   const cabin = {
-    sky, forward, left, right, shell, log, tablet,
+    sky, forward, left, right, shell, log, tablet, harm,
     look: paint, sight,
     parts: { ...forward.parts, ...left.parts, ...right.parts, ...signs.parts, tablet: tablet.control.lens, stick },
     /** The one long jump home, or why not: 'fuel', 'home', 'busy', or null when she goes. */
@@ -174,7 +158,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     /** Turns the head: 'left', 'forward' or 'right'. `atOnce` skips the movement. */
     gaze(way, atOnce = false) { where = way in WAYS ? way : 'forward'; gaze.target = WAYS[where]; if (atOnce) gaze.set(gaze.target); },
     get looking() { return where; },
-    state: () => ({ looking: where, turned: gaze.value, power, scorch, log: log.map((e) => e.name), target: flight.target?.id ?? null, tablet: tablet.up, ...forward.read() }),
+    state: () => ({ looking: where, turned: gaze.value, power, scorch: harm.state().soot, harm: harm.state(), log: log.map((e) => e.name), target: flight.target?.id ?? null, tablet: tablet.up, ...forward.read() }),
     view(s) {
       const g = gaze.value, side = Math.abs(g), k = s.calm.matches ? 0.2 : 1, shake = shakeNow * tuning.cabin.shake * k;
       view.yaw = (g * tuning.cabin.lookDegrees * Math.PI) / 180;
@@ -182,23 +166,32 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       view.pitch = -0.058 + 0.038 * side - 0.035 * Math.sin(Math.PI * Math.min(1, side));
       if (pilot) { view.yaw += pilot.look.yaw; view.pitch += pilot.look.pitch; }
       view.width = 13.7 + 0.8 * side;
-      view.at[0] = -g * 0.6 + wander(sense.t * 9, 3, 1) * shake * 0.07;
-      view.at[1] = wander(sense.t * 11, 3, 2) * shake * 0.07 - kick * 0.03 * Math.sin(sense.t * 40);
+      // Shaken: a quick buzz, and under it the slow heave of something heavy being thrown about. Never so much
+      // that the ring cannot be held on the star's edge: at the very worst the view swings a degree or so.
+      const t = sense.t, slow = heave * tuning.cabin.shake * k;
+      view.at[0] = -g * 0.6 + wander(t * 9, 3, 1) * shake * 0.06 + wander(t * 2.3, 3, 5) * slow * 0.13;
+      view.at[1] = wander(t * 11, 3, 2) * shake * 0.06 + wander(t * 2.9, 3, 6) * slow * 0.11 - kick * 0.045 * Math.sin(t * 34) * k;
+      view.pitch += (wander(t * 3.4, 3, 7) * 0.011 + wander(t * 14, 3, 8) * 0.003) * slow - kick * 0.004 * Math.sin(t * 34) * k;
+      view.yaw += wander(t * 2.6, 3, 9) * 0.008 * slow;
+      view.roll = (wander(t * 1.9, 3, 10) * 0.016 + wander(t * 12, 3, 11) * 0.004) * slow;
       // Pushed back in the seat as she goes, and thrown forward as she stops.
       pressed.target = flight.phase === 'jumping' ? 0.9 : Math.min(0.35, ship.controls.throttle * 0.25) - 0.2 * (ship.controls.brake ?? 0);
-      view.at[2] = -0.5 * side + pressed.value * k;
+      view.at[2] = -0.5 * side + pressed.value * k + wander(t * 3.7, 3, 12) * slow * 0.08;
       return view;
     },
     update(dt, t) {
       const s = sense, r = ship.readings;
-      Object.assign(s, { dt, t, r, w: ship.warnings, view: seatView(flight.view), nose: flight.view.heading, calm: stage.calm.matches });
+      Object.assign(s, { dt, t, r, w: ship.warnings, view: seatView(flight.view), nose: flight.view.heading, calm: stage.calm.matches, unit: stage.canvas.height / 720 });
       if ((was.reachIn -= dt) <= 0) { s.reach = flight.reach(); was.reachIn = 0.2; }
       // Lamps live on the bus: they dim as it sags, and gutter when it is nearly gone.
       const fed = clamp((r.bus - 0.1) / 0.62) ** 1.4, gutter = r.bus < 0.6 && !s.calm ? 1 - (0.6 - r.bus) * 1.5 * (0.5 + 0.5 * wander(t * 14, 5, 1)) ** 2 : 1;
       power += (fed * gutter - power) * Math.min(1, dt * 12);
-      s.power = power;
+      lamp = harm.update(dt, s);
+      s.power = power * lamp.flicker;
       s.pulse = 0.5 + 0.5 * Math.sin(t * 8.5);
       shakeNow = r.shake + kick * 0.5 + (ship.controls.charge ? 0.22 * r.charge ** 3 : 0); // she strains before she goes
+      // The heave is the star's: it comes with depth, a little before the gas is thick enough to shake her, and goes on growing to the end.
+      heave += (clamp(s.view.depth * 0.75) ** 1.5 * (0.5 + 0.5 * s.view.speed) + r.shake * 0.5 + kick * 0.35 - heave) * Math.min(1, dt * 5);
       kick = Math.max(0, kick - dt * 2.2);
       const tremor = (s.calm ? 0.3 : 1) * tuning.cabin.needleTremble * (r.shake + kick * 0.6);
       s.tremble = (i) => tremor * wander(t * 27, 11, i);
@@ -207,7 +200,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       const h = s.nose, [px, py, pz, pw] = was.heading;
       const turnY = dt > 0 ? (2 * (pw * h[1] - py * h[3] - pz * h[0] + px * h[2])) / dt : 0, turnX = dt > 0 ? (2 * (pw * h[0] - px * h[3] - py * h[2] + pz * h[1])) / dt : 0;
       was.heading = [...h];
-      sway.x.target = clamp(turnY * 0.35, -0.6, 0.6) + s.tremble(41) * 1.5; sway.y.target = clamp(turnX * 0.35, -0.6, 0.6) + s.tremble(42) * 1.5;
+      sway.x.target = clamp(turnY * 0.35, -0.6, 0.6) + s.tremble(41) * 1.5 + wander(t * 6.1, 5, 4) * heave * 0.3; sway.y.target = clamp(turnX * 0.35, -0.6, 0.6) + s.tremble(42) * 1.5 + wander(t * 5.3, 5, 5) * heave * 0.3;
       s.swing.x = s.calm ? 0 : sway.x.update(dt); s.swing.y = s.calm ? 0 : sway.y.update(dt);
       // The medal on its chain hangs back from whatever pushes her: engine, brakes and gusts. Gravity it falls with, as she does.
       const [aside, , back] = s.view.felt;
@@ -228,10 +221,11 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       if (part !== hinted) { if (hinted) hinted.hint = 0; if (part) part.hint = 1; hinted = part; }
       sight.update(dt, s);
       moving = shine(dt, s) || moving;
-      return moving || turning || shakeNow > 0.01;
+      return moving || turning || shakeNow > 0.01 || lamp.busy;
     },
     dispose() {
       for (const f of off) f();
+      harm.dispose();
       paint.dispose();
       sky.dispose();
     },

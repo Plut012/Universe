@@ -347,6 +347,7 @@ export class Flight {
    * to the one ahead, when both are far too small to see. `flare`: up to 0.3 is the warning.
    * `seed` is new for every jump and lasts through the visit that follows. `turning` is how fast she
    * comes round, [pitch, yaw, roll] in radians a second: nose up, nose right, right side down. `charge` is the drive's, and `aim` the way to the target, a unit vector or null: what strains before the lever is pulled.
+   * `flow` is the gas going into the scoop (0 while it is shut, 1 at the depth that kills).
    * `course` is the way she is truly going, a unit vector, or null when she is all but still; `depth` and `closing` are those of `skim`. `felt` is what presses on whoever is aboard, in her own
    * frame, [right, up, back] in radii a second squared: engine, brakes and gusts, but not gravity.
    */
@@ -372,7 +373,8 @@ export class Flight {
     return { origin: [...origin], heading: [...this.heading], star, companions, speed: this.speed, flare: this.flare,
       phase: this.phase, phaseT: this.phaseT, from: trip ? [...trip.from.position] : null, to: trip ? [...trip.to.position] : null, seed: this.visit,
       turning: [...this.turning], charge: this.ship.readings.charge, aim: this.target && !trip ? this.#way(this.target) : null,
-      course: !trip && size(this.velocity) > 0.03 ? unit(this.velocity) : null, depth: this.skim.depth, closing: this.skim.closing, felt: [...this.felt] };
+      course: !trip && size(this.velocity) > 0.03 ? unit(this.velocity) : null, depth: this.skim.depth, closing: this.skim.closing, felt: [...this.felt],
+      flow: this.ship.readings.scoop ? this.ship.readings.fuelFlow : 0 };
   }
 }
 

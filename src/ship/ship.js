@@ -10,6 +10,10 @@
 //        Fuel is weight: a full ship answers slowly.
 // Hull   strained by gravity, rough gas, tides and hard turns, and above all by depth: a star's gas crushes. Hot metal
 //        bears less. It creaks before it is hurt, and a hurt hull strains more easily and lets heat through to the core.
+// Scoop  it opens to gas worth taking and shuts when she is full or out of it.
+// Harm   the worst she has been through since she was last home: what the hull has lost, or how far the core has gone
+//        past its amber line, whichever is more. Things break as it climbs, always in the same order: a lamp bursts,
+//        something smoulders, wiring arcs, the glass cracks. None of it mends until she is home.
 // The end comes when the core reaches its limit, the hull gives out, or she meets the star. Nothing steps in.
 import { tuning } from '../tuning.js';
 import { Events } from '../world/events.js';
@@ -19,6 +23,8 @@ import { PARTS } from './parts.js';
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
 const towards = (now, goal, dt, seconds) => goal + (now - goal) * Math.exp(-dt / seconds);
 const LEVELS = ['ok', 'watch', 'bad'];
+/** What breaks as harm climbs, in order, with the tuning.ship number that says when. */
+export const BREAKS = [['lamp', 'lampBursts'], ['smoke', 'smokeFrom'], ['sparks', 'sparksFrom'], ['glass', 'glassCracks']];
 
 /** What Flight tells the ship about its surroundings each step. All zero in empty space. */
 export const STILL = {
@@ -36,7 +42,7 @@ export const STILL = {
 };
 
 const NEW = { skin: 0.04, frame: 0.06, core: 0.08, fuel: 1, battery: 1, bus: 1, charge: 0, hull: 1, stress: 0, shake: 0, finGlow: 0, fuelFlow: 0,
-  time: 0, creakIn: 0, hurtFrom: 1, destroyed: null, scorched: false, sagging: false, warnings: { heat: 'ok', power: 'ok', fuel: 'ok', hull: 'ok' } };
+  time: 0, creakIn: 0, hurtFrom: 1, destroyed: null, scorched: false, scoop: false, worn: 0, soot: 0, sagging: false, warnings: { heat: 'ok', power: 'ok', fuel: 'ok', hull: 'ok' } };
 
 export class Ship {
   #events = new Events();
@@ -90,13 +96,16 @@ export class Ship {
     const pumped = c.cooling ? this.number('coolingPower') * s.bus ** 2 * clamp(1 - t.hotFinLoss * s.skin, 0.1) : 0;
     s.frame = Math.max(0, s.frame - pumped * dt);
     s.core = Math.max(0, towards(s.core, s.frame, dt, t.coreSeconds / leak) - pumped * dt);
-    s.finGlow = towards(s.finGlow, clamp(s.skin / t.skinLimit * 0.7 + pumped / t.coolingPower * 0.45), dt, 1.2);
+    // Fins glow with the heat they are throwing away: none to speak of while she is cold, whatever the pump is doing.
+    s.finGlow = towards(s.finGlow, clamp(s.skin / t.skinLimit * 0.7 + (pumped / t.coolingPower) * 0.45 * clamp((Math.max(s.frame, s.core) - 0.12) * 4)), dt, 1.2);
 
     // Fuel.
     const flow = s.fuel > 0 ? (around.gas / tuning.flight.killGas) * (0.35 + 0.65 * around.speed) * (1 + around.surge * t.flareSurge) : 0, filled = s.fuel === 1;
     s.fuelFlow = towards(s.fuelFlow, clamp(flow), dt, 0.3);
     s.fuel = clamp(s.fuel + (flow * t.scoopPerSecond - throttle * t.burnPerSecond * (0.5 + 0.5 * throttle)) * dt);
     if (s.fuel === 1 && !filled && flow > 0.02) this.#events.emit('full');
+    const open = s.fuel < (s.scoop ? 1 : 0.99) && around.gas > tuning.flight.scoopGas * (s.scoop ? 0.6 : 1);
+    if (open !== s.scoop) { s.scoop = open; this.#events.emit('scoop', { open }); }
 
     // The jump charges only as well as the bus can feed it, and leaks away if let go.
     const before = s.charge;
@@ -105,8 +114,9 @@ export class Ship {
 
     this.#strain(dt, around, rush);
 
-    if (s.skin > t.skinLimit && !s.scorched) { s.scorched = true; this.#events.emit('scorched', { by: 'heat' }); }
+    if (s.skin > t.skinLimit && !s.scorched) { s.scorched = true; s.soot = Math.min(4, s.soot + 0.6); this.#events.emit('scorched', { by: 'heat' }); }
     if (s.skin < t.skinLimit * 0.85) s.scorched = false;
+    this.#wear();
     if (s.core >= 1 && !around.jolt) return this.destroy('heat');
     if (s.hull <= 0) return this.destroy('hull');
     this.#warn(around);
@@ -142,11 +152,19 @@ export class Ship {
     }
   }
 
+  /** Harm only climbs. As it passes each line something breaks, and says so once: 'broke' { what, by: 'heat' or 'hull' }. */
+  #wear() {
+    const s = this.state, t = tuning.ship, hull = 1 - s.hull, heat = clamp((s.core - t.heatWatch) / (1 - t.heatWatch)), harm = Math.max(hull, heat);
+    if (harm <= s.worn) return;
+    for (const [what, key] of BREAKS) if (s.worn < t[key] && harm >= t[key]) this.#events.emit('broke', { what, by: heat > hull ? 'heat' : 'hull' });
+    s.worn = harm;
+  }
+
   /** The end of her: `why` is 'heat', 'hull' or 'surface'. Flight hears it. Everything aboard goes dead until refit(). */
   destroy(why) {
     const s = this.state;
     if (s.destroyed) return;
-    Object.assign(s, { destroyed: why, hull: 0, battery: 0, bus: 0, charge: 0, fuelFlow: 0, stress: 1, shake: 1 });
+    Object.assign(s, { destroyed: why, hull: 0, battery: 0, bus: 0, charge: 0, fuelFlow: 0, stress: 1, shake: 1, scoop: false });
     Object.assign(this.controls, { throttle: 0, brake: 0, charge: false });
     this.#read();
     this.#events.emit('destroyed', { why });
@@ -215,7 +233,7 @@ export class Ship {
     Object.assign(this.readings, {
       skin: clamp(s.skin / t.skinLimit), core: clamp(s.core), fuel: s.fuel, fuelFlow: s.fuelFlow, bus: s.bus,
       load: clamp(this.#demand() / (t.idleDraw + t.coolingDraw + t.stabiliserDraw + t.chargeDraw)), charge: s.charge,
-      hull: s.hull, stress: clamp(s.stress), shake: s.shake, finGlow: s.finGlow,
+      hull: s.hull, stress: clamp(s.stress), shake: s.shake, finGlow: s.finGlow, scoop: s.scoop, worn: s.worn, soot: s.soot,
       rangeLy: Math.min(this.number('maxJumpLy'), s.fuel / this.fuelPerLy), rangeHomeLy: s.fuel / this.fuelPerLyHome,
     });
   }

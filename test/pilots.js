@@ -208,7 +208,8 @@ export function flyBy(flight, { height = 0.5, throttle = 0.5, ahead = 1.6, clear
     const want = p.height > from ? plus(times(unit(level), Math.sin(past) * cruise), down, Math.cos(past) * cruise)
       : plus(times(unit(level), cruise), up, height > p.height ? Math.min(0.4, (height - p.height) / ahead) : -Math.min((p.height - height) / ahead * 2, Math.sqrt(sink * (p.height - height)))); // no faster down than she can be stopped
     const bend = low ? plus(times(plus(want, flight.velocity, -1), 1.6), up, -(pace * pace) / far + tuning.world.gravity / far ** 2) : times(plus(want, flight.velocity, -1), 1.5);
-    const nose = plus(bend, flight.velocity, grip / tuning.flight.topSpeed);
+    // Far out her course comes round after her nose, so they point where they want to go. Low down it does not, and they fly her by her weight.
+    const nose = p.height > tuning.flight.helpHeight + 1 ? times(unit(plus(unit(want), unit(flight.velocity), -0.35)), grip * 0.6) : plus(bend, flight.velocity, grip / tuning.flight.topSpeed);
     steer(flight, unit(nose));
     const [qx, qy, qz, qw] = flight.heading, below = turned(down, [-qx, -qy, -qz, qw]);
     ship.controls.roll = clamp(-Math.atan2(below[0], -below[1]), -1, 1) * clamp(6 * (below[0] ** 2 + below[1] ** 2), 0, 1); // the world stays under them, where the glass shows it

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { direction, facing } from '../src/sky/coords.js';
 import { Ship } from '../src/ship/ship.js';
 import { Flight } from '../src/world/flight.js';
-import { bands, conditions, plus, size, times, unit } from '../src/world/near-star.js';
+import { bands, conditions, dot, plus, size, times, unit } from '../src/world/near-star.js';
 import { factsFor, PUBLISHED } from '../src/world/star-facts.js';
 import { gatherSystems } from '../src/world/systems.js';
 import { arrive, dive, GOOD, GREEDY, jumpTo, NOVICE, pass, RECKLESS, TIMID } from './pilots.js';
@@ -332,6 +332,22 @@ export async function livingShip({ test, ok, near, stars }) {
     ok(easy.rough < 0.15 && hard.rough > 0.6, `rough ${f(easy.rough)} and ${f(hard.rough)}`);
     ok(hard.shake > easy.shake + 0.2 && hard.hull < easy.hull - 0.03 && hard.distance < easy.distance - 1, 'shaken, hurt, and thrown out closer');
     ok(easy.frame > 0.08, `even an easy jump should leave the frame warmer than its usual 0.06: ${f(easy.frame, 3)}`);
+  });
+
+  await test('Out in the open her course comes round after her nose in seconds, and it costs her no speed; coasting, or down at a star, it does not', () => {
+    const turnedAway = (height, throttle) => {
+      const flight = fresh(); Object.assign(flight, { at: [0, height + 1, 0], velocity: [0, 0, -1.4], heading: [0, Math.SQRT1_2, 0, Math.SQRT1_2], turning: [0, 0, 0] }); // moving north, nose to the west
+      flight.ship.controls.throttle = throttle;
+      const off = () => Math.acos(Math.min(1, dot(unit(flight.velocity), [-1, 0, 0]))) * 180 / Math.PI;
+      let slowest = 9; const least = () => { slowest = Math.min(slowest, size(flight.velocity)); };
+      const t = pass(flight, () => off() < 5, least, 30); return { t, slowest, off: off() };
+    };
+    const open = turnedAway(400, 1); ok(open.t < 5 && open.slowest > 1, `in the open: ${f(open.t, 1)} s, never under ${f(open.slowest)}`);
+    ok(turnedAway(400, 0).off > 80, 'with the engine shut she goes on as she was');
+    const { sideGrip } = tuning.flight; let without; try { tuning.flight.sideGrip = 0; without = [turnedAway(400, 1), turnedAway(3, 1)]; } finally { tuning.flight.sideGrip = sideGrip; }
+    ok(without[0].t > 1.8 * open.t, `without it: ${f(without[0].t, 1)} s`);
+    near(turnedAway(3, 1).t, without[1].t, 1e-9, 'down at a star nothing has changed');
+    return `${f(open.t, 1)} s against ${f(without[0].t, 1)} without`;
   });
 
   await test('Pulling back lifts the nose, yaw right turns right, and tilting right puts the right side down', () => {

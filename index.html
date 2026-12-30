@@ -18,9 +18,10 @@
   <dl id="keys"></dl>
   <p>With a finger: drag on the glass to steer, press anything else to use it. The brass lens on the dash raises the tablet; press a lit star on it. The brass pointers on the posts turn your head. The throttle takes a press or a drag anywhere along its slot; hold it hard down for the brakes.</p>
   <label class="tick"><input type="checkbox" id="sound"> Sound</label>
+  <label class="tick"><input type="checkbox" id="stickReturns"> The stick springs back: she stops turning when the mouse stops</label>
   <label class="tick"><input type="checkbox" id="flipMouse"> Mouse: push up and the nose comes up</label>
   <label class="tick"><input type="checkbox" id="flipKeys"> Arrow keys and touch: up is nose up</label>
-  <label class="tick"><input type="checkbox" id="mouseRolls"> Mouse sideways tilts her (A and D turn)</label>
+  <label class="tick"><input type="checkbox" id="mouseRolls"> Mouse sideways tilts her (then A and D turn)</label>
   <button type="button" id="over">Start over</button>
   <details><summary>Tune how she feels</summary><div id="tune"></div></details>
 </aside>
@@ -38,7 +39,7 @@ try {
   for (const [key, does] of KEYS) $('keys').append(Object.assign(document.createElement('dt'), { textContent: key }), Object.assign(document.createElement('dd'), { textContent: does }));
   fillDrawer($('tune'), GAME_SLIDERS);
   const finger = matchMedia('(pointer: coarse)').matches;
-  $('how').textContent = finger ? 'Press anywhere. Drag on the glass to steer; the brass lens is the tablet.' : 'Click anywhere. The mouse is the stick, W the throttle, T the tablet. Esc lets go.';
+  $('how').textContent = finger ? 'Press anywhere. Drag on the glass to steer; the brass lens is the tablet.' : 'Click anywhere. The mouse is the stick and stays where you put it; the left button centres it. W the throttle, T the tablet. Esc lets go.';
   const menu = (shown) => {
     $('drawer').hidden = !shown;
     $('menu').textContent = shown ? 'Close' : 'Menu';
@@ -51,7 +52,7 @@ try {
   pause.onGoOn = () => { $('what').textContent = 'Paused'; $('how').textContent = finger ? 'Press anywhere to go on' : 'Click anywhere, or press P, to go on'; if (!$('drawer').hidden) menu(false); };
   $('menu').onclick = () => menu($('drawer').hidden);
   $('sound').onchange = () => { if ($('sound').checked !== habits.sound) game.stage.cockpit.pilot.onSound(); };
-  for (const k of ['flipMouse', 'flipKeys', 'mouseRolls']) $(k).onchange = () => { habits[k] = $(k).checked; };
+  for (const k of ['stickReturns', 'flipMouse', 'flipKeys', 'mouseRolls']) $(k).onchange = () => { habits[k] = $(k).checked; };
   // Asked twice, because it cannot be undone.
   $('over').onclick = () => { if ($('over').textContent === 'Start over') $('over').textContent = 'Lose this ship’s log and start again?'; else { game.startOver(); aboard.come(); } };
 } catch (error) {

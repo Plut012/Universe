@@ -47,13 +47,15 @@ export const CABIN_SLIDERS = [
 ];
 // How she flies and how the seat sits.
 export const HANDLING_SLIDERS = [
-  ['flight.stickReach', 'Mouse travel for full stick (pixels)', 60, 800, 10],
+  ['flight.stickReach', 'Mouse travel for full stick (pixels, on a screen 1080 high)', 60, 1000, 10],
   ['flight.stickSlack', 'Dead spot in the middle of the stick', 0, 0.3, 0.01],
-  ['flight.stickRest', 'Seconds for the stick to ease back', 0.2, 20, 0.1],
+  ['flight.stickCatch', 'How near the middle the stick centres itself', 0, 0.4, 0.01],
+  ['flight.stickRest', 'If the stick springs back: in how many seconds', 0.05, 4, 0.05],
   ['flight.pitchRate', 'Nose up and down, fastest', 0.1, 2, 0.05],
   ['flight.yawRate', 'Turning, fastest', 0.1, 2, 0.05],
   ['flight.rollRate', 'Tilting, fastest', 0.2, 4, 0.1],
   ['flight.turnSeconds', 'Weight in a turn (seconds)', 0.05, 2, 0.05],
+  ['flight.sideGrip', 'How well her course follows her nose', 0, 8, 0.25],
   ['flight.thrust', 'Engine', 0.1, 1.5, 0.05],
   ['flight.topSpeed', 'Top speed (low grips, high drifts)', 0.4, 4, 0.05],
   ['flight.brakes', 'Brakes', 0, 1.5, 0.05],

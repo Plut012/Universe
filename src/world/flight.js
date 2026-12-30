@@ -8,7 +8,9 @@
 //           gravity changes it, and nothing else ever does:
 //             Open, the engine works towards going the way the nose points, at that share of `topSpeed`. It
 //             is heavy work: her course comes round seconds after her nose, and until then she drifts.
-//             Below `gripFrom` it only gets weaker. Shut, she coasts, for ever.
+//             Below `gripFrom` it only gets weaker. Shut, she coasts, for ever. Near planets and far from stars it
+//             also bends her course round after her nose (`sideGrip`), and never slows her by it; low over a world, or
+//             anywhere on the fall to a star, it does not.
 //             The brakes push against the way she is going, for as long as they are held.
 //             Gravity grows with the inverse square. Low over a red dwarf it is stronger than the engine.
 //             Gas shakes her about, more the thicker it is.
@@ -151,6 +153,7 @@ export class Flight {
     if (this.crossing !== 'dropping' || next > aim * 1.15) return;
     const to = this.dropTo;
     this.crossing = this.dropTo = null;
+    this.ship.controls.throttle = tuning.cross.leave; // a lever set for crossing means nothing here, so it comes back to the middle
     if (to) {
       [this.at, this.velocity, this.beside] = [times(plus(this.at, to.at, -1), 1 / to.radius), times(this.velocity, 1 / to.radius), to];
       this.pass = film(to.id);
@@ -285,6 +288,14 @@ export class Flight {
     // Everything that pushes her: engine, brakes, gravity, gusts.
     const pace = size(this.velocity), grip = (t.thrust / ship.mass) * Math.min(1, ship.throttle / t.gripFrom);
     let push = plus(times(turned(AHEAD, this.heading), grip * Math.max(ship.throttle, t.gripFrom)), this.velocity, -grip / t.topSpeed);
+    // Bent, not braked: the same speed, another way.
+    // Not on the fall towards a star, which is flown by her weight from the moment a jump lets go.
+    const open = this.beside ? clear : clamp((here.height - t.openHeight) / 4);
+    if (pace > 0.02 && ship.throttle > 0 && open > 0) {
+      const nose = turned(AHEAD, this.heading), way = times(this.velocity, 1 / pace), off = angle(way, nose);
+      const most = t.sideGrip * grip * Math.max(ship.throttle, t.gripFrom) * open * dt / Math.max(pace, 0.3) * Math.sin(Math.min(off, Math.PI / 2));
+      if (off > 1e-4 && off < 3.1) this.velocity = times(turned(way, about(unit(cross(way, nose)), Math.min(off, most))), pace);
+    }
     if (pace > 0) push = plus(push, this.velocity, -Math.min((t.brakes * ship.brake) / ship.mass, pace / dt) / pace);
     push = plus(push, [2, 3, 4].map((k) => wander(this.#time * 1.4, this.seed, k)), loose * t.gusts);
     this.felt = inShip(push, this.heading);

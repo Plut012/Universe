@@ -5,7 +5,8 @@
 //   The winged dot  the way she is truly going. With drift, that is not the same thing.
 //   The diamond     the chosen star, named. In the ring, she is lined up.
 //   The arrow       the same star when the glass does not show it: turn that way.
-//   The thin line   out of the ring: how far the stick is over, and which way the nose will go.
+//   The thin line   out of the ring: how far the stick is over, and which way the nose will go. The bead at its end is
+//                   the stick itself. In the middle of the ring, it is centred and she is not turning.
 //   The hoop        round a planet's diamond while she crosses to it: how long until she is there at this speed. It closes
 //                   as she nears; ease the throttle to hold it open, and let go of the drive as it shuts.
 //   The film        beads round the ring, low over a planet: one for each frame the recorders have, as bright as it is good.
@@ -20,6 +21,9 @@ import { FRAMES } from '../world/flight.js';
 
 const FAR = 40, INK = 'rgba(30,14,8,.88)', RAD = Math.PI / 180;
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
+
+/** Whether keys are steering, and not the mouse. */
+const flightKeys = (pilot) => ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].some((k) => pilot.down.has(k));
 
 export function buildSight({ look, stage, flight, pilot }) {
   const root = new THREE.Group(), unit = FAR * RAD; // one unit is one degree, near enough
@@ -57,7 +61,7 @@ export function buildSight({ look, stage, flight, pilot }) {
     vec4 l = line(abs(d - mix(.0, .0, have)), mix(.09, .17 + .26 * good + .1 * now * uTaking, have), c.rgb); gl_FragColor = vec4(l.rgb, l.a * c.a * uLevel); if (gl_FragColor.a < .01) discard; }`,
     { uGood: { value: Array(FRAMES).fill(0) }, uHave: { value: 0 }, uTaking: { value: 0 } });
   const hoop = glow(6, `${LINE} uniform float uLeft; void main(){ float r = length(vAt), a = atan(vAt.x, vAt.y) / 6.28319; a = a < 0. ? a + 1. : a; if (a > uLeft) discard;
-    vec4 l = line(abs(r - 1.9), .11, uLeft < .34 ? vec3(1., .5, .3) : vec3(1., .8, .42)); gl_FragColor = vec4(l.rgb, l.a * uLevel); if (gl_FragColor.a < .01) discard; }`, { uLeft: { value: 1 } });
+    vec4 l = line(abs(r - 1.9), .11, uLeft < .5 ? vec3(1., .5, .3) : vec3(1., .8, .42)); gl_FragColor = vec4(l.rgb, l.a * uLevel); if (gl_FragColor.a < .01) discard; }`, { uLeft: { value: 1 } });
   let called = '';
   const mark = light(9, 3.4, (pen) => {
     const d = 0.75;
@@ -67,6 +71,7 @@ export function buildSight({ look, stage, flight, pilot }) {
   const arrow = light(9, 9, (pen) => { for (const [k, a] of [[0, 1], [0.95, 0.65]]) { pen.globalAlpha = a; twice(pen, 0.3, C.bone, () => { pen.moveTo(2.0 + k, -1.15); pen.lineTo(3.1 + k, 0); pen.lineTo(2.0 + k, 1.15); }); } });
   const name = light(9, 1.6, (pen) => word(pen, 0));
   const stick = light(9, 9, (pen) => twice(pen, 0.12, C.bone, () => { pen.moveTo(0, 0); pen.lineTo(3.4, 0); }));
+  const bead = light(2, 2, (pen) => { pen.disc(0, 0, 0.42, INK); pen.disc(0, 0, 0.27, C.lit); });
   function word(pen, y) {
     pen.save();
     const how = { ...LABEL, weight: 700, size: 0.95 };
@@ -86,7 +91,7 @@ export function buildSight({ look, stage, flight, pilot }) {
   const shown = { ring: 0, course: 0, film: 0 };
   return {
     /** Where things are on the glass, for tools and tests. */
-    read: () => ({ film: film.visible ? film.material.uniforms.uHave.value : null, hoop: hoop.visible ? hoop.material.uniforms.uLeft.value : null, mark: mark.visible, arrow: arrow.visible, called, name: { width: 9, words: name.map.words }, locked: locked.visible, course: course.visible ? course.position.toArray() : null, ringAt: nose.toArray(), pointing: arrow.visible ? Math.cos(pointing) : 0 }), // pointing: -1 left, 1 right
+    read: () => ({ bead: bead.visible ? bead.position.toArray() : null, film: film.visible ? film.material.uniforms.uHave.value : null, hoop: hoop.visible ? hoop.material.uniforms.uLeft.value : null, mark: mark.visible, arrow: arrow.visible, called, name: { width: 9, words: name.map.words }, locked: locked.visible, course: course.visible ? course.position.toArray() : null, ringAt: nose.toArray(), pointing: arrow.visible ? Math.cos(pointing) : 0 }), // pointing: -1 left, 1 right
     update(dt, s) {
       root.position.copy(stage.camera.position);
       root.updateMatrixWorld();
@@ -114,8 +119,9 @@ export function buildSight({ look, stage, flight, pilot }) {
       mark.visible = seen && !!goal;
       arrow.visible = name.visible = !!to && !seen && (world ? !!flight.crossing : !!goal || Math.asin(1 / Math.max(1, s.view.star.distance)) < to.angleTo(nose) - 0.35);
       if (mark.visible) { put(mark, to.toArray()); mark.material.opacity = power; }
+      // It closes by ratios, as speed goes here: whole from twenty seconds out.
       hoop.visible = mark.visible && !!flight.crossing && !!world && there.seconds < 60;
-      if (hoop.visible) { put(hoop, to.toArray()); hoop.set('uLeft', clamp(there.seconds / 12)); hoop.set('uLevel', power); }
+      if (hoop.visible) { put(hoop, to.toArray()); hoop.set('uLeft', clamp(Math.log(Math.max(1, there.seconds / 1.2)) / Math.log(20 / 1.2))); hoop.set('uLevel', power); }
       const { pass } = flight, taking = cruising && pass && (pass.low || pass.frames.length);
       shown.film += ((taking ? 1 : 0) - shown.film) * Math.min(1, dt * (taking ? 6 : 1.2));
       film.visible = shown.film > 0.02;
@@ -132,6 +138,12 @@ export function buildSight({ look, stage, flight, pilot }) {
       const over = pilot ? pilot.stick.x || (pilot.habits.mouseRolls ? pilot.stick.z : 0) : 0, push = pilot ? Math.hypot(over, pilot.stick.y) : 0;
       stick.visible = push > 0.04 && cruising;
       if (stick.visible) { put(stick, dir, Math.atan2(pilot.stick.y, over)); stick.scale.setScalar(Math.min(1, push)); stick.material.opacity = 0.7 * power; }
+      bead.visible = cruising && !!pilot && (pilot.holding || push > 0.04);
+      if (bead.visible) {
+        // As the stick stands, slack and all, so that it moves the moment the hand does.
+        const h = pilot.holding && !flightKeys(pilot) ? { x: pilot.hand.x, y: pilot.hand.y * (pilot.habits.flipMouse ? -1 : 1) } : { x: over, y: pilot.stick.y };
+        put(bead, [dir[0] + h.x * 3.4 * RAD, dir[1] + h.y * 3.4 * RAD, dir[2]]); bead.material.opacity = power * (Math.hypot(h.x, h.y) < 0.01 ? 0.45 : 1);
+      }
     },
   };
 }

@@ -107,7 +107,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     controls.throttle = 0.7; const swing = pass(turn, () => nose() > 85, () => { controls.yaw = 1; }, 20); controls.yaw = 0;
     const lag = nose() - course();
     const after = pass(turn, () => course() > 75, () => {}, 30);
-    ok(lag > 35 && after > 1.5 && after < 9, `with the nose round to 85° in ${f(swing, 1)} s her course was ${f(lag, 0)}° behind, and came round ${f(after, 1)} s later`);
+    ok(lag > 20 && after > 0.7 && after < 4, `with the nose round to 85° in ${f(swing, 1)} s her course was ${f(lag, 0)}° behind, and came round ${f(after, 1)} s later`);
     const stop = far(); stop.ship.controls.brake = 1;
     const seconds = pass(stop, () => size(stop.velocity) < 0.02, () => {}, 20);
     ok(seconds > 1 && seconds < 6, `the brakes took ${f(seconds, 1)} s`);
@@ -287,10 +287,10 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     },
     // The mouse as it is really flown: held by the game, with the wheel for a throttle and keys for the switches. It never presses anything.
     mouse: (c) => {
-      const at = { x: 0, y: 0 }, { stickReach, stickRest } = tuning.flight, tap = (k) => { key(k); run(0.1); key(k, false); run(0.2); };
+      const at = { x: 0, y: 0 }, stickReach = c.pilot.reach, tap = (k) => { key(k); run(0.1); key(k, false); run(0.2); };
       stage.held = true;
       return {
-        push: (x, y) => { // keeps the stick where it is wanted, against its easing back
+        push: (x, y) => { // puts the stick where it is wanted
           const now = c.pilot.hand; at.x = (x - now.x) * stickReach; at.y = (y - now.y) * stickReach;
           if (Math.hypot(at.x, at.y) > 2) nudged(at.x, at.y);
         },
@@ -421,20 +421,32 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     } finally { stage.held = false; }
   });
 
-  await test('The held mouse is a stick: pulled back the nose comes up, it eases to the middle, and the switches turn it round or make it tilt her', () => {
-    const c = seat(), got = () => ({ ...c.ship.controls }), rest = () => { run(tuning.flight.stickRest * 8); const { pitch, yaw, roll } = got(); ok(!pitch && !yaw && !roll, `the stick should ease back to nothing: ${pitch}, ${yaw}, ${roll}`); };
-    const push = (x, y) => { for (let i = 0; i < 4; i++) nudged(x * tuning.flight.stickReach / 4, y * tuning.flight.stickReach / 4); }; // in shares of the whole way over; no hand goes there in one leap
-    const pull = (x, y) => { push(x, y); run(0.2); const v = got(); rest(); return v; };
+  await test('The held mouse is a stick that stays where it is put, catches in the middle, and centres at a click: then she stops', () => {
+    const c = seat(), got = () => ({ ...c.ship.controls }), centre = () => { mouse('pointerdown', { x: 0, y: 0 }); mouse('pointerup', { x: 0, y: 0 }); run(0.5); const { pitch, yaw, roll } = got(); ok(!pitch && !yaw && !roll, `a click should centre the stick: ${pitch}, ${yaw}, ${roll}`); };
+    const push = (x, y) => { for (let i = 0; i < 4; i++) nudged(x * c.pilot.reach / 4, y * c.pilot.reach / 4); }; // in shares of the whole way over; no hand goes there in one leap
+    const pull = (x, y) => { push(x, y); run(0.2); const v = got(); centre(); return v; }, spin = () => c.flight.turning[1] / RAD;
     nudged(200, 200); run(0.2); ok(!got().yaw && !got().pitch, 'a mouse that is not held only points');
     stage.held = true;
     try {
       const back = pull(0, 0.6); ok(back.pitch > 0.3 && Math.abs(back.yaw) < 0.01 && !back.roll, `pulled back: ${JSON.stringify(back)}`);
+      // Put over and left, the turn holds with the hand quite still; and the sight says where the stick is.
+      push(0.7, 0); run(1.5); const held = got().yaw, bead = c.sight.read(); run(3);
+      ok(held > 0.4 && Math.abs(got().yaw - held) < 1e-3 && spin() > 10, `held: ${held} then ${got().yaw}, turning ${f(spin())}° a second`);
+      ok(bead.bead && bead.bead[0] - bead.ringAt[0] * 40 > 1, 'the bead stands to the right of the ring’s middle');
+      // A click, and she stops where the hand meant, or near it.
+      const nose = () => turned([0, 0, -1], c.flight.heading), was = nose();
+      centre(); run(2); const on = Math.acos(Math.min(1, dot(was, nose()))) / RAD; ok(on < 10 && Math.abs(spin()) < 0.2, `after the click she turned on ${f(on)}°, and is turning ${f(spin())}`);
+      // Brought back by hand, near the middle is the middle.
+      push(0.6, 0); run(0.3); push(-0.52, 0); run(1); ok(!got().yaw && !c.pilot.hand.x, `caught: ${c.pilot.hand.x}`);
+      push(0.3, 0); run(3); ok(got().yaw > 0.05, 'and past the catch it stays'); centre();
       // A resting hand is never quite still, and a small movement is a light touch: she is heavy.
-      for (const [x, y] of [[0.05, 0], [0, -0.05], [-0.03, 0.03]]) { const v = pull(x, y); ok(!v.yaw && !v.pitch, `a tremble of the hand steered her: ${JSON.stringify(v)}`); }
-      nudged(100, 0); run(0.2); const light = got().yaw; ok(light > 0.02 && light < 0.15, `100 pixels should be a light touch: ${light}`); rest();
-      const nose = new THREE.Quaternion(...c.flight.heading); push(0, 0.6); run(0.6);
-      const lifted = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...c.flight.heading)).applyQuaternion(nose.invert()); ok(lifted.y > 0.05, `and the nose really comes up: ${lifted.y}`); rest();
+      for (const [x, y] of [[0.05, 0], [0, -0.05], [-0.03, 0.03]]) { push(x, y); run(0.1); const v = got(); ok(!v.yaw && !v.pitch, `a tremble of the hand steered her: ${JSON.stringify(v)}`); centre(); }
+      push(0.24, 0); run(0.2); const light = got().yaw; ok(light > 0.02 && light < 0.15, `a quarter of the way over should be a light touch: ${light}`); centre();
+      const from = new THREE.Quaternion(...c.flight.heading); push(0, 0.6); run(0.6);
+      const lifted = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...c.flight.heading)).applyQuaternion(from.invert()); ok(lifted.y > 0.05, `and the nose really comes up: ${lifted.y}`); centre();
       const right = pull(0.6, 0); ok(right.yaw > 0.3 && Math.abs(right.pitch) < 0.01 && !right.roll, `pushed right: ${JSON.stringify(right)}`);
+      // The other habit: it springs back by itself, and she stops with the hand.
+      c.habits.stickReturns = true; push(0.8, 0); run(0.1); ok(got().yaw > 0.3, 'it still pushes'); run(2.5); ok(!got().yaw && Math.abs(spin()) < 0.3, `and springs back: ${got().yaw}`); c.habits.stickReturns = false;
       c.habits.flipMouse = true; ok(pull(0, 0.6).pitch < -0.3, 'turned round, pulling back puts the nose down');
       key('ArrowDown'); run(0.4); ok(got().pitch > 0.9, 'and the arrow keys are not turned round with it'); key('ArrowDown', false); run(0.6);
       Object.assign(c.habits, { flipMouse: false, flipKeys: true }); ok(pull(0, 0.6).pitch > 0.3, 'the other switch leaves the mouse alone');
@@ -443,11 +455,13 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       key('d'); run(0.4); ok(got().yaw > 0.9 && Math.abs(got().roll) < 0.01, 'and D turns her'); key('d', false); run(0.6);
       c.habits.mouseRolls = false;
       // However hard it is thrown, it only goes so far; and it can be brought straight back from there.
-      for (let i = 0; i < 20; i++) nudged(200, 0); run(0.1); ok(got().yaw > 0.7, 'hard over'); push(-1.5, 0); run(0.2); ok(got().yaw < 0, `and back across the middle: ${got().yaw}`); rest();
-      // Tilt, by Q and E.
-      key('e'); run(0.8); ok(got().roll > 0.9 && c.flight.turning[2] > 0.8, `E tilts right: ${c.flight.turning[2]}`); key('e', false); run(1.5); key('q'); run(0.8); ok(got().roll < -0.9 && c.looking === 'forward', 'Q tilts left, and does not turn the head'); key('q', false); run(1);
-      // A press while it is held is for nothing.
-      const p = stage.hands.project(c.parts.charge.grip); mouse('pointerdown', p); run(0.1); mouse('pointerup', p); run(0.2); ok(!got().charge && !stage.hands.held.size, 'a click should do nothing while the mouse is held');
+      for (let i = 0; i < 20; i++) nudged(200, 0); run(0.2); ok(got().yaw > 0.7, 'hard over'); push(-1.5, 0); run(0.2); ok(got().yaw < 0, `and back across the middle: ${got().yaw}`); centre();
+      // A and D tilt; Q and E turn the head and not the ship.
+      key('d'); run(0.8); ok(got().roll > 0.9 && c.flight.turning[2] > 0.7, `D tilts right: ${c.flight.turning[2]}`); key('d', false); run(1.5); key('a'); run(0.8); ok(got().roll < -0.9 && c.looking === 'forward', 'A tilts left, and does not turn the head'); key('a', false); run(1);
+      key('q'); run(0.1); key('q', false); run(0.6); ok(c.looking === 'left' && !got().roll, `Q looks left: ${c.looking}`); key('q'); run(0.1); key('q', false); run(0.6); ok(c.looking === 'forward', 'and back');
+      key('e'); run(1); ok(c.looking === 'right', 'E looks right while it is held'); key('e', false); run(0.6); ok(c.looking === 'forward', 'and back when it is let go');
+      // A press while it is held is for the stick, and nothing else.
+      const p = stage.hands.project(c.parts.charge.grip); mouse('pointerdown', p); run(0.1); mouse('pointerup', p); run(0.2); ok(!got().charge && !stage.hands.held.size, 'a click should work no switch while the mouse is held');
     } finally { stage.held = false; }
   });
 

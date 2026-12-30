@@ -14,6 +14,12 @@ Second stretch, from the owner's playtest (`docs/inspiration/notes.md`, 2026-12-
 - [ ] **08 A window to look through.** A slim cockpit without words, and the hologram tablet. Depends on: 07.
 - [ ] **09 The star's power.** Fuel pouring in, roar, rattle, damage. Depends on: 08.
 
+**Found while building 07, for 08 and 09**
+- Going round a star the nose sits 5° to 15° over its edge, so the star is at the very bottom of today's glass or just under it: at Sirius its edge shows for about a tenth of a skim, at Barnard's Star for most of it. Window below the nose is worth more than window above.
+- Hooks: `readings.fuelFlow` (1 at the depth that kills), `flight.skim` and `view.depth`, `view.closing`, `view.felt` (what presses on whoever is aboard), `readings.skin` and `core`; ship events `hurt` (every 4% of hull, and what did it), `full`, `destroyed`. The end is drawn by `fall` in `src/game.js`.
+- A hint has one thing to teach at a star: keep a ring's width of dark between the ring and the star, throttle about half. A script that does only that lives, and fills up, everywhere.
+- The winged dot on the glass is where she is truly going. Without it, drift looks like a fault.
+
 **GATE 1B: the dive again.** It works when you can see out, you fly by feel, you know without being told that the star will kill you, and you go in anyway.
 
 **GATE 1: the dive.** Start at the Sun, jump to any of the six nearest systems, skim, pull away, come home. It works when the dive at Sirius is tense, Sirius and Barnard's Star feel like different places, and you go again without being asked.

@@ -9,6 +9,13 @@ Read `conventions.md` with every task.
 - [x] **05 The dive, whole.** A visual and feel pass on the running game. Depends on: 04.
 - [x] **06 Gate 1 fixes.** Controls and card bugs the two reviews found. Depends on: 05.
 
+Second stretch, from the owner's playtest (`docs/inspiration/notes.md`, 2026-12-30):
+- [ ] **07 The real dive.** Momentum, a long fall, a star that can destroy you, and a joystick to fly it with. Depends on: 06.
+- [ ] **08 A window to look through.** A slim cockpit without words, and the hologram tablet. Depends on: 07.
+- [ ] **09 The star's power.** Fuel pouring in, roar, rattle, damage. Depends on: 08.
+
+**GATE 1B: the dive again.** It works when you can see out, you fly by feel, you know without being told that the star will kill you, and you go in anyway.
+
 **GATE 1: the dive.** Start at the Sun, jump to any of the six nearest systems, skim, pull away, come home. It works when the dive at Sirius is tense, Sirius and Barnard's Star feel like different places, and you go again without being asked.
 
 **Found while building 05, for whoever plays gate 1 and writes what comes after**

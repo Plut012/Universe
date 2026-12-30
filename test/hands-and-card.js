@@ -316,6 +316,9 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
       ok(ids.slice(from).every((k) => k === 'home'), `${id}, leaving after ${leave} s, ${JSON.stringify(how)}: ${ids}`);
       sent++;
     }
+    // Cool inside but hot all round, high above the star and with the fuel to go: it will not be cool inside for long.
+    const soaked = arrive(stars, 'sirius'), said = new Guide({ ship: soaked.ship, flight: soaked }); Object.assign(soaked.ship.state, { fuel: 1, core: 0.35, frame: 0.95, skin: 0.6 }); soaked.ship.step(1 / 120); soaked.velocity = [0, 0, 0];
+    ok(said.step(1 / 30).id === 'cool', `with heat still on its way in, the card says '${said.step(1 / 30).title}'`);
     ok(hottest < 0.57, `told HOME, and then the core rose to ${f(hottest, 2)}`);
     ok(sent > dives * 0.7, `only ${sent} of ${dives} dives were told they may go home`);
     return `${dives} dives, ${sent} told HOME, none of them told otherwise afterwards; the core never passed ${f(hottest, 2)} after that`;

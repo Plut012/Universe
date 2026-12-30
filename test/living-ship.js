@@ -109,6 +109,10 @@ export async function livingShip({ test, ok, near, stars }) {
       // Held at exactly that depth, so that only the depth is at work.
       const held = arrivedAt(id), stay = pass(held, () => held.phase !== 'cruise', () => Object.assign(held, { at: [0, 1 + kill, 0], velocity: [0.5, 0, 0], turning: [0, 0, 0] }), 30);
       ok(stay > 1 && stay < 5, `${id}: held at the line she lasts ${f(stay, 1)} s`);
+      // Nothing is behind the last of it but the star, and that is the end at once, however whole she is.
+      const dash = arrivedAt(id), ends = []; dash.ship.on('destroyed', (e) => ends.push(e.why));
+      Object.assign(dash, { at: [0, 1.04, 0], velocity: [0, -1.4, 0] }); dash.step(0.05);
+      ok(ends.join() === 'surface', `${id}: flown into, it did ${ends.join() || 'nothing'}`);
       // And from where a jump lets go, never touching anything, she falls all the way.
       const idle = arrivedAt(id), fall = pass(idle, () => idle.phase !== 'cruise', () => {}, 90);
       ok(idle.phase === 'destroyed' && fall > 25 && fall < 45, `${id}: left alone, ${idle.phase} after ${f(fall, 0)} s`);

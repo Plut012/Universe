@@ -229,7 +229,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
   await test('The card names trouble as it happens: a flare, heat, a hull giving way, being lost, a tow', () => {
     const seen = (flight, during) => { const guide = new Guide(flight), ids = new Set(); during((dt = 1 / 30) => { const s = guide.step(dt); ids.add(s.id); return s; }); guide.dispose(); return ids; };
     const hot = at('sirius'), a = seen({ ship: hot.ship, flight: hot }, (look) => { dive(hot, { ...GOOD, depth: 0.78, leave: (r) => r.core > 0.52, watch: () => look() }); });
-    for (const id of ['approach', 'skim', 'leave', 'cool']) ok(a.has(id), `lingering at Sirius should have been told '${id}': ${[...a]}`);
+    for (const id of ['approach', 'skim', 'ease', 'leave', 'cool']) ok(a.has(id), `lingering at Sirius should have been told '${id}': ${[...a]}`);
     const deep = at('barnards-star'), e = seen({ ship: deep.ship, flight: deep }, (look) => { dive(deep, { ...GREEDY, watch: () => look() }); pass(deep, () => deep.system.id === 'sun', () => look()); look(); });
     for (const id of ['skim', 'leave', 'lost']) ok(e.has(id), `greedy at Barnard's Star should have been told '${id}': ${[...e]}`);
     const flares = over('uv-ceti', 2.4), b = seen({ ship: flares.ship, flight: flares }, (look) => { flares.nextFlare = 6; pass(flares, (t) => t > 5, () => look()); });

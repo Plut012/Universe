@@ -149,7 +149,7 @@ export class Flight {
     // Turning is heavy: the stick asks for a rate and the ship comes round to it. Rough gas asks as well.
     const loose = here.gas * (1 - ship.steadiness * 0.85) * t.buffet, rates = [t.pitchRate, t.yawRate, t.rollRate];
     const wanted = steer.map((v, i) => v * rates[i] + loose * wander(this.#time, this.seed, 5 + i)), idle = steer.map((v) => clamp(1 - Math.abs(v) * 8));
-    const off = this.#aim(steer), clear = clamp((here.height - t.helpHeight) / 2);
+    const off = this.#aim(steer.slice(0, 2)), clear = clamp((here.height - t.helpHeight) / 2);
     if (off !== null && off < t.settleDegrees && !this.aiming.away && clear) {
       const [x, y] = inShip(this.#way(this.target), this.heading), pull = t.settle * Math.min(1, (1 - off / t.settleDegrees) * 2) * clear;
       // However gently the stick leans the other way, it has the last word.

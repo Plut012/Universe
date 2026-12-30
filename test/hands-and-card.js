@@ -30,7 +30,7 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
   const drags = (kind) => { const to = (x, y) => { const p = glass(); return { x: p.x + x * 170, y: p.y + y * 170 }; }; return { on: (x, y) => { pointer('pointerdown', glass(), kind); pointer('pointermove', to(x, y), kind); }, off: (x, y) => pointer('pointerup', to(x, y), kind) }; };
   const ways = { keys: { on: (x, y) => arrows(x, y, true), off: (x, y) => arrows(x, y, false) }, mouse: drags('mouse'), touch: drags('touch') };
   /** The mouse the game holds: thrown over, and then simply left, to ease back by itself. */
-  const thrown_ = (x, y) => stage.canvas.dispatchEvent(new PointerEvent('pointermove', { movementX: x, movementY: y, pointerId: 1, pointerType: 'mouse', bubbles: true }));
+  const thrown_ = (x, y) => { for (let i = 0; i < 4; i++) stage.canvas.dispatchEvent(new PointerEvent('pointermove', { movementX: x / 4, movementY: y / 4, pointerId: 1, pointerType: 'mouse', bubbles: true })); }; // in steps, as a hand goes: one leap is cut short
   ways.stick = { on: (x, y) => { stage.held = true; const k = tuning.flight.stickReach / Math.hypot(x, y); thrown_(x * k, y * k); }, off: (x, y) => { const h = stage.cockpit.pilot.hand, k = tuning.flight.stickReach; thrown_(-h.x * k, -h.y * k); stage.held = false; } };
 
   await test('Let go a fifth of a second late, from any side, by keys, mouse, finger or held stick, and her target still comes to rest in the ring', () => {

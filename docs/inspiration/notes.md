@@ -56,3 +56,5 @@ Images are in `~/rig/docs/art_inspiration/`: `highfleet_ui.jpg`, `elite_dangerou
 - Players' scariest moments are arrivals: the star suddenly there. Sudden, sharp, loud sound is part of it.
 - Frontier's audio lead: sound carries "a compelling sense of speed, acceleration and mass".
 - Not found: anything solid on the scoop's own sound, arrival distances, or speeds near a star.
+
+**First flight of the real dive, 2026-12-30.** The mouse was too sensitive; it needs a small dead spot, so the piloting feels weightier. Changed the same day. The owner will fly again once the new cockpit is in.

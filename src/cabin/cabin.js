@@ -205,8 +205,8 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       sway.x.target = clamp(turnY * 0.35, -0.6, 0.6) + s.tremble(41) * 1.5; sway.y.target = clamp(turnX * 0.35, -0.6, 0.6) + s.tremble(42) * 1.5;
       s.swing.x = s.calm ? 0 : sway.x.update(dt); s.swing.y = s.calm ? 0 : sway.y.update(dt);
       // The medal on its chain hangs back from whatever pushes her: engine, brakes and gusts. Gravity it falls with, as she does.
-      const [right, , back] = s.view.felt;
-      hung.x.target = clamp(-right * 0.9, -0.7, 0.7); hung.y.target = clamp(back * 0.9, -0.7, 0.7);
+      const [aside, , back] = s.view.felt;
+      hung.x.target = clamp(-aside * 0.9, -0.7, 0.7); hung.y.target = clamp(back * 0.9, -0.7, 0.7);
       shell.hang.rotation.z = s.swing.x + hung.x.update(dt); shell.hang.rotation.x = s.swing.y + hung.y.update(dt) * 0.7;
 
       if (s.calm) gaze.set(gaze.target);

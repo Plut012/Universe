@@ -3,17 +3,30 @@ import * as THREE from 'three';
 import { direction, facing } from '../src/sky/coords.js';
 import { Ship } from '../src/ship/ship.js';
 import { Flight } from '../src/world/flight.js';
-import { conditions } from '../src/world/near-star.js';
+import { bands, conditions, plus, size, times, unit } from '../src/world/near-star.js';
 import { factsFor, PUBLISHED } from '../src/world/star-facts.js';
 import { gatherSystems } from '../src/world/systems.js';
-import { arrive, DEAF, dive, GOOD, GREEDY, jumpTo, NOVICE, pass, TIMID } from './pilots.js';
+import { arrive, DEAF, dive, GOOD, GREEDY, jumpTo, NOVICE, pass, RECKLESS, TIMID } from './pilots.js';
+import { tuning } from '../src/tuning.js';
 
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 const f = (v, n = 2) => v.toFixed(n);
+/** Every star a first ship can reach, and the Sun. */
+export const REACHED = ['alpha-centauri', 'barnards-star', 'wolf-359', 'lalande-21185', 'uv-ceti', 'sirius', 'sun'];
+/** Lets a ship at home fall at the Sun as at any other star, with room in the tank. */
+export function falling(flight) {
+  const { arriveDistance, arriveSpeed } = tuning.flight, up = unit(flight.at);
+  Object.assign(flight, { at: plus(times(up, arriveDistance), unit([up[1], -up[0], 0]), 0.5), velocity: times(up, -arriveSpeed) });
+  flight.ship.state.fuel = 0.3; flight.ship.step(1 / 120);
+  return flight;
+}
 
 export async function livingShip({ test, ok, near, stars }) {
   const fresh = (seed = 3) => new Flight({ ship: new Ship({ seed }), stars, seed });
   /** Brings the ship to a star, then sets the state it arrived in. */
+  const arrivedAt = (id, seed = 7) => (id === 'sun' ? falling(arrive(stars, id, { seed })) : arrive(stars, id, { seed }));
+  /** Leaves her going round, far enough out that nothing happens to her. */
+  const aloft = (flight) => { flight.at = [0, 20, 0]; flight.velocity = [Math.sqrt(size(conditions(flight.bodies, flight.at).pull) * 20), 0, 0]; return flight; };
   const arrived = (id, state = {}, seed = 3) => { const flight = arrive(stars, id, { seed }); Object.assign(flight.ship.state, state); return flight; };
 
   await test('Six systems within 9 light-years of the Sun, companions counted with their star', () => {
@@ -56,80 +69,106 @@ export async function livingShip({ test, ok, near, stars }) {
     return `worst estimate, ${whose}`;
   });
 
-  await test('Timid gets little, good fills the tank, greedy trips, at three very different stars', () => {
+  await test('Timid gets little; good fills the tank and leaves hurt but whole; greedy is destroyed, at every star that can kill', () => {
+    const lines = [], say = (name, who, d) => `${name.padEnd(16)}${who.padEnd(9)}gas after ${f(d.firstGas ?? 0, 0)} s, ${f(d.inGas, 0).padStart(2)} s in it, deepest ${f(d.deepest)}, closest ${f(d.closest)} radii, fuel ${f(d.from)} to ${f(d.fuelMost)}, hull ${f(d.hull)}, core ${f(d.peak)} at most${d.destroyed ? `, DESTROYED by ${d.destroyed} at ${f(d.seconds, 0)} s, ${f(d.beyond, 1)} s below the line` : ''}`;
+    let hurt = 0;
+    for (const id of REACHED) {
+      const [timid, good, greedy] = [TIMID, GOOD, GREEDY].map((pilot) => dive(arrivedAt(id), pilot)), name = gatherSystems(stars).get(id).name;
+      for (const [who, d] of [['timid', timid], ['good', good], ['greedy', greedy]]) lines.push(say(name, who, d));
+      ok(!timid.destroyed && timid.hull > 0.95 && timid.fuelMost - timid.from < 0.3, lines.at(-3));
+      ok(!good.destroyed && good.fuelMost > 0.95 && good.hull > 0.25 && good.deepest < 1, lines.at(-2));
+      ok(good.fuelMost - good.from > 2 * (timid.fuelMost - timid.from), `good at ${name} should bring much more than timid`);
+      ok(greedy.destroyed && greedy.to === 0, lines.at(-1));
+      for (const d of [timid, good, greedy]) ok(d.firstGas > 20 && d.firstGas < 40, `the fall at ${name} took ${f(d.firstGas, 0)} s`);
+      hurt += good.hull < 0.99;
+    }
+    ok(hurt >= 5, `only ${hurt} of the good pilots had a scratch on them`);
+    return lines.join('\n      ');
+  });
+
+  await test('Reckless sometimes works: a cut below the line that kills brings a great deal of fuel very fast, or the end of her', () => {
+    let lived = 0, lost = 0, below = 0, best = 0;
+    for (const id of REACHED) for (let seed = 1; seed <= 4; seed++) {
+      const d = dive(arrivedAt(id, seed), RECKLESS);
+      if (d.beyond > 0) { below++; if (d.destroyed) lost++; else { lived++; best = Math.max(best, (d.fuelMost - d.from) / d.inGas); } }
+    }
+    ok(below > 10 && lived >= 4 && lost >= 2, `${below} went below the line; ${lived} came back and ${lost} did not`);
+    return `${below} went below the line: ${lived} came back, ${lost} did not. At best ${f(100 * best, 0)}% of a tank a second`;
+  });
+
+  await test('The depth that kills is there: from it, a ship with nobody flying is destroyed within a few seconds, at every star', () => {
     const lines = [];
-    for (const [id, name] of [['sirius', 'Sirius'], ['barnards-star', "Barnard's Star"], ['uv-ceti', 'UV Ceti']]) {
-      const [timid, good, greedy] = [TIMID, GOOD, GREEDY].map((pilot) => dive(arrive(stars, id), pilot));
-      for (const [who, d] of [['timid', timid], ['good', good], ['greedy', greedy]]) {
-        lines.push(`${name.padEnd(15)}${who.padEnd(7)} fuel ${f(d.from)} to ${f(d.to)}  ${f(d.seconds, 0).padStart(3)} s  closest ${f(d.closest)} radii  core ${f(d.coreLeaving)} leaving, ${f(d.peak)} at most  bus ${f(d.leastBus)}  hull ${f(d.hull)}  ${d.trips.length ? `TRIPPED: ${d.trips}` : ''}`);
-      }
-      ok(!timid.trips.length && timid.to - timid.from < 0.12, `timid at ${name}: ${lines.at(-3)}`);
-      ok(!good.trips.length && good.to > 0.96 && good.seconds > 30 && good.seconds < 90, `good at ${name}: ${lines.at(-2)}`);
-      ok(greedy.trips.length === 1 && greedy.to < 0.4, `greedy at ${name}: ${lines.at(-1)}`);
+    for (const id of REACHED) {
+      const flight = arrivedAt(id), { top, kill } = bands(flight.system.facts), { ship } = flight;
+      let why = '';
+      ship.on('destroyed', (e) => (why = e.why));
+      // Put there going round just fast enough not to fall: her own momentum is all that could save her.
+      Object.assign(flight, { at: [0, 1 + kill, 0], velocity: [Math.sqrt(size(conditions(flight.bodies.slice(0, 1), [0, 1 + kill, 0]).pull) * (1 + kill)), 0, 0], turning: [0, 0, 0] });
+      const seconds = pass(flight, () => flight.phase !== 'cruise', () => {}, 30);
+      ok(flight.phase === 'destroyed' && seconds < 6, `${id}: ${flight.phase} after ${f(seconds, 1)} s`);
+      // Held at exactly that depth, so that only the depth is at work.
+      const held = arrivedAt(id), stay = pass(held, () => held.phase !== 'cruise', () => Object.assign(held, { at: [0, 1 + kill, 0], velocity: [0.5, 0, 0], turning: [0, 0, 0] }), 30);
+      ok(stay > 1 && stay < 5, `${id}: held at the line she lasts ${f(stay, 1)} s`);
+      // And from where a jump lets go, never touching anything, she falls all the way.
+      const idle = arrivedAt(id), fall = pass(idle, () => idle.phase !== 'cruise', () => {}, 90);
+      ok(idle.phase === 'destroyed' && fall > 25 && fall < 45, `${id}: left alone, ${idle.phase} after ${f(fall, 0)} s`);
+      lines.push(`${id}: gas from ${f(top)} radii up, kills at ${f(kill)}. ${f(seconds, 1)} s with nobody flying (${why}), ${f(stay, 1)} s held at the line, ${f(fall, 0)} s from the jump if never touched`);
     }
     return lines.join('\n      ');
   });
 
-  await test('A careful novice who leaves when a lamp comes on is never thrown clear, and goes home better off', () => {
-    let n = 0;
+  await test('A careful novice who leaves when a lamp comes on is never destroyed, and goes home better off', () => {
+    const brought = [];
     for (const id of ['alpha-centauri', 'barnards-star', 'wolf-359', 'lalande-21185', 'uv-ceti', 'sirius']) for (let seed = 1; seed <= 6; seed++) {
       const d = dive(arrive(stars, id, { seed }), NOVICE);
-      ok(!d.trips.length, `${id}, seed ${seed}: tripped by ${d.trips}`);
-      ok(d.to > d.from + 0.1, `${id}, seed ${seed}: fuel only ${f(d.from)} to ${f(d.to)}`);
-      n++;
+      ok(!d.destroyed, `${id}, seed ${seed}: destroyed by ${d.destroyed}`);
+      ok(d.to > d.from, `${id}, seed ${seed}: fuel ${f(d.from)} to ${f(d.to)}`);
+      brought.push(d.to - d.from);
     }
-    return `${n} dives`;
+    // A flare can send them home early, so not every dive pays; between them they do.
+    ok(mean(brought) > 0.4, `they brought ${f(mean(brought))} of a tank on average`);
+    return `${brought.length} dives, ${f(mean(brought))} of a tank each on average, ${f(Math.min(...brought))} at least`;
   });
 
   await test('The core goes on rising after pulling away', () => {
     const d = dive(arrive(stars, 'sirius'), GOOD);
-    ok(d.peak > d.coreLeaving + 0.1 && d.peakAfter > 5, `left at ${f(d.coreLeaving)}, peaked at ${f(d.peak)} after ${d.peakAfter} s`);
-    const late = dive(arrive(stars, 'sirius'), { ...GOOD, leave: (r) => r.core > 0.9 });
-    ok(late.trips.join() === 'heat', 'leaving at 0.9, before the limit, should already be too late');
+    ok(d.peak > d.coreLeaving + 0.1 && d.peakAfter > 3, `left at ${f(d.coreLeaving)}, peaked at ${f(d.peak)} after ${d.peakAfter} s`);
+    const late = dive(arrive(stars, 'sirius'), { ...GOOD, depth: 0.7, leave: (r) => r.core > 0.9 });
+    ok(late.destroyed === 'heat' && late.seconds < 60, `leaving at 0.9, before the limit, should already be too late: ${late.destroyed}`);
     return `left at ${f(d.coreLeaving)}, peaked at ${f(d.peak)} ${f(d.peakAfter, 0)} s later`;
   });
 
-  await test('Closer gives fuel faster than heat, then the reverse', () => {
-    const lines = [];
-    for (const id of ['sirius', 'barnards-star', 'uv-ceti']) {
-      const { bodies } = arrived(id), heights = [2.4, 1.8, 1.4, 1.1, 0.85, 0.65, 0.5, 0.38, 0.29, 0.22, 0.16, 0.1, 0.05];
-      const worth = heights.map((h) => {
-        const ship = new Ship(), here = conditions([bodies[0]], [0, 1 + h, 0]);
+  await test('Closer always gives more fuel, all the way down, and always costs more', () => {
+    for (const id of REACHED) {
+      const { bodies, system } = arrivedAt(id), { top, kill } = bands(system.facts), took = [];
+      for (let d = 0.1; d <= 1.2; d += 0.1) {
+        const ship = new Ship(), here = conditions([bodies[0]], [0, 1 + top - (top - kill) * d, 0]);
+        near(here.depth, d, 1e-9, `${id}, depth`);
         ship.state.fuel = 0.1;
-        for (let i = 0; i < 600; i++) ship.step(1 / 60, { light: here.light, gas: here.gas, speed: 0.8 });
-        return (ship.readings.fuel - 0.1) / ship.state.skin;
-      });
-      const best = worth.indexOf(Math.max(...worth));
-      ok(best > 1 && best < heights.length - 2, `${id} should have a turning point: ${worth.map((w) => f(w, 3))}`);
-      ok(worth[0] < worth[best] * 0.5 && worth.at(-1) < worth[best] * 0.9, `${id} should be worse on both sides: ${worth.map((w) => f(w, 3))}`);
-      lines.push(`${id} turns at height ${heights[best]}`);
+        for (let i = 0; i < 30; i++) ship.step(1 / 60, { light: here.light, gas: here.gas, depth: here.depth, gravity: here.gravity / tuning.flight.thrust, speed: 0.6 });
+        took.push({ fuel: ship.state.fuel - 0.1, skin: ship.state.skin, stress: ship.state.stress, flow: ship.readings.fuelFlow });
+      }
+      for (let i = 1; i < took.length; i++) ok(took[i].fuel > took[i - 1].fuel * 1.15 && took[i].skin > took[i - 1].skin && took[i].stress > took[i - 1].stress, `${id}: a step lower, ${JSON.stringify([took[i - 1], took[i]])}`);
+      ok(took[8].flow > 5 * took[2].flow, `${id}: rich gas should be a rush and thin gas a trickle: ${f(took[2].flow, 3)} and ${f(took[8].flow, 3)}`);
     }
-    return lines.join(', ');
   });
 
-  await test('The best height differs between stars, and is higher when you arrive hot', () => {
-    // For each height, the longest stay that can still be got away from within a minute, and the fuel it brings.
-    const most = (id, height, state) => {
-      let low = 0, high = 60, fuel = 0;
-      for (let stay = 60; high - low > 1.5; stay = (low + high) / 2) {
-        // The tank is drawn off as it fills, or every height that fills it would look as good as another.
-        const flight = arrived(id, { fuel: 0.1, ...state }), { state: s } = flight.ship;
-        let drawn = 0;
-        const d = dive(flight, { height, leave: (r, t) => t > stay, watch: () => { if (s.fuel > 0.5) { drawn += s.fuel - 0.5; s.fuel = 0.5; } } });
-        if (d.trips.length) high = stay; else { low = stay; fuel = d.to + drawn - 0.1; if (stay === 60) break; }
-      }
-      return fuel;
+  await test('Stars differ: heat ends it at Sirius and the hull at Barnard’s Star, and arriving hot leaves less time', () => {
+    /** Seconds she lasts at a depth, and what ends her. */
+    const lasts = (id, depth, state = {}) => {
+      const flight = arrived(id, state), { top, kill } = bands(flight.system.facts), { ship } = flight;
+      ship.controls.cooling = true;
+      let why = '';
+      ship.on('destroyed', (e) => (why = e.why));
+      return { seconds: pass(flight, () => flight.phase !== 'cruise', () => Object.assign(flight, { at: [0, 1 + top - (top - kill) * depth, 0], velocity: [0.6, 0, 0], turning: [0, 0, 0] }), 120), why };
     };
-    const best = (id, heights, state) => {
-      const fuel = heights.map((h) => most(id, h, state)), top = Math.max(...fuel);
-      return { height: mean(heights.filter((_, i) => fuel[i] > top * 0.95)), top, fuel };
-    };
-    const hot = { core: 0.5, frame: 0.6 }, high = [0.7, 0.85, 1, 1.15, 1.3, 1.5, 1.75], low = [0.08, 0.11, 0.14, 0.17, 0.2, 0.25, 0.3, 0.4];
-    const sirius = best('sirius', high, {}), siriusHot = best('sirius', high, hot), barnard = best('barnards-star', low, {}), barnardHot = best('barnards-star', low, hot);
-    ok(sirius.height > barnard.height * 1.8, `Sirius ${f(sirius.height)}, Barnard's Star ${f(barnard.height)}`);
-    ok(siriusHot.height > sirius.height + 0.05 && siriusHot.top < sirius.top - 0.03, `Sirius cool ${f(sirius.height)} (${sirius.fuel.map((v) => f(v))}), hot ${f(siriusHot.height)} (${siriusHot.fuel.map((v) => f(v))})`);
-    ok(barnardHot.height > barnard.height + 0.03, `Barnard's Star cool ${f(barnard.height)} (${barnard.fuel.map((v) => f(v))}), hot ${f(barnardHot.height)} (${barnardHot.fuel.map((v) => f(v))})`);
-    return `radii above the surface: Sirius ${f(sirius.height)} cool, ${f(siriusHot.height)} hot; Barnard's Star ${f(barnard.height)} cool, ${f(barnardHot.height)} hot`;
+    const sirius = lasts('sirius', 0.7), hot = lasts('sirius', 0.7, { core: 0.5, frame: 0.6 }), barnard = lasts('barnards-star', 0.7), deep = lasts('barnards-star', 0.9);
+    ok(sirius.why === 'heat' && sirius.seconds < 60, `Sirius at 0.7: ${f(sirius.seconds, 0)} s, ${sirius.why}`);
+    ok(barnard.seconds > sirius.seconds * 1.4 && deep.why === 'hull', `Barnard's Star at 0.7: ${f(barnard.seconds, 0)} s; at 0.9: ${f(deep.seconds, 0)} s, ${deep.why}`);
+    ok(hot.seconds < sirius.seconds * 0.9, `Sirius, arriving hot: ${f(hot.seconds, 0)} s against ${f(sirius.seconds, 0)} s`);
+    const band = (id) => bands(arrived(id).system.facts);
+    ok(band('sirius').top > 1.8 * band('barnards-star').top, 'a hot star’s gas should reach much farther up');
+    return `at 0.7 of the way to the line: Sirius ${f(sirius.seconds, 0)} s (${sirius.why}), ${f(hot.seconds, 0)} s arriving hot; Barnard's Star ${f(barnard.seconds, 0)} s (${barnard.why || 'still whole'}); at 0.9 there, ${f(deep.seconds, 0)} s (${deep.why})`;
   });
 
   await test('One bus: when it sags, cooling, stabiliser and drive charge all weaken', () => {
@@ -153,18 +192,18 @@ export async function livingShip({ test, ok, near, stars }) {
   await test('A full ship is harder to get away', () => {
     const climb = (fuel) => {
       const flight = arrived('barnards-star', { fuel });
-      flight.at = [0, 1.25, 0]; flight.velocity = [0, 0, 0];
+      flight.at = [0, 2.3, 0]; flight.velocity = [0, 0, 0];
       flight.heading = facing(new THREE.Vector3(0, 1, 0.001)).toArray();
       flight.ship.controls.throttle = 1;
-      return pass(flight, () => flight.view.star.distance > 2.5);
+      return pass(flight, () => flight.view.star.distance > 4);
     };
     const light = climb(0.2), full = climb(1);
-    ok(full > light * 1.2, `${f(light, 1)} s light, ${f(full, 1)} s full`);
-    return `Barnard's Star, from 1.25 to 2.5 radii: ${f(light, 1)} s nearly empty, ${f(full, 1)} s full`;
+    ok(full > light * 1.1, `${f(light, 1)} s light, ${f(full, 1)} s full`);
+    return `Barnard's Star, from 2.3 to 4 radii: ${f(light, 1)} s nearly empty, ${f(full, 1)} s full`;
   });
 
   await test('Every flare is warned of a few seconds before, and ignoring it costs', () => {
-    const flight = arrived('uv-ceti'), log = [];
+    const flight = aloft(arrived('uv-ceti')), log = [];
     let t = 0;
     for (const e of ['flareWarning', 'flare', 'clear']) flight.on(e, () => log.push([e, t, flight.view.flare]));
     pass(flight, (now) => (t = now) > 180);
@@ -174,7 +213,7 @@ export async function livingShip({ test, ok, near, stars }) {
       const warning = log[i + 1][1] - log[i][1];
       ok(warning > 3 && warning < 8, `${f(warning)} s of warning`);
     }
-    const calm = arrived('barnards-star');
+    const calm = aloft(arrived('barnards-star'));
     calm.on('flareWarning', () => ok(false, 'Barnard’s Star is not one of the flare stars'));
     pass(calm, (now) => now > 60);
     const seeds = [1, 2, 3, 4, 5, 6], [heeded, ignored] = [GOOD, DEAF].map((p) => mean(seeds.map((seed) => dive(arrive(stars, 'uv-ceti', { seed }), p).hull)));
@@ -182,13 +221,30 @@ export async function livingShip({ test, ok, near, stars }) {
     return `hull left at UV Ceti: ${f(heeded)} backing off, ${f(ignored)} staying`;
   });
 
-  await test('Failure is a setback: thrown clear, or towed home, and always able to go on', () => {
-    const flight = arrive(stars, 'uv-ceti'), { ship } = flight, home = [];
+  await test('Destroyed: she is gone, and then you wake at home with her whole, every part fitted, and that trip’s fuel lost', () => {
+    const flight = arrive(stars, 'uv-ceti', { parts: ['fins'] }), { ship } = flight, heard = [];
+    for (const e of ['hurt', 'destroyed']) ship.on(e, (d) => heard.push([e, d.why ?? d.by]));
+    flight.on('home', (e) => heard.push(['home', e.destroyed, e.towed]));
+    const d = dive(flight, GREEDY);
+    ok(d.destroyed && flight.phase === 'destroyed', `greedy should be destroyed: ${flight.phase}`);
+    ok(ship.readings.hull === 0 && ship.readings.bus === 0 && flight.pullLever() === 'busy' && flight.goHome() === 'busy' && flight.reach().length === 0 && !flight.choose('sun'), 'nothing aboard works any more');
+    ok(heard.at(-1)[0] === 'destroyed' && heard.some(([e]) => e === 'hurt'), `the hull should have been hurt on the way: ${JSON.stringify(heard)}`);
+    const seconds = pass(flight, () => flight.phase === 'cruise', () => Object.assign(ship.controls, { throttle: 1, pitch: 1 }), 20);
+    const r = ship.readings;
+    ok(seconds > 2 && seconds < 7, `the end should be short: ${f(seconds, 1)} s`);
+    ok(flight.system.id === 'sun' && r.fuel === 1 && r.hull === 1 && r.core < 0.2 && ship.parts.join() === 'fins', `home whole: ${flight.system.id}, ${JSON.stringify(r)}`);
+    ok(heard.at(-1).join() === 'home,true,false' && heard.filter(([e]) => e === 'destroyed').length === 1, JSON.stringify(heard));
+    // Nobody is woken up falling into the Sun.
+    pass(flight, (t) => t > 600, () => Object.assign(ship.controls, { throttle: 0, pitch: 0 }), 700);
+    near(flight.view.star.distance, tuning.flight.homeDistance, 1, 'radii from the Sun after ten minutes with nobody at the stick');
+    return `${f(seconds, 1)} s from the end to waking`;
+  });
+
+  await test('Out of fuel is not the end: a slow tow, and home mended and full', () => {
+    const flight = aloft(arrived('uv-ceti', { fuel: 0 })), { ship } = flight, home = [];
     flight.on('home', (e) => home.push(e.towed));
-    const first = dive(flight, GREEDY);
-    ok(first.trips.length === 1 && flight.view.star.distance > 5 && ship.readings.hull >= 0.15 && ship.readings.core < 0.7, 'thrown well clear, cooler, still whole');
-    for (let i = 0; i < 12 && flight.phase === 'cruise'; i++) dive(flight, GREEDY);
-    ok(flight.phase === 'towed', `kept being greedy, but was not towed home: ${flight.phase}, fuel ${ship.readings.fuel}`);
+    flight.step(0.1);
+    ok(flight.phase === 'towed', `dry, but not towed home: ${flight.phase}`);
     ok(flight.pullLever() === 'busy' && flight.reach().length === 0, 'nothing to choose under tow');
     const seconds = pass(flight, () => flight.phase === 'cruise');
     ok(flight.system.id === 'sun' && home.join() === 'true' && ship.readings.fuel === 1 && ship.readings.hull === 1, 'home, mended and full');
@@ -240,7 +296,8 @@ export async function livingShip({ test, ok, near, stars }) {
       };
       jumpTo(flight, id);
       near(Math.hypot(...flight.view.origin), stars.get(flight.system.facts.name).ly, 0.01, 'light-years from home on arrival');
-      ok(flight.view.star.distance < 10, 'close enough to fill the window');
+      const towards = -flight.velocity.reduce((t, v, i) => t + v * flight.at[i], 0) / size(flight.at);
+      ok(flight.view.star.distance > 24 && flight.view.star.distance < 31 && towards > 0.5, `should come out far off and falling: ${f(flight.view.star.distance)} radii, ${f(towards)} a second towards it`);
     }
     ok(times.every((s) => s > 5 && s < 8) && new Set(times.map((s) => f(s))).size > 2, `seconds: ${times.map((s) => f(s))}`);
     return times.map((s) => `${f(s, 1)} s`).join(', ');
@@ -266,7 +323,7 @@ export async function livingShip({ test, ok, near, stars }) {
     ok(easy.frame > 0.08, `even an easy jump should leave the frame warmer than its usual 0.06: ${f(easy.frame, 3)}`);
   });
 
-  await test('Pulling back lifts the nose, and yaw right turns right', () => {
+  await test('Pulling back lifts the nose, yaw right turns right, and tilting right puts the right side down', () => {
     for (const [control, axis] of [['pitch', new THREE.Vector3(0, 1, 0)], ['yaw', new THREE.Vector3(1, 0, 0)]]) {
       const flight = fresh(), before = new THREE.Quaternion(...flight.heading);
       flight.ship.controls[control] = 1;
@@ -274,6 +331,11 @@ export async function livingShip({ test, ok, near, stars }) {
       const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...flight.heading)).applyQuaternion(before.invert());
       ok(nose.dot(axis) > 0.15, `${control}: the nose went to ${nose.toArray().map((v) => f(v))}`);
     }
+    const flight = fresh(), before = new THREE.Quaternion(...flight.heading);
+    flight.ship.controls.roll = 1;
+    pass(flight, (t) => t > 0.8);
+    const turn = new THREE.Quaternion(...flight.heading).premultiply(before.invert()), wing = new THREE.Vector3(1, 0, 0).applyQuaternion(turn), nose = new THREE.Vector3(0, 0, -1).applyQuaternion(turn);
+    ok(wing.y < -0.3 && nose.z < -0.999, `tilted right, her right side points to ${wing.toArray().map((v) => f(v))} and her nose to ${nose.toArray().map((v) => f(v))}`);
   });
 
   await test('Same seed, same run, at any frame rate; another seed differs', () => {
@@ -289,7 +351,7 @@ export async function livingShip({ test, ok, near, stars }) {
     dive(flight, { ...GOOD, leave: (r) => r.core > 0.3 });
     const { ship } = flight, twin = Ship.load(JSON.parse(JSON.stringify(ship.save())));
     ok(JSON.stringify(twin.readings) === JSON.stringify(ship.readings) && JSON.stringify(twin.warnings) === JSON.stringify(ship.warnings), 'readings after loading');
-    const near = { light: 0.6, gas: 0.2, speed: 0.7, gravity: 0.2 }, creaks = [0, 0];
+    const near = { light: 0.4, gas: 0.1, depth: 0.75, speed: 0.7, gravity: 0.2 }, creaks = [0, 0];
     [ship, twin].forEach((s, i) => { s.on('creak', () => creaks[i]++); Object.assign(s.controls, { cooling: true, throttle: 0.5, charge: true }); });
     for (let i = 0; i < 1200; i++) { ship.step(1 / 60, near); twin.step(1 / 60, near); }
     ok(JSON.stringify(twin.save()) === JSON.stringify(ship.save()) && creaks[0] === creaks[1], 'twenty seconds later');
@@ -305,8 +367,13 @@ export async function livingShip({ test, ok, near, stars }) {
     near(heard, 1, 0, 'times heard');
     near(ship.readings.rangeLy, 12, 1e-9, 'light-years with a drive coil');
     near(new Ship().readings.rangeLy, 9, 1e-9, 'light-years without');
-    const peak = (parts) => { const flight = arrive(stars, 'sirius', { parts }); return dive(flight, { height: 1.2, leave: (r, t) => t > 35 }).peak; };
-    ok(peak(['fins']) < peak([]) - 0.05, 'fins should keep the core cooler');
+    const peak = (parts) => {
+      const flight = arrive(stars, 'sirius', { parts }), { top, kill } = bands(flight.system.facts);
+      flight.ship.controls.cooling = true;
+      pass(flight, (t) => t > 18, () => Object.assign(flight, { at: [0, 1 + top - (top - kill) * 0.6, 0], velocity: [0.6, 0, 0] }));
+      return flight.ship.readings.core;
+    };
+    ok(peak(['fins']) < peak([]) - 0.05, `fins should keep the core cooler: ${f(peak(['fins']))} against ${f(peak([]))}`);
   });
 
   await test('The simulation needs no graphics and no page', async () => {

@@ -6,8 +6,9 @@
 //
 // HANDLING  She has momentum. She goes on the way she is going until her engine, her brakes or a star's
 //           gravity changes it, and nothing else ever does:
-//             The throttle opens the engine, which pushes the way the nose points and brings her course
-//             round after it, heavily, up to `topSpeed`. Shut, she coasts, for ever.
+//             Open, the engine works towards going the way the nose points, at that share of `topSpeed`. It
+//             is heavy work: her course comes round seconds after her nose, and until then she drifts.
+//             Below `gripFrom` it only gets weaker. Shut, she coasts, for ever.
 //             The brakes push against the way she is going, for as long as they are held.
 //             Gravity grows with the inverse square. Low over a red dwarf it is stronger than the engine.
 //             Gas shakes her about, more the thicker it is.
@@ -159,8 +160,8 @@ export class Flight {
     this.heading = unitQuaternion(spun(this.heading, [this.turning[0] * dt * 0.5, -this.turning[1] * dt * 0.5, -this.turning[2] * dt * 0.5, 1]));
 
     // Everything that pushes her: engine, brakes, gravity, gusts.
-    const ahead = turned(AHEAD, this.heading), force = (t.thrust * ship.throttle) / ship.mass, pace = size(this.velocity);
-    let push = plus(times(ahead, force), this.velocity, -force / t.topSpeed);
+    const pace = size(this.velocity), grip = (t.thrust / ship.mass) * Math.min(1, ship.throttle / t.gripFrom);
+    let push = plus(times(turned(AHEAD, this.heading), grip * Math.max(ship.throttle, t.gripFrom)), this.velocity, -grip / t.topSpeed);
     if (pace > 0) push = plus(push, this.velocity, -Math.min((t.brakes * ship.brake) / ship.mass, pace / dt) / pace);
     push = plus(push, [2, 3, 4].map((k) => wander(this.#time * 1.4, this.seed, k)), loose * t.gusts);
     this.felt = inShip(push, this.heading);

@@ -14,7 +14,7 @@ export const SHIP_SLIDERS = [
   ['ship.gasHeat', 'Heat from gas', 0, 5, 0.1],
   ['ship.frameSeconds', 'Heat lag (seconds)', 2, 60, 1],
   ['ship.coreSeconds', 'Core heating time (seconds)', 5, 60, 1],
-  ['ship.coolingPower', 'Cooling power', 0, 0.04, 0.001],
+  ['ship.coolingPower', 'Cooling power', 0, 0.06, 0.001],
   ['ship.scoopPerSecond', 'Fuel scooped', 0.02, 0.4, 0.01],
   ['ship.batterySeconds', 'Battery size', 5, 60, 1],
   ['flight.gravity', 'Gravity', 0, 0.6, 0.01],

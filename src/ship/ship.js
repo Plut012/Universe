@@ -123,7 +123,7 @@ export class Ship {
     const rough = around.gas * rush * (1 - t.steadyEases * this.steadiness) * (1 + around.surge);
     const press = around.depth ** t.pressPower * t.pressStrain;
     const pulls = press + around.gravity * this.mass * t.gravityStrain + rough * t.gasStrain + around.tide * t.tideStrain
-      + around.turn ** 2 * (0.1 + t.hotTurnStrain * s.skin) + around.flare * t.flareStrain + around.jolt * t.jumpStrain;
+      + around.turn ** 2 * (0.06 + t.hotTurnStrain * s.skin) + around.flare * t.flareStrain + around.jolt * t.jumpStrain;
     const gust = 1 + 0.22 * wander(s.time * 1.6, this.seed, 1) * clamp(rough * 4 + around.jolt);
     s.stress = towards(s.stress, (pulls * gust * (1 + t.hotHullStrain * s.core)) / (0.7 + 0.3 * s.hull), dt, 0.5);
     s.shake = towards(s.shake, clamp(rough * 1.3 + s.stress ** 2 * 0.45 + around.jolt * 0.8 + around.flare * 0.6), dt, 0.15);

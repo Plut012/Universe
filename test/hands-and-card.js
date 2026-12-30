@@ -179,7 +179,7 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
       $('paused').click(); await tick();
       ok(asked.join() === 'mouse,screen' && !s.paused && s.held && $('paused').hidden && doc.body.classList.contains('held') && page.getComputedStyle($('menu')).display === 'none', `one click: asked for ${asked}, paused ${s.paused}, held ${s.held}`);
       // Esc is the browser's: it takes the mouse and the screen back, and she waits. The next click is refused for a while.
-      locked = null; wide = null; says('pointerlockchange'); says('fullscreenchange');
+      locked = null; says('pointerlockchange'); ok(s.paused, 'the mouse alone taken back should pause her'); wide = null; says('fullscreenchange');
       ok(s.paused && !s.held && !$('paused').hidden && $('paused').textContent.includes('Paused'), 'letting go should pause her');
       asked.length = 0; refusals = 3; $('paused').click(); await tick(60); ok(s.paused, 'refused, she still waits'); await tick(900);
       ok(!s.paused && s.held && asked.join() === 'mouse,mouse,mouse,mouse,screen', `asked again until the mouse was given: ${asked}`);

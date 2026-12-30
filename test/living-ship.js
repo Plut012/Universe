@@ -6,7 +6,7 @@ import { Flight } from '../src/world/flight.js';
 import { bands, conditions, plus, size, times, unit } from '../src/world/near-star.js';
 import { factsFor, PUBLISHED } from '../src/world/star-facts.js';
 import { gatherSystems } from '../src/world/systems.js';
-import { arrive, DEAF, dive, GOOD, GREEDY, jumpTo, NOVICE, pass, RECKLESS, TIMID } from './pilots.js';
+import { arrive, dive, GOOD, GREEDY, jumpTo, NOVICE, pass, RECKLESS, TIMID } from './pilots.js';
 import { tuning } from '../src/tuning.js';
 
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
@@ -216,9 +216,16 @@ export async function livingShip({ test, ok, near, stars }) {
     const calm = aloft(arrived('barnards-star'));
     calm.on('flareWarning', () => ok(false, 'Barnard’s Star is not one of the flare stars'));
     pass(calm, (now) => now > 60);
-    const seeds = [1, 2, 3, 4, 5, 6], [heeded, ignored] = [GOOD, DEAF].map((p) => mean(seeds.map((seed) => dive(arrive(stars, 'uv-ceti', { seed }), p).hull)));
-    ok(ignored < heeded - 0.15, `hull ${f(heeded)} for those who back off, ${f(ignored)} for those who don't`);
-    return `hull left at UV Ceti: ${f(heeded)} backing off, ${f(ignored)} staying`;
+    // The same flare, met down where a good pilot skims, and from as high as five seconds of warning will take her.
+    const cost = (depth) => {
+      const met = arrived('uv-ceti'), { top, kill } = bands(met.system.facts);
+      const hold = () => Object.assign(met, { at: [0, 1 + top - (top - kill) * depth, 0], velocity: [0.6, 0, 0], turning: [0, 0, 0] });
+      const lose = (flares) => { met.nextFlare = flares ? 0.5 : 99; met.flare = 0; Object.assign(met.ship.state, { hull: 1, core: 0.2, frame: 0.2, skin: 0.3, stress: 0 }); pass(met, (now) => now > 6, hold); return 1 - met.ship.readings.hull; };
+      return lose(true) - lose(false);
+    };
+    const [stayed, climbed] = [cost(0.7), cost(-0.9)];
+    ok(stayed > 0.15 && climbed < 0.05, `a flare took ${f(stayed)} of the hull down in the gas, ${f(climbed)} high above it`);
+    return `one flare at UV Ceti takes ${f(100 * stayed, 0)}% of the hull down in the gas, ${f(100 * climbed, 0)}% from well above it`;
   });
 
   await test('Destroyed: she is gone, and then you wake at home with her whole, every part fitted, and that trip’s fuel lost', () => {

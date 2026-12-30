@@ -304,7 +304,7 @@ export class Flight {
     const where = (list) => list?.map((b) => b.at) ?? null, t = this.trip;
     return structuredClone({ version: 2, seed: this.seed, dice: this.dice.state, left: this.#left, time: this.#time, phase: this.phase, phaseT: this.phaseT,
       system: this.system.id, target: this.target?.id ?? null, bodies: where(this.bodies), at: this.at, velocity: this.velocity, heading: this.heading, turning: this.turning,
-      speed: this.speed, flare: this.flare, nextFlare: this.nextFlare, visit: this.visit, aiming: this.aiming, skim: { ...this.skim, height: Math.min(this.skim.height, 1e9) },
+      speed: this.speed, flare: this.flare, nextFlare: this.nextFlare, visit: this.visit, aiming: this.aiming, skim: { ...this.skim, height: Math.min(this.skim.height, 1e9) }, felt: this.felt,
       trip: t && { from: t.from.id, to: t.to.id, way: t.way, leftFrom: t.leftFrom, seconds: t.seconds, rough: t.rough, bodies: where(t.bodies), arriveAt: t.arriveAt ?? null } });
   }
 
@@ -322,6 +322,7 @@ export class Flight {
     }
     flight.aiming = { ...IDLE, ...d.aiming }; // games saved before there was one simply have none
     flight.skim = { ...CLEAR, ...d.skim };
+    flight.felt = d.felt ?? [0, 0, 0];
     flight.system = place(d.system);
     flight.target = d.target && place(d.target);
     flight.bodies = bodies(flight.system, d.bodies);

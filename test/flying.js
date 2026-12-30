@@ -1,5 +1,5 @@
-// Proves the game: that a star stays in the forward glass while you skim it, that the ship is easy to
-// hold and hard to lose, that the card alone gets a stranger to a star and home by keys or by mouse,
+// Proves the game: that the star is in the forward glass on the way down and round, that nothing flies the
+// ship but its pilot, that the card alone gets a stranger to a star and home by keys, mouse or touch,
 // that nothing is lost by closing the page, and that the ship sounds as it should.
 import * as THREE from 'three';
 import { glassShows } from '../src/cabin/shell.js';
@@ -11,9 +11,10 @@ import { Ship } from '../src/ship/ship.js';
 import { ShipSound } from '../src/ship-sound.js';
 import { Sound } from '../src/sound.js';
 import { Flight } from '../src/world/flight.js';
-import { cross, dot, plus, size, times, turned, unit } from '../src/world/near-star.js';
+import { bands, conditions, cross, dot, plus, size, times, turned, unit } from '../src/world/near-star.js';
 import { tuning } from '../src/tuning.js';
-import { arrive, dive, GOOD, GREEDY, jumpTo, pass, steer } from './pilots.js';
+import { falling } from './living-ship.js';
+import { arrive, dive, GOOD, GREEDY, Hands, jumpTo, pass, steer } from './pilots.js';
 
 const RAD = Math.PI / 180, f = (v, n = 2) => v.toFixed(n);
 
@@ -28,7 +29,7 @@ export function inGlass(flight) {
 }
 
 export async function flyingTests({ test, ok, near, stars, stage, run }) {
-  const at = (id, state = {}, seed = 7) => { const flight = arrive(stars, id, { seed }); Object.assign(flight.ship.state, id === 'sun' ? { fuel: 0.3 } : {}, state); flight.ship.step(1 / 120); return flight; };
+  const at = (id, state = {}, seed = 7) => { const flight = arrive(stars, id, { seed }); if (id === 'sun') falling(flight); Object.assign(flight.ship.state, state); flight.ship.step(1 / 120); return flight; };
   /** Puts a ship over a star, nose `above` degrees over its edge, rolled by `roll` degrees, sitting still. */
   const over = (id, distance, { above = 0, roll = 0, state = {} } = {}) => {
     const flight = at(id, state), up = [0, 1, 0], nose = (Math.asin(1 / distance) + above * RAD);
@@ -37,85 +38,104 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     Object.assign(flight, { at: times(up, distance), velocity: [0, 0, 0], turning: [0, 0, 0], heading: q.toArray() });
     return flight;
   };
-  const roll = (flight) => { const [x, y, z, w] = flight.heading, d = turned(flight.view.star.direction, [-x, -y, -z, w]); return Math.atan2(d[0], -d[1]) / RAD; };
-
   // --- The star in the glass -------------------------------------------------------------------------
 
-  await test('Through a good pilot’s skim the star’s edge is in the forward glass, and the star fills much of it', () => {
+  await test('Falling in, the star is in the forward glass and swells until it fills it; going round, its edge comes back into the glass again and again', () => {
     const lines = [];
-    for (const id of ['sirius', 'barnards-star', 'sun', 'alpha-centauri', 'uv-ceti']) {
-      let ticks = 0, limbs = 0, level = 0, fills = 0;
+    for (const [id, share] of [['sirius', 0.08], ['barnards-star', 0.5], ['sun', 0.3], ['uv-ceti', 0.5]]) {
+      let ticks = 0, limbs = 0, coming = 0, seen = 0;
+      const wide = [];
       dive(at(id), { ...GOOD, watch: (t, flight) => {
-        if (flight.ship.readings.fuelFlow < 0.1 || flight.phase !== 'cruise') return;
-        const g = inGlass(flight);
-        ticks++; limbs += g.limb; fills += g.fills; level += Math.abs(roll(flight)) < 20;
+        if (flight.phase !== 'cruise') return;
+        if (flight.ship.readings.fuelFlow > 0.1) { ticks++; limbs += inGlass(flight).limb; }
+        else if (t > 3 && t < 23) { coming++; const g = inGlass(flight); seen += g.limb; if (coming % 150 === 1) wide.push(2 * Math.asin(1 / flight.view.star.distance) / RAD); }
       } });
-      lines.push(`${id}: edge in the glass ${f((100 * limbs) / ticks, 0)}% of ${f(ticks / 30, 0)} s, star fills ${f((100 * fills) / ticks, 0)}% of it, upright ${f((100 * level) / ticks, 0)}%`);
-      ok(ticks > 200 && limbs / ticks > 0.75, lines.at(-1));
-      ok(fills / ticks > 0.25, lines.at(-1));
-      ok(level / ticks > 0.85, lines.at(-1));
+      lines.push(`${id}: coming in, seen ${f((100 * seen) / coming, 0)}% of the time and ${wide.map((v) => f(v, 0)).join(', ')} degrees wide every five seconds; edge in the glass for ${f((100 * limbs) / ticks, 0)}% of ${f(ticks / 30, 0)} s of rich gas`);
+      ok(seen / coming > 0.7 && wide.every((v, i) => !i || v > wide[i - 1]) && wide.at(-1) > 2.5 * wide[0], lines.at(-1));
+      ok(limbs / ticks > share, lines.at(-1));
+    }
+    // Going straight at it there is nothing else to see.
+    const flight = at('sirius'), hands = new Hands(flight); let most = 0;
+    pass(flight, () => flight.phase !== 'cruise', () => { hands.edge(-20); flight.ship.controls.throttle = 0.7; most = Math.max(most, inGlass(flight).fills); }, 60);
+    ok(most > 0.95 && flight.phase === 'destroyed', `flown at, Sirius fills ${f(100 * most, 0)}% of the glass, and she is ${flight.phase}`);
+    return `${lines.join('\n      ')}\n      flown at, Sirius fills ${f(100 * most, 0)}% of the glass`;
+  });
+
+  // --- Nobody flies her but you -----------------------------------------------------------------------
+
+  await test('Near a star nothing pushes or turns her that the pilot did not ask for, except gravity and the buffeting of gas', () => {
+    let tried = 0;
+    for (const id of ['sirius', 'barnards-star', 'sun', 'uv-ceti']) for (const [height, above, tilt] of [[0.9, 0, 0], [0.9, -40, 170], [2.2, 12, 90], [3.5, 3, 40]]) {
+      // A star chosen, dead ahead, the kindest help she has far out: down here even that must leave her alone.
+      const flight = over(id, 1 + height, { above, roll: tilt, state: { fuel: 1 } }), target = flight.reach().find((s) => s.id !== 'sun') ?? flight.reach()[0];
+      ok(target && flight.choose(target.id), 'should have somewhere to choose');
+      flight.nextFlare = 99; flight.velocity = [0.4, -0.2, 0.3];
+      const was = { gusts: tuning.flight.gusts, buffet: tuning.flight.buffet };
+      Object.assign(tuning.flight, { gusts: 0, buffet: 0 });
+      try {
+        const heading = [...flight.heading], alone = { at: [...flight.at], velocity: [...flight.velocity] };
+        // The same fall worked out here, with nothing in it but the pull of the stars.
+        pass(flight, (t) => t > 1.5 || flight.phase !== 'cruise', () => { for (let i = 0; i < 4; i++) { alone.velocity = plus(alone.velocity, conditions(flight.bodies, alone.at).pull, 1 / 120); alone.at = plus(alone.at, alone.velocity, 1 / 120); } });
+        const off = size(plus(flight.at, alone.at, -1)), turnedBy = 2 * Math.acos(Math.min(1, Math.abs(heading.reduce((t, v, i) => t + v * flight.heading[i], 0)))) / RAD;
+        ok(off < 1e-6 && turnedBy < 1e-3, `${id}, ${height} up, nose ${above}° over the edge: ${off} radii from a free fall, turned ${f(turnedBy, 4)}°`);
+      } finally { Object.assign(tuning.flight, was); }
+      tried++;
+    }
+    // In the gas she is shaken, but on the whole neither held up, pushed out nor slowed.
+    const shaken = over('sun', 1.9), free = { at: [...shaken.at], velocity: [0.45, 0, 0] }; shaken.velocity = [0.45, 0, 0];
+    pass(shaken, (t) => t > 3, () => { for (let i = 0; i < 4; i++) { free.velocity = plus(free.velocity, conditions(shaken.bodies, free.at).pull, 1 / 120); free.at = plus(free.at, free.velocity, 1 / 120); } });
+    const blown = size(plus(shaken.at, free.at, -1));
+    ok(blown > 1e-3 && blown < 0.15, `three seconds of buffeting moved her ${f(blown, 3)} radii off a free fall`);
+    return `${tried} attitudes at four stars, free fall to a millionth of a radius; three seconds in the Sun's gas blow her ${f(blown, 3)} radii off it`;
+  });
+
+  await test('She has momentum: shut, she coasts for ever; turned, her course follows her nose late; the brakes stop her', () => {
+    const far = () => { const flight = at('barnards-star', { fuel: 1 }); Object.assign(flight, { at: [0, 400, 0], velocity: [0, 0, -0.8], heading: [0, 0, 0, 1], turning: [0, 0, 0] }); return flight; };
+    const coast = far(); pass(coast, (t) => t > 60);
+    near(size(coast.velocity), 0.8, 0.01, 'speed after a minute with the throttle shut');
+    const turn = far(), { controls } = turn.ship, course = () => Math.atan2(turn.velocity[0], -turn.velocity[2]) / RAD, nose = () => { const n = turned([0, 0, -1], turn.heading); return Math.atan2(n[0], -n[2]) / RAD; };
+    controls.throttle = 0.7; const swing = pass(turn, () => nose() > 85, () => { controls.yaw = 1; }, 20); controls.yaw = 0;
+    const lag = nose() - course();
+    const after = pass(turn, () => course() > 75, () => {}, 30);
+    ok(lag > 35 && after > 1.5 && after < 9, `with the nose round to 85° in ${f(swing, 1)} s her course was ${f(lag, 0)}° behind, and came round ${f(after, 1)} s later`);
+    const stop = far(); stop.ship.controls.brake = 1;
+    const seconds = pass(stop, () => size(stop.velocity) < 0.02, () => {}, 20);
+    ok(seconds > 1 && seconds < 6, `the brakes took ${f(seconds, 1)} s`);
+    return `nose through 85° in ${f(swing, 1)} s, course ${f(lag, 0)}° behind it and round ${f(after, 1)} s later; from 0.8 to a stop in ${f(seconds, 1)} s`;
+  });
+
+  await test('The nose kept a little off the star’s edge with the engine on swings her round it; kept on the star, it kills her', () => {
+    const lines = [];
+    for (const id of ['sirius', 'barnards-star', 'sun', 'uv-ceti']) {
+      const fly = (off, seconds) => { const flight = at(id), hands = new Hands(flight); let gas = 0; flight.ship.controls.stabiliser = true; const t = pass(flight, () => flight.phase !== 'cruise' || gas > seconds, () => { hands.edge(off); flight.ship.controls.throttle = 0.6; if (flight.skim.depth > 0) gas += 1 / 30; }, 90); return { flight, t, gas }; };
+      const off = fly(11, 14), on = fly(-4, 14);
+      ok(off.flight.phase === 'cruise' && off.gas > 13 && off.flight.ship.readings.fuel > 0.4, `${id}, 11° off the edge: ${off.flight.phase}, ${f(off.gas, 0)} s in the gas, fuel ${f(off.flight.ship.readings.fuel)}`);
+      ok(on.flight.phase === 'destroyed' && on.t < 40, `${id}, a little inside the edge: ${on.flight.phase} after ${f(on.t, 0)} s`);
+      lines.push(`${id}: 11° off it, ${f(off.gas, 0)} s in the gas and whole; 4° inside it, destroyed after ${f(on.t, 0)} s`);
     }
     return lines.join('\n      ');
   });
 
-  await test('She rolls by herself until the star is under the keel, slowly, and leaves you alone in open space', () => {
-    const flight = over('sirius', 2.4, { roll: 170 });
-    flight.ship.controls.throttle = 0.4;
-    ok(Math.abs(roll(flight)) > 160, `should begin upside down: ${f(roll(flight), 0)}°`);
-    let fastest = 0, last = roll(flight);
-    const seconds = pass(flight, () => Math.abs(roll(flight)) < 10, () => { const now = roll(flight), step = Math.abs(((now - last + 540) % 360) - 180); fastest = Math.max(fastest, step * 30); last = now; }, 30);
-    ok(seconds > 2.5 && seconds < 12, `took ${f(seconds, 1)} s to come upright`);
-    ok(fastest < 60, `rolled at up to ${f(fastest, 0)}° a second`);
-    const far = over('sirius', 9, { above: 40, roll: 90 });
-    pass(far, (t) => t > 5);
-    near(roll(far), roll(over('sirius', 9, { above: 40, roll: 90 })), 12, 'roll after five seconds far out');
-    // Left alone where a jump puts her, she is still there after ten minutes.
-    const left = at('sirius'); pass(left, (t) => t > 10); const parked = left.view.star.distance; pass(left, (t) => t > 600, () => {}, 700);
-    near(left.view.star.distance, parked, 0.4, 'radii from Sirius after ten minutes with nobody at the stick');
-    return `upright in ${f(seconds, 1)} s, never faster than ${f(fastest, 0)}° a second`;
-  });
-
-  await test('Hands off with the edge in the ring she holds her height; under it she sinks, over it she climbs', () => {
+  await test('Pulled up in time she gets away from any attitude; left too late, nothing she has will save her', () => {
     const lines = [];
-    for (const [id, distance] of [['sirius', 2.1], ['barnards-star', 1.3], ['sun', 1.6], ['uv-ceti', 1.35]]) {
-      const after = (above, seconds) => {
-        const flight = over(id, distance, { above, state: { fuel: 0.4 } });
-        Object.assign(flight.ship.controls, { throttle: 0.75, stabiliser: true });
-        // A steady hand on the stick keeps the nose where it was put, unless it was put on the edge.
-        pass(flight, (t) => t > seconds, () => { if (above) flight.ship.controls.pitch = Math.max(-1, Math.min(1, (above - flight.skim.above) / 6)); });
-        return (flight.view.star.distance - 1) / (distance - 1);
-      };
-      const held = after(0, 12), under = after(-10, 6), up = after(15, 6);
-      lines.push(`${id} at ${distance}: held to ${f(held)} of its height for 12 s; 10° under, ${f(under)} after 6 s; 15° over, ${f(up)}`);
-      ok(held > 0.75 && held < 1.3, lines.at(-1));
-      ok(under < 0.85 && up > 1.25, lines.at(-1));
-    }
-    // It is the keel that carries her nose round, not the settling: without that, it still keeps to the edge.
-    const was = tuning.flight.settle;
-    tuning.flight.settle = 0;
-    try {
-      const flight = over('sirius', 2.1, { state: { fuel: 0.4 } });
-      Object.assign(flight.ship.controls, { throttle: 0.75, stabiliser: true });
-      let round = 0, last = unit(flight.at), off = 0;
-      pass(flight, (t) => t > 12, () => { const now = unit(flight.at); round += Math.acos(Math.min(1, dot(now, last))) / RAD; last = now; off = Math.max(off, Math.abs(flight.skim.above)); });
-      ok(round > 60 && off < 12, `flew ${f(round, 0)}° round the star with the nose up to ${f(off, 0)}° from its edge`);
-      lines.push(`with no settling, ${f(round, 0)}° round Sirius and never more than ${f(off, 0)}° from its edge`);
-    } finally { tuning.flight.settle = was; }
-    return lines.join('\n      ');
-  });
-
-  await test('Pointing at the dark and opening the throttle always gets away, from any attitude', () => {
-    const lines = [];
-    for (const [id, distance] of [['sirius', 1.9], ['barnards-star', 1.2]]) for (const tilt of [0, 120, 180]) {
-      const flight = over(id, distance, { above: -5, roll: tilt, state: { fuel: 0.9 } });
+    for (const [id, height] of [['sirius', 1.6], ['barnards-star', 0.95]]) for (const tilt of [0, 120, 180]) {
+      const flight = over(id, 1 + height, { above: -5, roll: tilt, state: { fuel: 0.9 } });
       flight.ship.controls.throttle = 1;
-      let tripped = false;
-      flight.ship.on('tripped', () => (tripped = true));
-      const seconds = pass(flight, () => flight.view.star.distance > 5, () => steer(flight, times(flight.view.star.direction, -1)), 60);
-      ok(!tripped && seconds < 30, `${id} rolled ${tilt}°: ${f(seconds, 0)} s, ${tripped ? 'tripped' : 'whole'}`);
+      const seconds = pass(flight, () => flight.view.star.distance > 5 || flight.phase !== 'cruise', () => steer(flight, times(flight.view.star.direction, -1)), 60);
+      ok(flight.phase === 'cruise' && seconds < 30, `${id} rolled ${tilt}°: ${flight.phase} after ${f(seconds, 0)} s`);
       lines.push(f(seconds, 0));
     }
-    return `seconds to 5 radii: ${lines.join(', ')}`;
+    // Falling straight in at a brisk pace, the same hands on the same stick, begun at different heights.
+    const pullUp = (id, height) => {
+      const flight = over(id, 1 + height, { above: -89, state: { fuel: 0.6 } }); flight.velocity = [0, -1, 0]; flight.nextFlare = 99;
+      flight.heading = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1))).toArray();
+      flight.ship.controls.throttle = 1;
+      pass(flight, () => flight.phase !== 'cruise' || flight.view.star.distance > 5, () => steer(flight, unit([0.6, 1, 0])), 40);
+      return flight.phase === 'cruise';
+    };
+    const last = ['sirius', 'barnards-star'].map((id) => { let low = 0.3, high = 8; ok(!pullUp(id, low) && pullUp(id, high), `${id}: too late at ${low} up, in time at ${high}`); while (high - low > 0.05) { const m = (low + high) / 2; if (pullUp(id, m)) high = m; else low = m; } return high; });
+    for (const [i, id] of ['sirius', 'barnards-star'].entries()) ok(last[i] > 1.2, `${id}: falling straight in she can still be saved from ${f(last[i])} radii up`);
+    return `seconds to 5 radii: ${lines.join(', ')}. Falling straight in at 1 radius a second, the last moment to pull up is ${f(last[0], 1)} radii over Sirius and ${f(last[1], 1)} over Barnard's Star`;
   });
 
   await test('Close to a target she settles on it by herself; farther off she does not, and the stick always wins', () => {
@@ -139,11 +159,11 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
 
   // --- Keeping ------------------------------------------------------------------------------------------
 
-  await test('A flight comes back from being saved exactly as it was: resting, diving, thrown clear, mid-jump and under tow', () => {
+  await test('A flight comes back from being saved exactly as it was: resting, diving, destroyed, mid-jump and under tow', () => {
     const cases = {
       resting: () => at('sun'),
-      diving: () => { const x = at('uv-ceti'); dive(x, { ...GOOD, leave: (r, t) => t > 14 }); return over('uv-ceti', 1.4); },
-      'thrown clear': () => { const x = at('barnards-star'); dive(x, { ...GREEDY, watch: () => {} }); return x; },
+      diving: () => { const x = at('uv-ceti'); dive(x, { ...GOOD, leave: (r, t) => t > 4 }); return x; },
+      destroyed: () => { const x = at('barnards-star'); dive(x, GREEDY); pass(x, (t) => t > 1.5); return x; },
       'early in a jump': () => { const x = at('sirius', { fuel: 1 }); jumpAway(x); pass(x, () => x.phaseT > 0.3); return x; },
       'late in a jump': () => { const x = at('sirius', { fuel: 1 }); jumpAway(x); pass(x, () => x.phaseT > 0.7); return x; },
       'under tow': () => { const x = at('wolf-359', { fuel: 0 }); pass(x, () => x.phase === 'towed' && x.phaseT > 0.6); return x; },
@@ -172,14 +192,24 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       Object.assign(world.ship.state, { charge: 1 });
       jumpTo(world.flight, 'alpha-centauri');
       world.log.push({ name: 'Alpha Centauri', ly: 4.32 });
-      dive(world.flight, { ...GOOD, leave: (r, t) => t > 12 });
-      ok(remember(packed(world, { sound: false, invert: true })), 'the browser should store it');
+      dive(world.flight, { ...GOOD, leave: (r, t) => t > 5 });
+      ok(remember(packed(world, { sound: false, flipMouse: true })), 'the browser should store it');
       const saved = recall(), again = begin(stars, saved, 99);
       ok(again.resumed && again.flight.system.id === 'alpha-centauri' && again.log.length === 2, 'place and log');
       near(again.ship.readings.fuel, world.ship.readings.fuel, 1e-9, 'fuel');
-      ok(JSON.stringify(again.flight.view) === JSON.stringify(world.flight.view) && saved.habits.invert === true, 'the view and the habits');
+      ok(JSON.stringify(again.flight.view) === JSON.stringify(world.flight.view) && saved.habits.flipMouse === true, 'the view and the habits');
       const older = recall(); delete older.flight.aiming; older.guide = { trips: 2, leaving: true };
       ok(begin(stars, older, 99).resumed, 'a game saved before task 06 should still open');
+      // As task 06 saved it, riding low over a star that held her up: she must not wake falling into it.
+      const { skim, ...rest } = recall().flight, held = recall(); held.flight = { ...rest, version: 1, at: [0, 1.2, 0], velocity: [0.1, 0, 0], thrown: 0, riding: { close: 1, above: 2, height: 0.2 } };
+      held.guide = { skimmed: true, trips: 1, tripped: 3, struck: false, leaving: 'heat' }; delete held.ship.controls.roll; delete held.ship.controls.brake; held.ship.state.grace = 2; held.habits = { sound: true, invert: true };
+      const woken = begin(stars, held, 99);
+      ok(skim && woken.resumed && woken.flight.system.id === 'alpha-centauri' && woken.flight.view.star.distance > 20, `a game from before the real dive opened ${woken.flight.view.star.distance} radii out`);
+      pass(woken.flight, (t) => t > 45);
+      ok(woken.flight.phase === 'cruise' && woken.ship.readings.hull > 0.5 && woken.flight.view.star.distance > 15, `and 45 s later, untouched: ${woken.flight.phase}, ${f(woken.flight.view.star.distance)} radii out`);
+      const flying = recall(); flying.flight = { ...rest, version: 1, phase: 'jumping', phaseT: 0.7, thrown: 0, riding: { close: 0, above: null, height: 1e9 }, trip: { from: 'sun', to: 'sirius', way: [0, 0, -1], leftFrom: [0, 0, 9], seconds: 6, rough: 0.1, bodies: [[0, 0, 0], [4, 0, 0]], arriveAt: [0, 0, 8] } };
+      const landed = begin(stars, flying, 99); pass(landed.flight, () => landed.flight.phase === 'cruise', () => {}, 20);
+      ok(landed.resumed && landed.flight.system.id === 'sirius' && landed.flight.view.star.distance > 24, `saved in a jump before the real dive, she came out ${landed.flight.view.star.distance} radii off`);
       console.warn = (m) => warned.push(m);
       for (const spoil of [(d) => delete d.flight.at, (d) => (d.flight.system = 'nowhere'), (d) => (d.flight.heading = [null, 0, 0, 1]), (d) => (d.flight.phase = 'jumping'), (d) => (d.ship = {})]) {
         const bad = recall(); spoil(bad);
@@ -196,11 +226,13 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
 
   // --- The card -------------------------------------------------------------------------------------------
 
-  await test('The card names trouble as it happens: a flare, heat, being thrown clear, a tow', () => {
-    const seen = (flight, during) => { const guide = new Guide(flight), ids = new Set(); flight.ship.on('tripped', () => {}); during((dt = 1 / 30) => { const s = guide.step(dt); ids.add(s.id); return s; }); guide.dispose(); return ids; };
-    const hot = at('sirius'), a = seen({ ship: hot.ship, flight: hot }, (look) => { dive(hot, { ...GREEDY, watch: () => look() }); pass(hot, (t) => t > 3, () => look()); });
-    for (const id of ['skim', 'hot', 'leave', 'thrown']) ok(a.has(id), `greedy at Sirius should have been told '${id}': ${[...a]}`);
-    const flares = over('uv-ceti', 1.5), b = seen({ ship: flares.ship, flight: flares }, (look) => { flares.nextFlare = 6; flares.ship.controls.throttle = 0.7; pass(flares, (t) => t > 5, () => look()); });
+  await test('The card names trouble as it happens: a flare, heat, a hull giving way, being lost, a tow', () => {
+    const seen = (flight, during) => { const guide = new Guide(flight), ids = new Set(); during((dt = 1 / 30) => { const s = guide.step(dt); ids.add(s.id); return s; }); guide.dispose(); return ids; };
+    const hot = at('sirius'), a = seen({ ship: hot.ship, flight: hot }, (look) => { dive(hot, { ...GOOD, depth: 0.78, leave: (r) => r.core > 0.52, watch: () => look() }); });
+    for (const id of ['approach', 'skim', 'leave', 'cool']) ok(a.has(id), `lingering at Sirius should have been told '${id}': ${[...a]}`);
+    const deep = at('barnards-star'), e = seen({ ship: deep.ship, flight: deep }, (look) => { dive(deep, { ...GREEDY, watch: () => look() }); pass(deep, () => deep.system.id === 'sun', () => look()); look(); });
+    for (const id of ['skim', 'leave', 'lost']) ok(e.has(id), `greedy at Barnard's Star should have been told '${id}': ${[...e]}`);
+    const flares = over('uv-ceti', 2.4), b = seen({ ship: flares.ship, flight: flares }, (look) => { flares.nextFlare = 6; pass(flares, (t) => t > 5, () => look()); });
     ok(b.has('flare'), `a gathering flare: ${[...b]}`);
     const dry = at('wolf-359', { fuel: 0 }), c = seen({ ship: dry.ship, flight: dry }, (look) => pass(dry, () => dry.system.id === 'sun', () => look()));
     ok(c.has('tow'), `a tow: ${[...c]}`);
@@ -213,34 +245,50 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
 
   const D = (v) => v / RAD;
   const key = (k, down = true) => document.body.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, bubbles: true, cancelable: true }));
-  const mouse = (type, p) => stage.canvas.dispatchEvent(new PointerEvent(type, { clientX: p.x, clientY: p.y, pointerId: 1, pointerType: 'mouse', button: 0, bubbles: true }));
-  const seat = (options = {}) => { stage.pointer = { x: 0, y: 0 }; const c = stage.enter((s) => game(s, { keep: false, seed: 11, habits: { sound: false, invert: false }, ...options })); run(0.2); return c; };
-  const click = (p) => { mouse('pointerdown', p); run(0.1); mouse('pointerup', p); run(0.1); };
-  /** Two ways of doing the same few things. Neither touches the simulation. */
+  /** A mouse the game holds: only how far it moved means anything. */
+  const nudged = (x, y, buttons = 0) => stage.canvas.dispatchEvent(new PointerEvent('pointermove', { movementX: x, movementY: y, buttons, pointerId: 1, pointerType: 'mouse', bubbles: true }));
+  const mouse = (type, p, kind = 'mouse') => stage.canvas.dispatchEvent(new PointerEvent(type, { clientX: p.x, clientY: p.y, pointerId: 1, pointerType: kind, button: 0, bubbles: true }));
+  const seat = (options = {}) => { stage.pointer = { x: 0, y: 0 }; const c = stage.enter((s) => game(s, { keep: false, seed: 11, habits: { sound: false }, ...options })); run(0.2); return c; };
+  const click = (p, kind) => { mouse('pointerdown', p, kind); run(0.1); mouse('pointerup', p, kind); run(0.1); };
+  /** Three ways of doing the same few things. None touches the simulation. `push(x, y)`: turn right by x, lift the nose by y. */
   const hands = {
     keys: (c) => {
       const held = new Set(), hold = (list) => { for (const k of [...held]) if (!list.includes(k)) { key(k, false); held.delete(k); } for (const k of list) if (!held.has(k)) { key(k); held.add(k); } };
       const tap = (k) => { hold([]); key(k); run(0.1); key(k, false); run(0.2); };
       return {
-        push: (x, y) => hold([x > 0.3 && 'ArrowRight', x < -0.3 && 'ArrowLeft', y > 0.3 && 'ArrowUp', y < -0.3 && 'ArrowDown'].filter(Boolean)),
+        // Down lifts the nose, as pulling a stick back does.
+        push: (x, y) => hold([x > 0.3 && 'ArrowRight', x < -0.3 && 'ArrowLeft', y > 0.3 && 'ArrowDown', y < -0.3 && 'ArrowUp'].filter(Boolean)),
         throttle: (v) => { for (let i = 0; i < 40 && Math.abs(c.ship.controls.throttle - v) > 0.05; i++) { hold([v > c.ship.controls.throttle ? 'w' : 's']); run(1 / 30); } hold([]); },
         choose: (id) => { for (let i = 0; i < 12 && c.flight.target?.id !== id; i++) tap('t'); }, charge: () => tap('c'), lever: () => tap(' '), home: () => tap('h'),
       };
     },
+    // The mouse as it is really flown: held by the game, with the wheel for a throttle and keys for the switches. It never presses anything.
     mouse: (c) => {
-      const from = { x: 0, y: 0 }; let holding = false;
+      const at = { x: 0, y: 0 }, { stickReach, stickRest } = tuning.flight, tap = (k) => { key(k); run(0.1); key(k, false); run(0.2); };
+      stage.held = true;
+      return {
+        push: (x, y) => { // keeps the stick where it is wanted, against its easing back
+          const now = c.pilot.hand; at.x = (x - now.x) * stickReach; at.y = (y - now.y) * stickReach;
+          if (Math.hypot(at.x, at.y) > 2) nudged(at.x, at.y);
+        },
+        throttle: (v) => { for (let i = 0; i < 20 && Math.abs(c.ship.controls.throttle - v) > 0.05; i++) { stage.canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: v > c.ship.controls.throttle ? -100 : 100, bubbles: true, cancelable: true })); run(1 / 30); } },
+        choose: (id) => { for (let i = 0; i < 12 && c.flight.target?.id !== id; i++) tap('t'); }, charge: () => tap('c'), lever: () => tap(' '), home: () => tap('h'),
+      };
+    },
+    touch: (c) => {
+      const from = { x: 0, y: 0 }, by = (type, p) => mouse(type, p, 'touch'); let holding = false;
       const box = () => stage.canvas.getBoundingClientRect();
-      const up = () => { if (holding) { mouse('pointerup', from); holding = false; } };
-      const drag = (grip, to) => { up(); const a = stage.hands.project(grip); mouse('pointerdown', a); for (let i = 1; i <= 8; i++) { mouse('pointermove', { x: a.x + (to.x * i) / 8, y: a.y + (to.y * i) / 8 }); run(1 / 30); } mouse('pointerup', { x: a.x + to.x, y: a.y + to.y }); run(0.1); };
+      const up = () => { if (holding) { by('pointerup', from); holding = false; } };
+      const drag = (grip, to) => { up(); const a = stage.hands.project(grip); by('pointerdown', a); for (let i = 1; i <= 8; i++) { by('pointermove', { x: a.x + (to.x * i) / 8, y: a.y + (to.y * i) / 8 }); run(1 / 30); } by('pointerup', { x: a.x + to.x, y: a.y + to.y }); run(0.1); };
       return {
         push: (x, y) => {
           if (!x && !y) return up();
-          if (!holding) { const b = box(); Object.assign(from, { x: b.left + b.width * 0.6, y: b.top + b.height * 0.28 }); mouse('pointerdown', from); holding = true; }
-          mouse('pointermove', { x: from.x + x * 150, y: from.y - y * 150 });
+          if (!holding) { const b = box(); Object.assign(from, { x: b.left + b.width * 0.6, y: b.top + b.height * 0.28 }); by('pointerdown', from); holding = true; }
+          by('pointermove', { x: from.x + x * 150, y: from.y + y * 150 });
         },
         throttle: (v) => { const h = c.parts.throttle, now = h.spring.value, p = (k) => { h.pose(k); return stage.hands.project(h.grip); }, a = p(0), b = p(1); h.pose(now); const k = v - c.ship.controls.throttle; drag(h.grip, { x: (b.x - a.x) * k, y: (b.y - a.y) * k }); },
-        choose: (id) => { up(); click(c.forward.chart.place(id)); }, charge: () => { up(); click(stage.hands.project(c.parts.charge.grip)); },
-        lever: () => drag(c.parts.lever.grip, { x: -10, y: -150 }), home: () => { up(); click(stage.hands.project(c.parts.homeKey.body)); },
+        choose: (id) => { up(); click(c.forward.chart.place(id), 'touch'); }, charge: () => { up(); click(stage.hands.project(c.parts.charge.grip), 'touch'); },
+        lever: () => drag(c.parts.lever.grip, { x: -10, y: -150 }), home: () => { up(); click(stage.hands.project(c.parts.homeKey.body), 'touch'); },
       };
     },
   };
@@ -248,51 +296,101 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
   /** A stranger who does what the card says and looks at nothing but the glass and the card. */
   function follow(c, hand, star, limit = 260) {
     const { flight, ship } = c, told = [], aimed = (way) => { const [x, y, z, w] = flight.heading, l = turned(way, [-x, -y, -z, w]), off = D(Math.acos(clip(-l[2]))), k = Math.hypot(l[0], l[1]) || 1; return [(l[0] / k) * off, (l[1] / k) * off]; };
-    const nudge = (v, slack, full) => (Math.abs(v) > slack ? clip(v / full) : 0);
+    const nudge = (v, slack, full) => (Math.abs(v) > slack ? clip(v / full) : 0), to = (way, slack = 2) => { const [x, y] = aimed(way); hand.push(nudge(x, slack, 14), nudge(y, slack, 14)); };
+    /** `off` degrees out from the star's edge, whichever way she is going round. */
+    const beside = (off) => { const down = flight.view.star.direction, up = times(down, -1), nose = Math.asin(1 / Math.max(1, flight.view.star.distance)) + off * RAD; let level = plus(flight.velocity, up, -dot(flight.velocity, up)); if (size(level) < 0.03) level = cross(up, [0.3, 1, 0.2]); return plus(times(unit(level), Math.sin(nose)), down, Math.cos(nose)); };
     let away = false, t = 0;
     for (; t < limit; t += 1 / 15) {
-      const step = c.forward.step, r = ship.readings;
+      const step = c.forward.step, up = times(flight.view.star.direction, -1);
       if (step.title !== told.at(-1)?.title) told.push({ title: step.title, id: step.id, t });
-      if (flight.phase !== 'cruise') { hand.push(0, 0); away = true; }
+      if (flight.phase !== 'cruise') { hand.push(0, 0); away = true; if (flight.phase === 'destroyed') break; }
       else if (away && flight.system.id === 'sun') break;
       else if (step.id === 'pick') hand.choose(star);
-      else if (step.id === 'turn') { const [x, y] = aimed(flight.view.aim); hand.push(nudge(x, 3, 16), nudge(y, 3, 16)); }
+      else if (step.id === 'turn') to(flight.view.aim, 3);
       else if (step.id === 'charge') { hand.push(0, 0); hand.charge(); }
       else if (step.id === 'hold') hand.push(0, 0);
-      else if (step.id === 'pull') hand.lever();
-      else if (step.id === 'approach') { if (ship.controls.throttle < 0.7) hand.throttle(0.75); const [x, y] = aimed(flight.view.star.direction); hand.push(nudge(x, 4, 14), nudge(y, 4, 14)); }
-      else if (step.id === 'edge' || step.id === 'skim') { if (ship.controls.throttle < 0.6) hand.throttle(0.75); hand.push(0, nudge(-5 - flight.skim.above, 3, 10)); }
-      else if (['full', 'hot', 'leave', 'flare'].includes(step.id)) { if (ship.controls.throttle < 0.9) hand.throttle(1); hand.push(0, flight.skim.above < 25 ? 1 : 0); }
-      else if (step.id === 'cool') { if (flight.view.star.distance > 7 && ship.controls.throttle > 0.1) hand.throttle(0); else hand.push(0, 0); }
-      else if (step.id === 'home') hand.home();
-      ok(r.hull > 0.2, 'the hull should survive a careful stranger');
+      else if (step.id === 'pull') { hand.push(0, 0); hand.lever(); }
+      else if (step.id === 'approach' || step.id === 'skim') { if (Math.abs(ship.controls.throttle - 0.6) > 0.1) hand.throttle(0.6); to(beside(12)); }
+      else if (['ease', 'full', 'hot', 'leave', 'flare', 'out'].includes(step.id)) { if (ship.controls.throttle < 0.9) hand.throttle(1); to(step.id === 'ease' ? beside(35) : up, 6); }
+      else if (step.id === 'cool') { if (ship.controls.throttle > 0.05) hand.throttle(0); else hand.push(0, 0); }
+      else if (step.id === 'home') { hand.push(0, 0); hand.home(); }
       run(1 / 15);
     }
     hand.push(0, 0);
     return { told, seconds: t };
   }
 
-  for (const [how, star] of [['keys', 'sirius'], ['mouse', 'alpha-centauri']]) {
-    await test(`A stranger who only follows the card goes from the Sun to a star, skims it and comes home, by ${how} alone`, () => {
-      const c = seat(), heard = [];
-      for (const e of ['tripped', 'scorched']) c.ship.on(e, () => heard.push(e));
-      let most = 0;
-      const { step } = c.flight; c.flight.step = (dt) => { step.call(c.flight, dt); if (c.flight.system.id === star) most = Math.max(most, c.ship.readings.fuel); };
+  for (const [how, star, said] of [['keys', 'sirius', 'by keys alone'], ['mouse', 'alpha-centauri', 'by the held mouse, with keys for the switches'], ['touch', 'barnards-star', 'by touch alone']]) {
+    await test(`A stranger who only follows the card goes from the Sun to a star, skims it and comes home, ${said}`, () => {
+      const c = seat(), heard = [], held = [];
+      for (const e of ['destroyed', 'scorched']) c.ship.on(e, () => heard.push(e));
+      const down = stage.hands.down.bind(stage.hands); stage.hands.down = (e) => { down(e); if (stage.hands.held.size) held.push(1); };
+      let most = 0, least = 1;
+      const { step } = c.flight; c.flight.step = (dt) => { step.call(c.flight, dt); if (c.flight.system.id === star) { most = Math.max(most, c.ship.readings.fuel); least = Math.min(least, c.ship.readings.fuel); } };
       const { told, seconds } = follow(c, hands[how](c), star), ids = told.map((s) => s.id);
+      stage.held = false;
       ok(c.flight.system.id === 'sun' && c.guide.state.trips === 1, `ended at ${c.flight.system.id} after ${f(seconds, 0)} s: ${ids}`);
-      for (const id of ['pick', 'turn', 'charge', 'hold', 'pull', 'jump', 'approach', 'skim', 'home']) ok(ids.includes(id), `the card never said '${id}': ${ids}`);
-      ok(!heard.includes('tripped') && most > 0.55, `thrown clear, or little fuel: ${heard}, ${f(most)}`);
+      for (const id of ['pick', 'turn', 'charge', 'hold', 'pull', 'jump', 'skim', 'home']) ok(ids.includes(id), `the card never said '${id}': ${ids}`);
+      ok(!heard.includes('destroyed') && most > least + 0.05, `destroyed, or no fuel: ${heard}, ${f(least)} to ${f(most)}`);
       ok(c.log.map((e) => e.name).join() === `Sun,${c.flight.systems.get(star).name},Sun`, `the log: ${c.log.map((e) => e.name)}`);
-      return `${f(seconds, 0)} s, filled to ${f(most)}. ${told.map((s) => s.title).join(' / ')}`;
+      ok(how !== 'mouse' || !held.length, 'with the mouse held, nothing should have been pressed');
+      return `${f(seconds, 0)} s, filled to ${f(most)}, hull ${f(c.ship.readings.hull)} at home. ${told.map((s) => s.title).join(' / ')}`;
     });
   }
 
-  await test('Dragging on the glass steers; pressing any part of the cabin never does; keys steer even after a click on the chart', () => {
+  await test('The held mouse is a stick: pulled back the nose comes up, it eases to the middle, and the switches turn it round or make it tilt her', () => {
+    const c = seat(), got = () => ({ ...c.ship.controls }), rest = () => { run(tuning.flight.stickRest * 8); const { pitch, yaw, roll } = got(); ok(!pitch && !yaw && !roll, `the stick should ease back to nothing: ${pitch}, ${yaw}, ${roll}`); };
+    const pull = (x, y) => { nudged(x, y); run(0.2); const v = got(); rest(); return v; };
+    nudged(200, 200); run(0.2); ok(!got().yaw && !got().pitch, 'a mouse that is not held only points');
+    stage.held = true;
+    try {
+      const back = pull(0, 160); ok(back.pitch > 0.3 && Math.abs(back.yaw) < 0.01 && !back.roll, `pulled back: ${JSON.stringify(back)}`);
+      const nose = new THREE.Quaternion(...c.flight.heading); nudged(0, 160); run(0.6);
+      const lifted = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...c.flight.heading)).applyQuaternion(nose.invert()); ok(lifted.y > 0.05, `and the nose really comes up: ${lifted.y}`); rest();
+      const right = pull(160, 0); ok(right.yaw > 0.3 && Math.abs(right.pitch) < 0.01 && !right.roll, `pushed right: ${JSON.stringify(right)}`);
+      c.habits.flipMouse = true; ok(pull(0, 160).pitch < -0.3, 'turned round, pulling back puts the nose down');
+      key('ArrowDown'); run(0.4); ok(got().pitch > 0.9, 'and the arrow keys are not turned round with it'); key('ArrowDown', false); run(0.6);
+      Object.assign(c.habits, { flipMouse: false, flipKeys: true }); ok(pull(0, 160).pitch > 0.3, 'the other switch leaves the mouse alone');
+      key('ArrowDown'); run(0.4); ok(got().pitch < -0.9, 'and turns the keys round'); key('ArrowDown', false); run(0.6);
+      Object.assign(c.habits, { flipKeys: false, mouseRolls: true }); const over = pull(160, 0); ok(over.roll > 0.3 && Math.abs(over.yaw) < 0.01, `with roll on the mouse: ${JSON.stringify(over)}`);
+      key('d'); run(0.4); ok(got().yaw > 0.9 && Math.abs(got().roll) < 0.01, 'and D turns her'); key('d', false); run(0.6);
+      c.habits.mouseRolls = false;
+      // However hard it is thrown, it only goes so far; and it can be brought straight back from there.
+      for (let i = 0; i < 20; i++) nudged(200, 0); run(0.1); ok(got().yaw > 0.7, 'hard over'); nudged(-200, 0); nudged(-200, 0); run(0.2); ok(got().yaw < 0, `and back across the middle: ${got().yaw}`); rest();
+      // Tilt, by Q and E.
+      key('e'); run(0.8); ok(got().roll > 0.9 && c.flight.turning[2] > 0.8, `E tilts right: ${c.flight.turning[2]}`); key('e', false); run(1.5); key('q'); run(0.8); ok(got().roll < -0.9 && c.looking === 'forward', 'Q tilts left, and does not turn the head'); key('q', false); run(1);
+      // A press while it is held is for nothing.
+      const p = stage.hands.project(c.parts.charge.grip); mouse('pointerdown', p); run(0.1); mouse('pointerup', p); run(0.2); ok(!got().charge && !stage.hands.held.size, 'a click should do nothing while the mouse is held');
+    } finally { stage.held = false; }
+  });
+
+  await test('The right button looks round while she flies on, and the head comes back; S past shut and a finger hard down are brakes', () => {
+    const c = seat(), yaw = () => new THREE.Euler().setFromQuaternion(stage.camera.quaternion, 'YXZ').y / RAD, button = (type, buttons) => stage.canvas.dispatchEvent(new PointerEvent(type, { button: 2, buttons, pointerId: 1, pointerType: 'mouse', bubbles: true }));
+    for (const held of [true, false]) {
+      stage.held = held; c.flight.turning = [0, 0, 0]; run(0.5);
+      c.ship.controls.throttle = 0.6;
+      const heading = [...c.flight.heading], from = [...c.flight.at], was = yaw();
+      button('pointerdown', 2); for (let i = 0; i < 6; i++) nudged(-60, 0, 2); run(0.4);
+      ok(yaw() - was > 45, `looked ${f(yaw() - was, 0)}° left`);
+      ok(!c.ship.controls.yaw && Math.abs(heading.reduce((t, v, i) => t + v * c.flight.heading[i], 0)) > 0.99999, 'and her nose stayed where it was'); ok(size(plus(c.flight.at, from, -1)) > 0.02, 'and she flew on');
+      button('pointerup', 0); run(1.2); near(yaw(), was, 1.5, 'let go, the head comes back');
+    }
+    stage.held = true;
+    c.ship.controls.throttle = 0.3; key('s'); run(0.45); ok(c.ship.controls.throttle === 0 && c.ship.controls.brake < 0.1, `S shuts the throttle first: ${c.ship.controls.throttle}, ${c.ship.controls.brake}`);
+    run(0.6); ok(c.ship.controls.brake > 0.9, 'and held, it brakes'); key('s', false); run(0.6); ok(c.ship.controls.brake === 0, 'only while it is held');
+    const wheel = (deltaY) => stage.canvas.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
+    wheel(-100); ok(c.ship.controls.throttle > 0.05, 'the wheel opens the throttle, wherever the mouse was'); wheel(100); wheel(100); run(0.25); ok(c.ship.controls.throttle === 0 && c.ship.controls.brake > 0.5, 'and past shut it is a touch of brake'); run(1.5); ok(c.ship.controls.brake === 0, 'that ends by itself');
+    stage.held = false;
+    const h = c.parts.throttle, p = stage.hands.project(h.grip); mouse('pointerdown', p, 'touch'); mouse('pointermove', { x: p.x, y: p.y + 60 }, 'touch'); run(0.5);
+    ok(c.ship.controls.brake > 0.9, `a finger holding the handle hard down should brake: ${c.ship.controls.brake}`); mouse('pointerup', p, 'touch'); run(0.6); ok(c.ship.controls.brake === 0, 'and let go, stop');
+  });
+
+  await test('A finger, or a mouse that is not held, steers by dragging on the glass; pressing any part of the cabin never does; keys steer even after a click on the chart', () => {
     const c = seat(), stick = () => Math.hypot(c.ship.controls.pitch, c.ship.controls.yaw), b = stage.canvas.getBoundingClientRect(), glass = { x: b.left + b.width * 0.62, y: b.top + b.height * 0.2 };
     mouse('pointerdown', glass); run(0.2);
     ok(stick() === 0, 'a press alone should not turn her');
     mouse('pointermove', { x: glass.x + 140, y: glass.y - 60 }); run(0.5);
-    ok(c.ship.controls.yaw > 0.5 && c.ship.controls.pitch > 0.05, `right and up: yaw ${c.ship.controls.yaw}, pitch ${c.ship.controls.pitch}`);
+    ok(c.ship.controls.yaw > 0.5 && c.ship.controls.pitch < -0.05, `right and up, which is nose down: yaw ${c.ship.controls.yaw}, pitch ${c.ship.controls.pitch}`);
     c.gaze('left'); run(0.8);
     ok(c.ship.controls.yaw > 0.5, 'looking aside should not take the stick out of your hand');
     c.gaze('forward'); run(0.8);
@@ -319,11 +417,12 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
 
   await test('Looking aside: a tap stays, a held key or sign is a glance that comes back', () => {
     const c = seat();
-    key('q'); run(0.1); key('q', false); run(0.5);
-    ok(c.looking === 'left', `tapped Q: ${c.looking}`);
-    key('e'); run(0.1); key('e', false);
-    ok(c.looking === 'forward', 'E comes back');
-    key('e'); run(1); ok(c.looking === 'right', 'held E'); key('e', false);
+    key('1'); run(0.1); key('1', false); run(0.5);
+    ok(c.looking === 'left', `tapped 1: ${c.looking}`);
+    key('1'); run(0.1); key('1', false);
+    ok(c.looking === 'forward', '1 again comes back');
+    key('3'); run(0.1); key('3', false); ok(c.looking === 'right', 'tapped 3'); key('2'); run(0.1); key('2', false); ok(c.looking === 'forward', '2 is forward');
+    key('3'); run(1); ok(c.looking === 'right', 'held 3'); key('3', false);
     ok(c.looking === 'forward', 'let go after a second, the head comes back');
     run(1);
     const sign = () => stage.hands.project(c.parts.signLeft.body);
@@ -346,6 +445,11 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     ok(glassShows(n), 'the ring must be on the glass');
     flight.turning = [0, 0, 0];
     const ahead = fromSeat(turned([0, 0, -1], flight.heading), seatView(flight.view));
+    // The winged dot is the way she is truly going, and is only there when that is not dead ahead.
+    flight.velocity = times(turned([0, 0, -1], flight.heading), 0.7); run(1); ok(!read().course, 'going where she points, there is no second mark');
+    const drift = turned(unit([0.12, -0.05, -1]), flight.heading); flight.velocity = times(drift, 0.7); run(0.6);
+    const mark = read().course && unit(plus(read().course, [0, 0, 0])), wanted = fromSeat(unit(flight.velocity), seatView(flight.view));
+    ok(mark && dot(mark, wanted) > 0.9999, `the mark for her course is at ${mark}, and she is going ${wanted}`);
     ok(dot(ahead, n) > 0.99999, `the ring is not where the nose is: nose at ${ahead.map((v) => f(v))}, ring at ${n.map((v) => f(v))}`);
   });
 
@@ -443,10 +547,11 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     ok(rest.tone(52) > 0.05 && sagged.tone(52) < rest.tone(52) * 0.2, `a sagging bus should drag the hum down off its 52 Hz: ${f(rest.tone(52), 3)} of the sound, then ${f(sagged.tone(52), 3)}`);
     const charging = at('sun'); charging.ship.controls.charge = true;
     ok(note('charging', await heard(charging, 8)).loud > rest.loud * 1.1, 'charging should be louder than rest');
-    const low = at('sirius'); const skim = over('sirius', 1.9, { above: -3 }); Object.assign(skim.ship.controls, { throttle: 0.8 });
-    ok(note('skimming', await heard(skim, 8)).loud > rest.loud * 1.8, `gas over the hull should be plain to hear: ${f(says.skimming.loud, 3)} against ${f(rest.loud, 3)}`);
-    const trip = over('barnards-star', 1.06, { above: -20 }); trip.ship.controls.throttle = 1;
-    note('thrown clear', await heard(trip, 8));
+    const low = at('sirius'); const skim = over('sirius', 1.9), at_ = [...skim.at];
+    ok(note('skimming', await heard(skim, 8, () => Object.assign(skim, { at: at_, velocity: [0.7, 0, 0] }))).loud > rest.loud * 1.8, `gas over the hull should be plain to hear: ${f(says.skimming.loud, 3)} against ${f(rest.loud, 3)}`);
+    const trip = over('barnards-star', 1.4); trip.velocity = [0, -0.3, 0];
+    note('destroyed', await heard(trip, 2)); ok(trip.phase === 'destroyed', `should have been destroyed: ${trip.phase}`);
+    ok((await heard(trip, 2)).loud < 0.002, 'and after that there is silence');
     low.ship.state.fuel = 1; Object.assign(low.ship.state, { charge: 1 }); low.ship.controls.charge = true; low.ship.step(1 / 120); low.choose('sun');
     low.heading = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(...low.view.aim), new THREE.Vector3(0, 1, 0))).toArray();
     ok(low.pullLever() === null, 'should jump');

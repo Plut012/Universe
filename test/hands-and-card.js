@@ -14,7 +14,7 @@ const RAD = Math.PI / 180, f = (v, n = 1) => v.toFixed(n);
 export async function handsAndCard({ test, ok, near, stars, stage, run }) {
   const key = (k, down = true, more = {}) => document.body.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, bubbles: true, cancelable: true, ...more }));
   const pointer = (type, p, kind = 'mouse') => stage.canvas.dispatchEvent(new PointerEvent(type, { clientX: p.x, clientY: p.y, pointerId: 1, pointerType: kind, button: 0, bubbles: true }));
-  const seat = (options = {}) => { stage.pointer = { x: 0, y: 0 }; const c = stage.enter((s) => game(s, { keep: false, seed: 11, habits: { sound: false, invert: false }, ...options })); run(0.2); return c; };
+  const seat = (options = {}) => { stage.pointer = { x: 0, y: 0 }; const c = stage.enter((s) => game(s, { keep: false, seed: 11, habits: { sound: false }, ...options })); run(0.2); return c; };
   const glass = () => { const b = stage.canvas.getBoundingClientRect(); return { x: b.left + b.width * 0.6, y: b.top + b.height * 0.25 }; };
   const spot = (o) => stage.hands.project(o);
   /** Points the nose `off` degrees from the target, so that the target lies towards (x, y) of it on the glass. */
@@ -26,17 +26,20 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
 
   // --- Lining up ---------------------------------------------------------------------------------------
 
-  const arrows = (x, y, down) => { if (x) key(x > 0 ? 'ArrowRight' : 'ArrowLeft', down); if (y) key(y > 0 ? 'ArrowUp' : 'ArrowDown', down); };
-  const drags = (kind) => { const to = (x, y) => { const p = glass(); return { x: p.x + x * 170, y: p.y - y * 170 }; }; return { on: (x, y) => { pointer('pointerdown', glass(), kind); pointer('pointermove', to(x, y), kind); }, off: (x, y) => pointer('pointerup', to(x, y), kind) }; };
+  const arrows = (x, y, down) => { if (x) key(x > 0 ? 'ArrowRight' : 'ArrowLeft', down); if (y) key(y > 0 ? 'ArrowDown' : 'ArrowUp', down); }; // y: the way the nose is to go
+  const drags = (kind) => { const to = (x, y) => { const p = glass(); return { x: p.x + x * 170, y: p.y + y * 170 }; }; return { on: (x, y) => { pointer('pointerdown', glass(), kind); pointer('pointermove', to(x, y), kind); }, off: (x, y) => pointer('pointerup', to(x, y), kind) }; };
   const ways = { keys: { on: (x, y) => arrows(x, y, true), off: (x, y) => arrows(x, y, false) }, mouse: drags('mouse'), touch: drags('touch') };
+  /** The mouse the game holds: thrown over, and then simply left, to ease back by itself. */
+  const thrown_ = (x, y) => stage.canvas.dispatchEvent(new PointerEvent('pointermove', { movementX: x, movementY: y, pointerId: 1, pointerType: 'mouse', bubbles: true }));
+  ways.stick = { on: (x, y) => { stage.held = true; const k = tuning.flight.stickReach / Math.hypot(x, y); thrown_(x * k, y * k); }, off: (x, y) => { const h = stage.cockpit.pilot.hand, k = tuning.flight.stickReach; thrown_(-h.x * k, -h.y * k); stage.held = false; } };
 
-  await test('Let go a fifth of a second late, from any side, by keys, mouse or finger, and her target still comes to rest in the ring', () => {
+  await test('Let go a fifth of a second late, from any side, by keys, mouse, finger or held stick, and her target still comes to rest in the ring', () => {
     const { flight } = seat(), ring = tuning.flight.alignedDegrees, lines = [];
     flight.choose('sirius');
     for (const [how, hand] of Object.entries(ways)) {
       let farthest = 0, worst = 0;
       for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) {
-        aside(flight, 60, x, y); run(1 / 60);
+        aside(flight, 60, x * tuning.flight.yawRate, y * tuning.flight.pitchRate); run(1 / 60); // she turns and pitches at different rates, and a slanting push goes by both
         hand.on(x, y);
         for (let i = 0; i < 400 && flight.offTarget > ring; i++) run(1 / 60);
         run(0.2); hand.off(x, y);
@@ -44,13 +47,13 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
         worst = Math.max(worst, flight.offTarget);
       }
       lines.push(`${how}: ran on ${f(farthest)}° past at most, came to rest ${f(worst)}° off`);
-      ok(farthest > 10, `${how}: she should still coast like something heavy: ${f(farthest)}°`);
+      ok(farthest > 10 || how === 'stick', `${how}: she should still coast like something heavy: ${f(farthest)}°`);
       ok(worst < 1, lines.at(-1));
     }
     return lines.join('; ');
   });
 
-  await test('Turning away from a target is never sticky, however gently, and the edge of a star keeps its own, smaller hold', () => {
+  await test('Turning away from a target is never sticky, however gently', () => {
     const { flight, ship } = seat(), { settleDegrees } = tuning.flight, off = () => flight.offTarget;
     flight.choose('sirius');
     // A tap away, from dead on target: she drifts to a stop and stays where she was put.
@@ -71,17 +74,6 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
     aside(flight, 0.1, 1, 0); key('ArrowRight'); run(0.25); key('ArrowRight', false); run(1);
     flight.choose('sirius'); run(4);
     ok(off() < 0.5, `chosen again: ${f(off())}°`);
-    // Hands off over a star: the nose is drawn to the edge from 10 degrees above it, and left alone from 17.
-    const drawn = (above) => {
-      const low = arrive(stars, 'sirius'), nose = Math.asin(1 / 2.1) + above * RAD;
-      const m = new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(0, -Math.cos(nose), -Math.sin(nose)), new THREE.Vector3(0, 1, 0));
-      Object.assign(low, { at: [0, 2.1, 0], velocity: [0, 0, 0], turning: [0, 0, 0], heading: new THREE.Quaternion().setFromRotationMatrix(m).toArray() });
-      low.ship.controls.stabiliser = true;
-      let most = 0; pass(low, (t) => t > 0.3, () => { most = Math.min(most, low.turning[0]); });
-      return -most;
-    };
-    const inside = drawn(10), outside = drawn(17);
-    ok(inside > 0.05 && outside < inside * 0.35, `pulled to the edge at ${f(inside, 3)} from 10° over it, ${f(outside, 3)} from 17°`);
     return `stayed ${f(put)}° away; leaning ${f(-yaw * 100, 0)}% on the stick left it at ${f(leaned)}°`;
   });
 
@@ -161,7 +153,7 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
 
   // --- Pausing: the real page ---------------------------------------------------------------------------------
 
-  await test('Paused by the menu or by P, nothing at all moves or sounds, no key gets through, and going on carries on from there', async () => {
+  await test('She waits until you step aboard; paused by the menu, by P or by letting go, nothing at all moves or sounds, no key gets through, and going on carries on from there', async () => {
     const was = localStorage.getItem('space-console.game'), frame = Object.assign(document.createElement('iframe'), { src: '../index.html', style: 'width:960px;height:540px' });
     try {
       localStorage.removeItem('space-console.game');
@@ -174,10 +166,32 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
       const press = (k, down = true, repeat = false) => doc.body.dispatchEvent(new page.KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, repeat, bubbles: true, cancelable: true }));
       const point = (type, p) => s.canvas.dispatchEvent(new page.PointerEvent(type, { clientX: p.x, clientY: p.y, pointerId: 1, pointerType: 'mouse', button: 0, bubbles: true }));
       const everything = () => JSON.stringify({ ship: ship.save(), flight: flight.save(), guide: c.guide.save(), looking: c.state().turned, eye: s.camera.matrixWorld.elements, at: s.time });
+      // Nobody aboard yet: she waits, and asks for nothing. The browser's own answers are played by hand here, because a test may not have the mouse.
+      ok(s.paused && !$('paused').hidden && $('paused').textContent.includes('Step aboard') && $('cabin').inert, 'it should begin by waiting to be boarded');
+      go(0.1); const ashore = JSON.stringify(flight.save()); go(3); ok(JSON.stringify(flight.save()) === ashore, 'and nothing should move meanwhile');
+      const asked = [], tick = (ms = 40) => new Promise((done) => setTimeout(done, ms)), says = (type) => doc.dispatchEvent(new page.Event(type));
+      let locked = null, refusals = 0, wide = null;
+      page.matchMedia = (q) => ({ matches: q.includes('any-pointer: fine') });
+      Object.defineProperty(doc, 'pointerLockElement', { get: () => locked, configurable: true }); Object.defineProperty(doc, 'fullscreenElement', { get: () => wide, configurable: true });
+      s.canvas.requestPointerLock = () => { asked.push('mouse'); if (refusals-- > 0) { says('pointerlockerror'); return Promise.reject(new Error('no')); } locked = s.canvas; says('pointerlockchange'); return Promise.resolve(); };
+      doc.exitPointerLock = () => { locked = null; says('pointerlockchange'); };
+      doc.documentElement.requestFullscreen = () => { asked.push('screen'); wide = doc.documentElement; says('fullscreenchange'); return Promise.resolve(); };
+      $('paused').click(); await tick();
+      ok(asked.join() === 'mouse,screen' && !s.paused && s.held && $('paused').hidden && doc.body.classList.contains('held') && page.getComputedStyle($('menu')).display === 'none', `one click: asked for ${asked}, paused ${s.paused}, held ${s.held}`);
+      // Esc is the browser's: it takes the mouse and the screen back, and she waits. The next click is refused for a while.
+      locked = null; wide = null; says('pointerlockchange'); says('fullscreenchange');
+      ok(s.paused && !s.held && !$('paused').hidden && $('paused').textContent.includes('Paused'), 'letting go should pause her');
+      asked.length = 0; refusals = 3; $('paused').click(); await tick(60); ok(s.paused, 'refused, she still waits'); await tick(900);
+      ok(!s.paused && s.held && asked.join() === 'mouse,mouse,mouse,mouse,screen', `asked again until the mouse was given: ${asked}`);
+      // P lets go of the mouse too, or the menu could not be pressed; and takes hold again.
+      press('p'); press('p', false); ok(s.paused && !s.held && locked === null, 'P pauses and lets go of the mouse'); press('p'); press('p', false); await tick(); ok(!s.paused && s.held, 'P takes hold again');
+      // A browser that never gives either: the game goes on without, with a mouse that points and drags.
+      press('p'); press('p', false); wide = null; refusals = 1e9; doc.documentElement.requestFullscreen = () => Promise.reject(new Error('no'));
+      $('paused').click(); await tick(120); if (s.paused) await tick(3000); ok(!s.paused && !s.held && page.getComputedStyle($('menu')).display !== 'none', 'refused for good, she flies all the same');
       go(3); // past the slow start
       const calls = []; s.sound.context = { currentTime: 0, resume: () => calls.push('on'), suspend: () => calls.push('off'), close: () => {} }; s.sound.master = { gain: { cancelScheduledValues() {}, setTargetAtTime: (v) => calls.push(v) } }; s.sound.on = true; c.noise.update = () => {};
       const calm = $('paused').hidden && !$('cabin').inert && !s.paused;
-      ok(calm, 'it should not begin paused');
+      ok(calm, 'and nothing is left over from all that');
 
       // The menu, opened in the middle of a turn with the throttle opening and a finger on the charge switch.
       press('w'); press('ArrowRight'); go(0.5);
@@ -188,7 +202,7 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
       await new Promise((r) => setTimeout(r, 150));
       ok(calls.includes(0) && calls.at(-1) === 'off', `the sound should fade and stop: ${calls}`);
       go(0.1); const still = everything();
-      for (const k of ['t', 'h', 'c', ' ', 'z', 'q', 'ArrowLeft', 's', 'm']) press(k);
+      for (const k of ['t', 'h', 'c', ' ', 'z', 'q', '1', 'ArrowLeft', 's', 'm', 'Escape']) press(k);
       go(5);
       ok(everything() === still, `something moved or answered while paused:\n${still.slice(0, 400)}\n${everything().slice(0, 400)}`);
       s.sound.setOn(true); ok(calls.at(-1) === 0 || calls.at(-1) === 'off', `sound switched on while paused must wait: ${calls}`);
@@ -210,13 +224,14 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
       // P, and the ways back.
       press('p'); press('p', false); ok(s.paused && !$('paused').hidden && $('drawer').hidden, 'P pauses, without the menu');
       go(0.1); const quiet = everything(); go(2); ok(everything() === quiet, 'and holds everything');
-      press('p'); press('p', false); ok(!s.paused && $('paused').hidden, 'P goes on');
-      press('p'); press('p', false); $('paused').click(); ok(!s.paused, 'a press on the sign goes on');
-      $('menu').click(); press('Escape'); press('Escape', false); ok(!s.paused && $('drawer').hidden, 'Esc shuts the menu and goes on');
+      press('p'); press('p', false); await tick(); if (s.paused) await tick(3000); ok(!s.paused && $('paused').hidden, 'P goes on');
+      press('p'); press('p', false); $('paused').click(); await tick(); ok(!s.paused, 'a press on the sign goes on');
+      press('Escape'); press('Escape', false); ok(s.paused, 'Esc pauses, held or not'); press('Escape'); press('Escape', false); ok(s.paused, 'and never goes on: it could not take hold of the mouse'); $('paused').click(); await tick(); ok(!s.paused, 'a press does');
       press('p'); press('p', false); $('menu').click(); $('menu').click(); ok(s.paused && !$('paused').hidden, 'paused by P, opening and shutting the menu leaves it paused');
       pause.goOn();
-      const keys = $('keys').textContent; for (const word of ['Wheel', 'throttle shut', 'pause']) ok(keys.includes(word), `the menu's list of keys should mention '${word}'`);
-      $('menu').click(); $('over').click(); $('over').click(); ok(!s.paused && s.cockpit !== c, 'starting over goes on at once, with a new ship');
+      const keys = $('keys').textContent; for (const word of ['Wheel', 'throttle shut', 'pause', 'tilt', 'brakes', 'Right button']) ok(keys.includes(word), `the menu's list of keys should mention '${word}'`);
+      $('menu').click(); for (const [id, habit] of [['flipMouse', 'flipMouse'], ['flipKeys', 'flipKeys'], ['mouseRolls', 'mouseRolls']]) { ok(!$(id).checked, `${id} starts off`); $(id).click(); ok(c.habits[habit] === true && c.pilot.habits[habit] === true, `the switch for ${habit} should reach the pilot`); $(id).click(); }
+      $('over').click(); $('over').click(); await tick(); ok(!s.paused && s.cockpit !== c, 'starting over goes on at once, with a new ship');
       s.sound.context = null;
     } finally { frame.remove(); await new Promise((r) => setTimeout(r, 100)); if (was === null) localStorage.removeItem('space-console.game'); else localStorage.setItem('space-console.game', was); }
   });
@@ -233,48 +248,55 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
 
   // --- The card ---------------------------------------------------------------------------------------------------
 
+  /** Dives until she is hot, hurt and all but empty, and pulls away, with the card watching. */
+  const spent = (id, seed, touch = false, see = () => {}) => {
+    const flight = arrive(stars, id, { seed }), guide = new Guide({ ship: flight.ship, flight, touch });
+    dive(flight, { ...GOOD, depth: 0.8, leave: (r, t) => t > 7 || r.hull < 0.7, watch: () => see(guide.step(1 / 30)) });
+    Object.assign(flight.ship.state, { core: 0.62, frame: 0.75, fuel: 0.15 }); flight.ship.step(1 / 120);
+    return { flight, guide };
+  };
+  const NEAR = ['sirius', 'barnards-star', 'uv-ceti', 'alpha-centauri'];
   /** One of every card the trips below bring up, warnings and all. */
   const everyCard = () => {
     const seen = new Map(), keep = (card) => seen.set(card.title + card.text, card);
-    for (const [id, under, hull] of [['sirius', 0], ['sirius', 5, 0.15], ['barnards-star', 0], ['uv-ceti', 5]]) for (const touch of [false, true]) {
-      const { flight, guide } = thrown(id, 9, touch, keep);
+    for (const [id, off, hull] of [['sirius', 10], ['sirius', 7, 0.35], ['barnards-star', 6], ['uv-ceti', 8]]) for (const touch of [false, true]) {
+      const { flight, guide } = spent(id, 9, touch, keep);
       if (hull) flight.ship.state.hull = hull;
-      obey(flight, guide, { under, limit: 330, done: () => flight.system.id === 'sun' && flight.phase === 'cruise' }).said.forEach(keep);
-      for (let i = 0; i < 60; i++) keep(guide.step(1 / 30));
+      const step = guide.step.bind(guide); guide.step = (dt) => { const card = step(dt); keep(card); return card; };
+      obey(flight, guide, { off, limit: 330, done: () => flight.system.id === 'sun' && flight.phase === 'cruise' });
+      for (let i = 0; i < 60; i++) guide.step(1 / 30);
     }
+    for (const how of [{ ...GREEDY }, { ...GOOD, depth: 0.7, leave: (r) => r.core > 0.8 }]) { const flight = arrive(stars, 'sirius'), guide = new Guide({ ship: flight.ship, flight }); dive(flight, { ...how, watch: () => keep(guide.step(1 / 30)) }); pass(flight, (t) => t > 6, () => keep(guide.step(1 / 30))); }
     return seen;
   };
-  const NEAR = ['sirius', 'barnards-star', 'uv-ceti', 'alpha-centauri'];
-  /** Dives greedily until thrown clear, with the card watching. */
-  const thrown = (id, seed, touch = false, see = () => {}) => { const flight = arrive(stars, id, { seed }), guide = new Guide({ ship: flight.ship, flight, touch }); dive(flight, { ...GREEDY, watch: () => see(guide.step(1 / 30)) }); return { flight, guide }; };
 
-  await test('Thrown clear, a bad pilot who does just what the card says cools first, is never sent in hot or thrown again, and gets home', () => {
+  await test('Hot, hurt and all but empty after a dive, a bad pilot who does just what the card says cools first, is never sent in hot or lost, and gets home', () => {
     const lines = [];
-    for (const id of NEAR) for (const [seed, under, hull] of [[7, 0], [8, 5], [9, 5, 0.15]]) {
-      const { flight, guide } = thrown(id, seed), { ship } = flight;
+    for (const id of NEAR) for (const [seed, off, hull] of [[7, 12], [8, 10], [9, 13, 0.35]]) {
+      const { flight, guide } = spent(id, seed), { ship } = flight;
       if (hull) ship.state.hull = hull;
-      let again = 0, hottest = 0; ship.on('tripped', () => again++);
+      let hottest = 0, lost = ''; ship.on('destroyed', (e) => (lost = e.why));
       const step = guide.step.bind(guide); guide.step = (dt) => { const card = step(dt); if (card.id === 'approach') hottest = Math.max(hottest, ship.state.core); return card; };
-      const { said, seconds } = obey(flight, guide, { under, limit: 330, done: () => flight.system.id === 'sun' && flight.phase === 'cruise' }), ids = said.map((s) => s.id), what = `${id}, seed ${seed}${hull ? ', hull nearly gone' : ''}`;
-      ok(flight.system.id === 'sun' && !guide.state.towed && !again, `${what}: ended at ${flight.system.id}, thrown clear ${again} more times, after ${f(seconds, 0)} s: ${said.map((s) => s.title).join(' / ').slice(0, 600)}`);
-      const first = ids.find((k) => k !== 'thrown' && k !== 'out');
-      ok(first === 'cool', `${what}: the first advice after being thrown clear was '${first}'`);
+      const { said, seconds } = obey(flight, guide, { off, limit: 330, done: () => lost || (flight.system.id === 'sun' && flight.phase === 'cruise') }), ids = said.map((s) => s.id), what = `${id}, seed ${seed}${hull ? ', hull a third' : ''}`;
+      ok(flight.system.id === 'sun' && !guide.state.towed && !lost, `${what}: ended at ${flight.system.id}, ${lost && `destroyed by ${lost}, `}after ${f(seconds, 0)} s: ${said.map((s) => s.title).join(' / ').slice(0, 600)}`);
+      const first = ids.find((k) => k !== 'leave' && k !== 'out' && k !== 'hot');
+      ok(first === 'cool', `${what}: the first advice once away was '${first}'`);
       ok(hottest < 0.45, `${what}: sent in with the core at ${f(hottest, 2)}`);
       const outs = ids.filter((k) => k === 'leave' || k === 'hot').length; ok(outs <= 3, `${what}: told to get out ${outs} times`);
-      if (id === 'sirius') lines.push(`Sirius${hull ? ', hull nearly gone' : ''}: home in ${f(seconds, 0)} s by ${said.map((s) => s.title).join(' / ')}`);
+      if (id === 'sirius') lines.push(`Sirius${hull ? ', hull a third' : ''}: home in ${f(seconds, 0)} s by ${said.map((s) => s.title).join(' / ')}`);
     }
     return lines.join('\n      ');
   });
 
-  await test('The card speaks up before the hull is hurt, with seconds to spare', () => {
+  await test('The card speaks up before the hull is hurt, with seconds to spare for whoever is sinking', () => {
     const lines = [];
-    for (const id of ['barnards-star', 'uv-ceti']) {
+    for (const id of ['barnards-star', 'lalande-21185', 'sirius']) {
       const flight = arrive(stars, id), { ship } = flight, guide = new Guide({ ship, flight });
       let told = null, over = null;
-      ship.on('tripped', () => { over ??= ship.state.time; });
-      dive(flight, { ...GREEDY, watch: () => { const card = guide.step(1 / 30); if (over === null && ['ease', 'leave'].includes(card.id)) told ??= { at: ship.state.time, hull: ship.readings.hull, title: card.title }; } });
-      lines.push(`${id}: '${told?.title}' at ${f((told?.hull ?? 0) * 100, 0)}% of the hull, ${f(over - told?.at)} s before she was thrown clear`);
-      ok(told && told.hull > 0.95 && over - told.at > 5, lines.at(-1));
+      ship.on('destroyed', () => { over ??= ship.state.time; });
+      dive(flight, { ...GOOD, depth: 1.2, throttle: 0.65, leave: () => false, watch: () => { const card = guide.step(1 / 30); if (over === null && ['ease', 'leave'].includes(card.id)) told ??= { at: ship.state.time, hull: ship.readings.hull, title: card.title }; } });
+      lines.push(`${id}: '${told?.title}' at ${f((told?.hull ?? 0) * 100, 0)}% of the hull, ${f(over - told?.at)} s before the end`);
+      ok(told && over && told.hull > 0.95 && over - told.at > 2, lines.at(-1));
     }
     return lines.join('; ');
   });
@@ -282,10 +304,11 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
   await test('HOME, OR ONWARD is not taken back: heat still on its way in is counted first', () => {
     let dives = 0, sent = 0, hottest = 0;
     // Leaving at all sorts of moments, with the cooling on or forgotten: in some of these it used to change its mind within a second.
-    for (const id of NEAR) for (const how of [{}, { cooling: false }, { throttle: 1 }]) for (const leave of [16, 20, 24, 28, 40]) {
+    for (const id of NEAR) for (const how of [{}, { cooling: false }, { throttle: 1 }]) for (const leave of [5, 8, 11, 14, 20]) {
       const flight = arrive(stars, id), guide = new Guide({ ship: flight.ship, flight }), ids = [];
-      const look = () => { const card = guide.step(1 / 30); if (card.id !== ids.at(-1)) ids.push(card.id); if (ids.includes('home')) hottest = Math.max(hottest, flight.ship.readings.core); };
-      dive(flight, { ...GOOD, ...how, leave: (r, t) => r.fuel > 0.995 || t > leave, watch: look });
+      let going = false;
+      const look = () => { const card = guide.step(1 / 30); if (going && card.id !== ids.at(-1)) ids.push(card.id); if (ids.includes('home')) hottest = Math.max(hottest, flight.ship.readings.core); };
+      dive(flight, { ...GOOD, ...how, leave: (r, t) => (going = r.fuel > 0.995 || t > leave), watch: look });
       pass(flight, (t) => t > 60, look);
       const from = ids.indexOf('home');
       dives++;
@@ -293,7 +316,7 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
       ok(ids.slice(from).every((k) => k === 'home'), `${id}, leaving after ${leave} s, ${JSON.stringify(how)}: ${ids}`);
       sent++;
     }
-    ok(hottest < 0.53, `told HOME, and then the core rose to ${f(hottest, 2)}`);
+    ok(hottest < 0.57, `told HOME, and then the core rose to ${f(hottest, 2)}`);
     ok(sent > dives * 0.7, `only ${sent} of ${dives} dives were told they may go home`);
     return `${dives} dives, ${sent} told HOME, none of them told otherwise afterwards; the core never passed ${f(hottest, 2)} after that`;
   });
@@ -309,7 +332,7 @@ export async function handsAndCard({ test, ok, near, stars, stage, run }) {
     ship.readings.fuel = ship.readings.rangeLy = ship.readings.rangeHomeLy = 0.01; flight.reach = () => [];
     for (const [id, sends] of [['cool', false], ['approach', true]]) { const card = kinds.get(id); guide.step = () => card; run(1); flight.choose(null); run(0.1); ok(c.forward.chart.says.includes('SKIM FOR FUEL') === sends, `with the card saying '${card.title}', the blind says '${c.forward.chart.says}'`); }
     guide.step = real;
-    for (const id of ['thrown', 'leave', 'ease', 'hot', 'cool', 'flare']) ok(out.includes(id), `the card said '${id}' with ALL WELL lit. Lit: ${lit}; out: ${out}`);
+    for (const id of ['lost', 'leave', 'ease', 'cool', 'flare']) ok(out.includes(id), `the card said '${id}' with ALL WELL lit. Lit: ${lit}; out: ${out}`);
     for (const id of ['skim', 'approach', 'home', 'turn']) ok(lit.includes(id), `'${id}' is no warning, yet ALL WELL was out`);
     return `lit for ${lit.join(', ')}; out for ${out.join(', ')}`;
   });

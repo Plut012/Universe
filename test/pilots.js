@@ -52,13 +52,13 @@ export class Hands {
     steer(flight, plus(times(unit(level), Math.sin(nose)), down, Math.cos(nose)));
     flight.ship.controls.roll = clamp(-Math.atan2(below[0], -below[1]), -1, 1) * clamp(6 * (below[0] ** 2 + below[1] ** 2), 0, 1);
   }
-  /** Goes in with the nose `aim` degrees off the edge, then holds `depth` by moving it nearer or farther. `ahead`: how many seconds ahead they think. */
-  ride({ depth, aim, throttle, ahead }) {
-    const { skim, system, ship } = this.flight, { top, kill } = bands(system.facts);
-    const soon = (top - skim.height + skim.closing * ahead) / (top - kill);
+  /** Goes in with the nose `aim` degrees off the edge, then holds `depth` by moving it nearer or farther. `ahead`: how many seconds ahead they think; `feel`: they ease off when she groans. */
+  ride({ depth: meant, aim, throttle, ahead, feel }) {
+    const { skim, system, ship } = this.flight, depth = meant - (feel ? clamp((ship.readings.stress - 0.5) * 0.6, 0, 0.3) : 0), { top, kill } = bands(system.facts), span = top - kill;
+    const soon = (top - skim.height + skim.closing * ahead) / span, sharply = 30 * Math.max(1, span / 1.5); // a deep sea of gas takes longer to climb out of
     // Too high for long, and they lean in a little more.
     if (skim.depth > 0.3 || this.trim) this.trim = clamp(this.trim + clamp(soon - depth, -0.2, 0.3) * 9 * TICK, -9, 6);
-    this.edge(skim.depth > 0 ? clamp(aim + this.trim + (soon - depth) * 30, -10, 60) : aim);
+    this.edge(skim.depth > 0 ? clamp(aim + this.trim + (soon - depth) * sharply, -10, 60) : aim);
     ship.controls.throttle = throttle;
   }
   /** Nose to the dark and everything she has. */
@@ -71,10 +71,11 @@ export class Hands {
  *   depth         how deep in the gas they mean to go: 1 is where it kills
  *   throttle      how far open they leave the engine
  *   ahead         how many seconds ahead they think
+ *   feel          whether they ease off when she groans
  *   leave(r, seconds in the gas, warnings, seconds in all, seconds below the line that kills)   when to pull away
  *   dodge         climb when a flare is warned of: until it has 'struck', or until it is all 'clear'
  */
-export function dive(flight, { aim = 10, depth = 0.8, throttle = 0.8, ahead = 2.2, leave, dodge = null, stabiliser = true, cooling = true, watch = () => {} }) {
+export function dive(flight, { aim = 10, depth = 0.8, throttle = 0.8, ahead = 2.2, feel = true, leave, dodge = null, stabiliser = true, cooling = true, watch = () => {} }) {
   const { ship } = flight, hands = new Hands(flight), r = ship.readings;
   const log = { from: r.fuel, destroyed: null, closest: 99, deepest: 0, leastBus: 1, leastHull: 1, peak: 0, creaks: 0, firstGas: null, inGas: 0, beyond: 0 };
   let danger = false, struck = 0, t = 0;
@@ -95,7 +96,7 @@ export function dive(flight, { aim = 10, depth = 0.8, throttle = 0.8, ahead = 2.
   };
   t = pass(flight, (now) => (t = now) > 150 || leave(r, log.inGas, ship.warnings, now, log.beyond) || over(), (now) => {
     const up = danger && (dodge === 'clear' || (dodge === 'struck' && now < struck + 3));
-    hands.ride({ aim, ahead, depth: up ? -0.3 : depth, throttle: up ? 1 : throttle });
+    hands.ride({ aim, ahead, feel, depth: up ? -0.3 : depth, throttle: up ? 1 : throttle });
     note();
   });
   log.seconds = t;
@@ -113,12 +114,10 @@ export function dive(flight, { aim = 10, depth = 0.8, throttle = 0.8, ahead = 2.
 
 export const TIMID = { aim: 13, depth: 0.2, throttle: 0.65, leave: (r, t, w, all) => t > 9 || all > 60 };
 export const GOOD = { aim: 6, depth: 0.835, throttle: 0.8, dodge: 'struck', leave: (r) => r.fuel > 0.995 || r.core > 0.6 || r.hull < 0.75 };
-/** The good pilot's hands, but does not believe in flares. */
-export const DEAF = { ...GOOD, dodge: null };
 /** Wants it all at once: aims nearly at the star, and looks neither ahead nor at the hull. */
-export const GREEDY = { aim: 1, depth: 1.25, throttle: 0.85, ahead: 0.5, leave: (r) => r.fuel > 0.995 };
+export const GREEDY = { aim: 1, depth: 1.25, throttle: 0.85, ahead: 0.5, feel: false, leave: (r) => r.fuel > 0.995 };
 /** Cuts through below the line that kills, fast, and out again at once. */
-export const RECKLESS = { aim: 3, depth: 1.05, throttle: 0.9, ahead: 1.2, leave: (r, t, w, all, beyond) => beyond > 0.3 || r.fuel > 0.995 || r.hull < 0.75 };
+export const RECKLESS = { aim: 3, depth: 1.05, throttle: 0.9, ahead: 1.2, feel: false, leave: (r, t, w, all, beyond) => beyond > 0.3 || r.fuel > 0.995 || r.hull < 0.75 };
 /** Knows nothing but the lamps: goes until one comes on, then leaves. */
 export const NOVICE = { aim: 9, depth: 0.6, throttle: 0.6, dodge: 'clear', leave: (r, t, w) => r.fuel > 0.995 || w.heat !== 'ok' || w.hull !== 'ok' || w.power === 'bad' };
 
@@ -130,7 +129,7 @@ export function arrive(stars, id, { seed = 7, parts = [] } = {}) {
 
 /**
  * Does what the card says, to the letter, `late` seconds after it says so, and nothing else: no judgement, no look at a
- * needle. "Just off its edge" is `off` degrees to them. Returns every card shown, each with its time `t`, up to `done` or the limit.
+ * needle. A ring's width of dark beside the star is `off` degrees from the nose to its edge. Returns every card shown, each with its time `t`, up to `done` or the limit.
  */
 export function obey(flight, guide, { late = 0.5, off = 12, limit = 400, done = () => false } = {}) {
   const { ship } = flight, said = [], waiting = [], hands = new Hands(flight);
@@ -143,7 +142,7 @@ export function obey(flight, guide, { late = 0.5, off = 12, limit = 400, done = 
     Object.assign(c, { pitch: 0, yaw: 0, roll: 0, brake: 0 });
     if (!doing || flight.phase !== 'cruise') return;
     const { id, text } = doing;
-    if (id === 'approach' || id === 'skim') { hands.edge(off); c.throttle = 0.75; }
+    if (id === 'approach' || id === 'skim') { hands.edge(text.includes('weak') ? off + 6 : off); c.throttle = 0.6; }
     else if (id === 'ease') { hands.edge(off + 20); c.throttle = 1; }
     else if (['flare', 'leave', 'hot', 'full', 'out'].includes(id)) hands.leave();
     else if (id === 'cool') c.throttle = 0;

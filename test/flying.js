@@ -422,23 +422,27 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
 
   await test('The held mouse is a stick: pulled back the nose comes up, it eases to the middle, and the switches turn it round or make it tilt her', () => {
     const c = seat(), got = () => ({ ...c.ship.controls }), rest = () => { run(tuning.flight.stickRest * 8); const { pitch, yaw, roll } = got(); ok(!pitch && !yaw && !roll, `the stick should ease back to nothing: ${pitch}, ${yaw}, ${roll}`); };
-    const pull = (x, y) => { nudged(x, y); run(0.2); const v = got(); rest(); return v; };
+    const push = (x, y) => { for (let i = 0; i < 4; i++) nudged(x * tuning.flight.stickReach / 4, y * tuning.flight.stickReach / 4); }; // in shares of the whole way over; no hand goes there in one leap
+    const pull = (x, y) => { push(x, y); run(0.2); const v = got(); rest(); return v; };
     nudged(200, 200); run(0.2); ok(!got().yaw && !got().pitch, 'a mouse that is not held only points');
     stage.held = true;
     try {
-      const back = pull(0, 160); ok(back.pitch > 0.3 && Math.abs(back.yaw) < 0.01 && !back.roll, `pulled back: ${JSON.stringify(back)}`);
-      const nose = new THREE.Quaternion(...c.flight.heading); nudged(0, 160); run(0.6);
+      const back = pull(0, 0.6); ok(back.pitch > 0.3 && Math.abs(back.yaw) < 0.01 && !back.roll, `pulled back: ${JSON.stringify(back)}`);
+      // A resting hand is never quite still, and a small movement is a light touch: she is heavy.
+      for (const [x, y] of [[0.05, 0], [0, -0.05], [-0.03, 0.03]]) { const v = pull(x, y); ok(!v.yaw && !v.pitch, `a tremble of the hand steered her: ${JSON.stringify(v)}`); }
+      nudged(100, 0); run(0.2); const light = got().yaw; ok(light > 0.02 && light < 0.15, `100 pixels should be a light touch: ${light}`); rest();
+      const nose = new THREE.Quaternion(...c.flight.heading); push(0, 0.6); run(0.6);
       const lifted = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...c.flight.heading)).applyQuaternion(nose.invert()); ok(lifted.y > 0.05, `and the nose really comes up: ${lifted.y}`); rest();
-      const right = pull(160, 0); ok(right.yaw > 0.3 && Math.abs(right.pitch) < 0.01 && !right.roll, `pushed right: ${JSON.stringify(right)}`);
-      c.habits.flipMouse = true; ok(pull(0, 160).pitch < -0.3, 'turned round, pulling back puts the nose down');
+      const right = pull(0.6, 0); ok(right.yaw > 0.3 && Math.abs(right.pitch) < 0.01 && !right.roll, `pushed right: ${JSON.stringify(right)}`);
+      c.habits.flipMouse = true; ok(pull(0, 0.6).pitch < -0.3, 'turned round, pulling back puts the nose down');
       key('ArrowDown'); run(0.4); ok(got().pitch > 0.9, 'and the arrow keys are not turned round with it'); key('ArrowDown', false); run(0.6);
-      Object.assign(c.habits, { flipMouse: false, flipKeys: true }); ok(pull(0, 160).pitch > 0.3, 'the other switch leaves the mouse alone');
+      Object.assign(c.habits, { flipMouse: false, flipKeys: true }); ok(pull(0, 0.6).pitch > 0.3, 'the other switch leaves the mouse alone');
       key('ArrowDown'); run(0.4); ok(got().pitch < -0.9, 'and turns the keys round'); key('ArrowDown', false); run(0.6);
-      Object.assign(c.habits, { flipKeys: false, mouseRolls: true }); const over = pull(160, 0); ok(over.roll > 0.3 && Math.abs(over.yaw) < 0.01, `with roll on the mouse: ${JSON.stringify(over)}`);
+      Object.assign(c.habits, { flipKeys: false, mouseRolls: true }); const over = pull(0.6, 0); ok(over.roll > 0.3 && Math.abs(over.yaw) < 0.01, `with roll on the mouse: ${JSON.stringify(over)}`);
       key('d'); run(0.4); ok(got().yaw > 0.9 && Math.abs(got().roll) < 0.01, 'and D turns her'); key('d', false); run(0.6);
       c.habits.mouseRolls = false;
       // However hard it is thrown, it only goes so far; and it can be brought straight back from there.
-      for (let i = 0; i < 20; i++) nudged(200, 0); run(0.1); ok(got().yaw > 0.7, 'hard over'); nudged(-200, 0); nudged(-200, 0); run(0.2); ok(got().yaw < 0, `and back across the middle: ${got().yaw}`); rest();
+      for (let i = 0; i < 20; i++) nudged(200, 0); run(0.1); ok(got().yaw > 0.7, 'hard over'); push(-1.5, 0); run(0.2); ok(got().yaw < 0, `and back across the middle: ${got().yaw}`); rest();
       // Tilt, by Q and E.
       key('e'); run(0.8); ok(got().roll > 0.9 && c.flight.turning[2] > 0.8, `E tilts right: ${c.flight.turning[2]}`); key('e', false); run(1.5); key('q'); run(0.8); ok(got().roll < -0.9 && c.looking === 'forward', 'Q tilts left, and does not turn the head'); key('q', false); run(1);
       // A press while it is held is for nothing.

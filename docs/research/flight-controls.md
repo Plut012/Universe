@@ -32,6 +32,8 @@ Searched on 2026-12-30, for task 07. No maker publishes its defaults plainly, so
 
 Past a second or two it costs almost nothing, and hands off means she steadies. It is a script's hand, not a person's: "Seconds for the stick to ease back" is in the Tune drawer.
 
+- **How far the hand moves.** The owner flew it at 260 pixels for full stick with 4% slack and found it too quick to feel heavy (2026-12-30). Now 420 pixels and a 6% dead spot: a small movement turns her less than half as fast, and full stick is as strong as before.
+
 **The browser.** Ask for the mouse before the screen: asking for full screen uses up the click. Right after Esc a request for the mouse fails, so ask again for a few seconds.
 
 Sources: [Elite defaults, Frontier forum](https://forums.frontier.co.uk/threads/simple-controls-needed.299850), [Elite's mouse and relative mouse](https://steamcommunity.com/app/359320/discussions/0/485623406944545478), [Elite guide](https://www.gamepressure.com/elitedangerous/keyboard-and-mouse-controls/z3738a), [Star Citizen](https://starcitizenhelp.com/game-guides/keybinds), [Everspace 2](https://www.magicgameworld.com/?p=125590), [X4 manual](https://egosoft.com:8444/confluence/x/vAGTB) and [X4 steering](https://forum.egosoft.com/viewtopic.php?p=5242975), [Squadrons](https://www.ea.com/games/starwars/squadrons/tips-and-tricks/pc-controls-in-star-wars-squadrons), [War Thunder](https://warthunder.com/en/news/4366-wiki-article-how-the-instructor-works-en), [pointer lock, MDN](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestPointerLock).

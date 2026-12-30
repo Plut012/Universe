@@ -39,8 +39,8 @@ export class Stick extends Control {
 
 /** A stick goes only so far, whichever way it is pushed. */
 function within({ x, y }) { const far = Math.max(1, Math.hypot(x, y)); return { x: x / far, y: y / far }; }
-/** A little slack in the middle, then gentle, then full. */
-function answer({ x, y }) { const far = Math.hypot(x, y), push = clamp((far - 0.04) / 0.96) ** 1.35; return far ? { x: (x / far) * push, y: (y / far) * push } : { x: 0, y: 0 }; }
+/** A little slack in the middle, so a resting hand does nothing; then gentle, then full. */
+function answer({ x, y }) { const far = Math.hypot(x, y), slack = tuning.flight.stickSlack, push = clamp((far - slack) / (1 - slack)) ** 1.35; return far ? { x: (x / far) * push, y: (y / far) * push } : { x: 0, y: 0 }; }
 
 export class Pilot {
   /** @param habits { flipMouse, flipKeys, mouseRolls }, read as they are at the moment, so a menu can change them */

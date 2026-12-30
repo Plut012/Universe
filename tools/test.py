@@ -81,6 +81,7 @@ SABOTAGE = [
     ("the stick is the wrong way up", "src/pilot.js", "ArrowUp: ['y', -1], ArrowDown: ['y', 1]", "ArrowUp: ['y', 1], ArrowDown: ['y', -1]", "The held mouse"),
     ("the mouse is the wrong way up", "src/pilot.js", "y: keys.y + hand.y,", "y: keys.y - hand.y,", "The held mouse"),
     ("the stick stays where it was left", "src/pilot.js", "if (stage?.held) { const back", "if (false) { const back", "The held mouse"),
+    ("a tremble of the hand steers her", "src/tuning.json", '"stickSlack": 0.06', '"stickSlack": 0', "The held mouse"),
     ("looking round steers her", "src/pilot.js", "    } else if (this.stage.held) { const reach", "    } if (this.stage.held) { const reach", "The right button"),
     ("a held mouse still presses things", "src/controls/hands.js", "#gone(e) { return this.mouseGone &&", "#gone(e) { return false &&", "The held mouse"),
     ("the screen is asked for before the mouse", "src/aboard.js", "if (matchMedia('(any-pointer: fine)').matches) await this.#take();", "", "She waits until"),

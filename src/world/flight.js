@@ -17,11 +17,19 @@
 //           even from a little past it, because she is heavy and nobody lets go on time. A hand on the stick
 //           is always stronger, and once it has turned her away from the target she stays away until it
 //           brings her back (#aim). Near a star that help is gone.
+//
+// CROSSING  Planets are where they truly are, so between them she needs a drive of its own. `cross(true)` engages it:
+//           no gravity, no drift to speed of, and the throttle picks a speed from a planet’s own scale to Saturn in under a minute.
+//           Nothing slows her for a planet: too fast goes by it, or into it. `cross(false)` lets go, and in about a second she
+//           is down to manoeuvring beside whatever is near. Near a world, `at` and `velocity` are in its radii (`beside` says
+//           which); everywhere else they are in the star's.
+// PASS      Close over a world the recorders run by themselves. `pass` is what they have.
 import { tuning } from '../tuning.js';
 import { Events } from './events.js';
 import { conditions, cross, dot, placeBodies, plus, size, spun, swing, times, turned, unit } from './near-star.js';
 import { Dice, wander } from './random.js';
 import { gatherSystems, HOME } from './systems.js';
+import { airBands, conditionsNear, gatherWorlds, patchBelow, ringCrossed } from './worlds.js';
 
 export const STEP = 1 / 120;
 const AHEAD = [0, 0, -1], DEG = 180 / Math.PI;
@@ -36,6 +44,13 @@ const about = (axis, angle) => [...times(axis, Math.sin(angle / 2)), Math.cos(an
 const IDLE = { from: null, nearest: null, away: false };
 /** How she lies to the nearest star: `height` over its face in radii of the main star, `depth` in its gas (0 above it, 1 where it kills, more below) and `closing`, radii a second towards it. */
 const CLEAR = { height: Infinity, depth: 0, closing: 0 };
+/** How many frames there are on the recorders' film. */
+export const FRAMES = 16;
+/** A fresh film: `frames` are { patch, good }, one for each patch of ground she has been over, in the order she came to them; `good` is 0 to 1. `taking` is how well it is going now, and `low` whether she has been near enough to count. */
+const film = (id) => ({ id, frames: [], taking: 0, low: false, height: Infinity, depth: 0, closing: 0 });
+/** How much of a film is worth having, 0 to 1. */
+export const worth = (pass) => (pass ? pass.frames.reduce((sum, f) => sum + f.good, 0) / FRAMES : 0);
+const angle = (a, b) => Math.atan2(size(cross(a, b)), dot(a, b));
 const between = (a, b, t) => plus(times(a, 1 - t), b, t);
 
 export class Flight {
@@ -43,9 +58,10 @@ export class Flight {
   #left = 0; // time not yet stepped
   #time = 0;
 
-  constructor({ ship, stars, seed = 1 }) {
+  constructor({ ship, stars, seed = 1, day = 0 }) {
     this.ship = ship;
     this.seed = seed;
+    this.day = day; // which day it is among the planets
     this.dice = new Dice(seed);
     this.systems = gatherSystems(stars);
     this.phase = 'cruise';
@@ -63,6 +79,102 @@ export class Flight {
   }
 
   on(event, fn) { return this.#events.on(event, fn); }
+
+  // --- Among planets ------------------------------------------------------------------------------
+
+  /** Where she is, in radii of the star, whatever she is beside. */
+  get fromStar() { return this.beside ? plus(this.beside.at, this.at, this.beside.radius) : this.at; }
+
+  /** Engages the crossing drive, or lets it go. Returns null, or why not: 'busy', 'nowhere' to cross to, or 'deep' beside a star. */
+  cross(on) {
+    if (this.phase !== 'cruise') return 'busy';
+    if (!on) {
+      if (this.crossing !== 'on') return null;
+      const near = this.worlds.map((w) => [size(plus(w.at, this.at, -1)) / w.radius, w]).sort((a, b) => a[0] - b[0])[0];
+      this.crossing = 'dropping';
+      this.dropTo = near && near[0] < tuning.world.near ? near[1] : null;
+      return null;
+    }
+    if (this.crossing) return this.crossing === 'on' ? null : 'busy';
+    if (!this.worlds.length) return 'nowhere';
+    if (!this.beside && this.skim.height < tuning.cross.clear) return 'deep';
+    this.#toStar();
+    this.crossing = 'on';
+    this.#events.emit('crossing', { on: true });
+    return null;
+  }
+
+  /** The world the sight points out: the one beside her, or else the nearest to the way she points. */
+  get heeded() {
+    if (this.phase !== 'cruise') return null;
+    if (this.beside) return this.beside;
+    const nose = turned(AHEAD, this.heading), off = (w) => angle(nose, plus(w.at, this.at, -1));
+    return this.worlds.length ? this.worlds.reduce((a, b) => (off(b) < off(a) ? b : a)) : null;
+  }
+
+  /** How she lies to a world: its direction, its distance in its own radii, and the seconds to it at this speed (Infinity if she is not nearing it). */
+  toWorld(world) {
+    const to = plus(world.at, this.fromStar, -1), far = size(to), closing = dot(this.velocity, to) / far * (this.beside?.radius ?? 1);
+    return { direction: times(to, 1 / far), distance: far / world.radius, seconds: closing > 0 ? far / closing : Infinity };
+  }
+
+  /** Back to lengths in the star's radii. */
+  #toStar() {
+    if (!this.beside) return;
+    this.#leavePass();
+    [this.at, this.velocity, this.beside] = [this.fromStar, times(this.velocity, this.beside.radius), null];
+  }
+
+  #leavePass() {
+    const { pass } = this;
+    if (pass?.low) this.#events.emit('passed', { id: pass.id, share: worth(pass) });
+    this.pass = null;
+  }
+
+  /** The crossing drive's share of a step. */
+  #crossOver(dt) {
+    const t = tuning.cross, star = this.bodies[0].radius, dropping = this.crossing === 'dropping', throttle = this.ship.throttle;
+    const aim = dropping ? tuning.flight.topSpeed * (this.dropTo?.radius ?? 1) : t.slow * (t.fast / t.slow) ** throttle;
+    const nose = turned(AHEAD, this.heading), pace = Math.max(t.slow / 20, size(this.velocity));
+    // Speed is felt by ratios here, so it is by ratios that it changes.
+    const next = Math.exp(Math.log(pace) + (Math.log(aim) - Math.log(pace)) * (1 - Math.exp(-dt / (dropping ? t.dropSeconds : t.seconds))));
+    const way = unit(plus(unit(size(this.velocity) > 1e-9 ? this.velocity : nose), nose, dt / t.swingSeconds));
+    const from = this.at;
+    this.velocity = times(way, next);
+    this.at = plus(from, this.velocity, dt);
+    this.speed = clamp(Math.log(next / t.slow) / Math.log(t.fast / t.slow));
+    this.felt = [0, 0, clamp(Math.log(next / pace) / dt / 4, -1, 1)].map((v) => -v * 0.5);
+    // One step can be longer than a planet is wide, so what counts is how near its path came.
+    const nearest = (at) => { const to = plus(at, from, -1), along = clamp(dot(to, way) / (next * dt)) * next * dt; return size(plus(to, way, -along)); };
+    if (nearest([0, 0, 0]) < star || this.worlds.some((w) => nearest(w.at) < w.radius)) return this.ship.destroy('surface');
+    if (!dropping && size(this.at) < 1 + t.clear * 0.8) { this.crossing = 'dropping'; this.dropTo = null; } // a star's gravity breaks the drive
+    if (this.crossing !== 'dropping' || next > aim * 1.15) return;
+    const to = this.dropTo;
+    this.crossing = this.dropTo = null;
+    if (to) {
+      [this.at, this.velocity, this.beside] = [times(plus(this.at, to.at, -1), 1 / to.radius), times(this.velocity, 1 / to.radius), to];
+      this.pass = film(to.id);
+    }
+    this.#events.emit('crossing', { on: false, beside: to?.id ?? null });
+  }
+
+  /** The recorders: they run by themselves low over a world. Each new patch of ground takes the next frame of the film; one she comes back to can only get better. */
+  #record(dt, here, turn) {
+    const t = tuning.world, { facts } = this.beside, { shake } = this.ship.readings;
+    let { pass } = this;
+    const under = here.height < t.recordFrom;
+    if (!under && pass.low && here.height > t.recordFrom * 1.15) { this.#leavePass(); pass = this.pass = film(this.beside.id); }
+    const { top } = airBands(), near = clamp((t.recordFrom - here.height) / (t.recordFrom - top)) ** 1.4;
+    pass.taking = under ? near * clamp(1 - 0.9 * shake - 0.3 * turn) : 0;
+    Object.assign(pass, { height: here.height, depth: here.depth, closing: -dot(this.velocity, unit(this.at)) });
+    if (!under) return;
+    pass.low = true;
+    const patch = patchBelow(facts, this.at);
+    let frame = pass.frames.find((f) => f.patch === patch);
+    if (!frame && pass.frames.length < FRAMES && pass.taking > 0.01) pass.frames.push((frame = { patch, good: 0 }));
+    // Slower is better only because a patch then lies below for longer.
+    if (frame && pass.taking > frame.good) frame.good += (pass.taking - frame.good) * (1 - Math.exp(-dt * t.recordRate));
+  }
 
   // --- Choosing -----------------------------------------------------------------------------------
 
@@ -144,20 +256,31 @@ export class Flight {
 
   #cruise(dt) {
     const { ship } = this, t = tuning.flight, c = ship.controls;
-    const here = conditions(this.bodies, this.at), steer = [c.pitch, c.yaw, c.roll].map((v) => clamp(v, -1, 1));
+    const here = this.beside ? conditionsNear(this.beside, this.at) : conditions(this.bodies, this.at), steer = [c.pitch, c.yaw, c.roll].map((v) => clamp(v, -1, 1));
 
     // Turning is heavy: the stick asks for a rate and the ship comes round to it. Rough gas asks as well.
     const loose = here.gas * (1 - ship.steadiness * 0.85) * t.buffet, rates = [t.pitchRate, t.yawRate, t.rollRate];
     const wanted = steer.map((v, i) => v * rates[i] + loose * wander(this.#time, this.seed, 5 + i)), idle = steer.map((v) => clamp(1 - Math.abs(v) * 8));
-    const off = this.#aim(steer.slice(0, 2)), clear = clamp((here.height - t.helpHeight) / 2);
+    // Crossing, the same kindness holds her on a world, until it is near enough to be flown at by eye.
+    const world = this.crossing === 'on' && !this.target ? this.heeded : null, far = world && this.toWorld(world);
+    const goal = this.target ? this.#way(this.target) : far?.distance > tuning.world.near ? far.direction : null;
+    const off = this.#aim(steer.slice(0, 2), goal), clear = clamp((here.height - t.helpHeight) / 2);
     if (off !== null && off < t.settleDegrees && !this.aiming.away && clear) {
-      const [x, y] = inShip(this.#way(this.target), this.heading), pull = t.settle * Math.min(1, (1 - off / t.settleDegrees) * 2) * clear;
+      const [x, y] = inShip(goal, this.heading), pull = t.settle * Math.min(1, (1 - off / t.settleDegrees) * 2) * clear;
       // However gently the stick leans the other way, it has the last word.
       [y, x].forEach((to, i) => { wanted[i] += to * pull * (steer[i] * to < 0 ? clamp(1 - Math.abs(steer[i]) * 50) : idle[i]); });
     }
     // Let go and she steadies sooner than she turned: heavy to start, not a chore to stop.
     this.turning = this.turning.map((w, i) => w + (wanted[i] - w) * (1 - Math.exp(-dt / (t.turnSeconds * ship.mass * (1 - 0.45 * idle[i])))));
     this.heading = unitQuaternion(spun(this.heading, [this.turning[0] * dt * 0.5, -this.turning[1] * dt * 0.5, -this.turning[2] * dt * 0.5, 1]));
+
+    const turn = clamp(size(this.turning.map((w, i) => w / rates[i])));
+    if (this.crossing) {
+      this.#crossOver(dt);
+      this.skim = this.beside || this.phase !== 'cruise' ? { ...CLEAR } : { height: size(this.at) - 1, depth: 0, closing: 0 };
+      if (this.phase === 'cruise') ship.step(dt, { light: here.light, turn, homeLy: this.system.ly });
+      return this.#outOfFuel();
+    }
 
     // Everything that pushes her: engine, brakes, gravity, gusts.
     const pace = size(this.velocity), grip = (t.thrust / ship.mass) * Math.min(1, ship.throttle / t.gripFrom);
@@ -167,23 +290,33 @@ export class Flight {
     this.felt = inShip(push, this.heading);
     push = plus(push, here.pull); // falling is not felt
     this.velocity = plus(this.velocity, push, dt);
+    const from = this.at;
     this.at = plus(this.at, this.velocity, dt);
     this.speed = clamp(pace / t.topSpeed);
-    this.skim = { height: here.height, depth: here.depth, closing: -dot(this.velocity, unit(plus(this.at, here.nearest.at, -1))) };
+    this.skim = this.beside ? { ...CLEAR } : { height: here.height, depth: here.depth, closing: -dot(this.velocity, unit(plus(this.at, here.nearest.at, -1))) };
 
     this.#flares(dt);
     const near = Math.exp(-here.height / t.flareReach), burst = clamp((this.flare - 0.3) / 0.7);
     ship.step(dt, { light: here.light, gas: here.gas, depth: here.depth, surge: burst, flare: burst * near, speed: this.speed, gravity: here.gravity / t.thrust,
-      tide: here.tide, turn: clamp(size(this.turning.map((w, i) => w / rates[i]))), jolt: 0, homeLy: this.system.ly });
+      tide: here.tide, turn, jolt: 0, homeLy: this.system.ly });
     if (here.touching) ship.destroy('surface');
-    if (this.phase === 'cruise' && ship.readings.fuel <= 0) this.#leave('towed', this.systems.get(HOME), t.towSeconds, 0);
+    if (this.beside && this.phase === 'cruise') {
+      const ice = ringCrossed(this.beside.facts, from, this.at);
+      if (ice) { this.#events.emit('ringPlane', ice); if (ice.thick > 0.001) ship.strike(1.1 * (1 - Math.exp(-tuning.world.ice * ice.thick)), 'ice'); }
+      if (this.phase === 'cruise') this.#record(dt, here, turn);
+    }
+    this.#outOfFuel();
+  }
+
+  #outOfFuel() {
+    if (this.phase === 'cruise' && this.ship.readings.fuel <= 0) this.#leave('towed', this.systems.get(HOME), tuning.flight.towSeconds, 0);
   }
 
   /** The end of her, and then home, whole again. She goes on falling, end over end, with nobody flying. */
   #lost(dt) {
     this.phaseT = Math.min(1, this.phaseT + dt / tuning.flight.lostSeconds);
     this.heading = unitQuaternion(spun(this.heading, [0.5 * dt, 0.2 * dt, 0.8 * dt, 1]));
-    if (!conditions(this.bodies, this.at).touching) this.at = plus(this.at, this.velocity, dt);
+    if (!(this.beside ? conditionsNear(this.beside, this.at) : conditions(this.bodies, this.at)).touching && !this.crossing) this.at = plus(this.at, this.velocity, dt);
     if (this.phaseT < 1) return;
     this.visit = Math.floor(this.dice.roll() * 1e9);
     this.#enter(this.systems.get(HOME), [0.39, 0.02, -0.92], 0);
@@ -192,8 +325,8 @@ export class Flight {
   }
 
   /** Keeps `aiming` up to date with the stick, and returns the degrees off the target, or null without one. */
-  #aim(steer) {
-    const off = this.offTarget, a = this.aiming;
+  #aim(steer, goal) {
+    const off = goal && angle(turned(AHEAD, this.heading), goal) * DEG, a = this.aiming;
     if (off === null) { this.aiming = { ...IDLE }; return null; }
     if (Math.max(...steer.map(Math.abs)) < 0.125) { a.from = a.nearest = null; return off; } // `away` stays as the hand left it
     a.from ??= off;
@@ -205,7 +338,7 @@ export class Flight {
 
   /** Real flare stars flare hours apart; here, less than a minute. Every flare is warned of, and every warning is kept. */
   #flares(dt) {
-    if (!this.bodies[0].facts.flares) return;
+    if (!this.bodies[0].facts.flares || this.beside) return;
     const t = tuning.flight, before = this.nextFlare;
     this.nextFlare -= dt;
     const after = -this.nextFlare, warned = t.flareWarningSeconds;
@@ -224,6 +357,8 @@ export class Flight {
   }
 
   #leave(phase, to, seconds, rough) {
+    this.#toStar();
+    this.crossing = this.dropTo = null;
     this.phase = phase;
     this.phaseT = 0;
     this.flare = 0;
@@ -271,6 +406,8 @@ export class Flight {
     this.phaseT = 0;
     this.trip = null;
     this.system = system;
+    this.crossing = this.beside = this.dropTo = this.pass = null;
+    this.worlds = gatherWorlds(system, this.day, new Dice(this.seed));
     this.bodies = trip?.bodies ?? placeBodies(system, this.dice);
     this.at = trip?.arriveAt ?? times(way, -t.homeDistance);
     if (system.id === HOME) this.#park();
@@ -302,7 +439,7 @@ export class Flight {
   /** Everything needed to carry on from here, as plain data. The ship saves itself. */
   save() {
     const where = (list) => list?.map((b) => b.at) ?? null, t = this.trip;
-    return structuredClone({ version: 2, seed: this.seed, dice: this.dice.state, left: this.#left, time: this.#time, phase: this.phase, phaseT: this.phaseT,
+    return structuredClone({ version: 2, day: this.day, crossing: this.crossing, beside: this.beside?.id ?? null, dropTo: this.dropTo?.id ?? null, pass: this.pass && { ...this.pass, height: Math.min(this.pass.height, 1e9) }, seed: this.seed, dice: this.dice.state, left: this.#left, time: this.#time, phase: this.phase, phaseT: this.phaseT,
       system: this.system.id, target: this.target?.id ?? null, bodies: where(this.bodies), at: this.at, velocity: this.velocity, heading: this.heading, turning: this.turning,
       speed: this.speed, flare: this.flare, nextFlare: this.nextFlare, visit: this.visit, aiming: this.aiming, skim: { ...this.skim, height: Math.min(this.skim.height, 1e9) }, felt: this.felt,
       trip: t && { from: t.from.id, to: t.to.id, way: t.way, leftFrom: t.leftFrom, seconds: t.seconds, rough: t.rough, bodies: where(t.bodies), arriveAt: t.arriveAt ?? null } });
@@ -312,8 +449,8 @@ export class Flight {
    * A flight carrying on from saved data. Throws if it makes no sense, such as a system no longer in the catalogue.
    * Version 1 is from when stars were smaller places and held a ship up: such a ship is left going round the star it was at, well out.
    */
-  static load(data, { ship, stars }) {
-    const flight = new Flight({ ship, stars, seed: data.seed }), d = structuredClone(data);
+  static load(data, { ship, stars, day = 0 }) {
+    const flight = new Flight({ ship, stars, seed: data.seed, day: data.day ?? day }), d = structuredClone(data);
     const place = (id) => { const system = flight.systems.get(id); if (!system) throw new Error(`Saved at an unknown system: ${id}`); return system; };
     const bodies = (system, list) => list && placeBodies(system, new Dice()).map((b, i) => ({ ...b, at: list[i] }));
     for (const key of ['phase', 'phaseT', 'at', 'velocity', 'heading', 'turning', 'speed', 'flare', 'nextFlare', 'visit']) {
@@ -325,6 +462,10 @@ export class Flight {
     flight.felt = d.felt ?? [0, 0, 0];
     flight.system = place(d.system);
     flight.target = d.target && place(d.target);
+    // Which worlds there are follows from the system and the day. Games saved before there were any are simply not beside one.
+    const world = (id) => { if (!id) return null; const w = flight.worlds.find((x) => x.id === id); if (!w) throw new Error(`Saved beside an unknown world: ${id}`); return w; };
+    flight.worlds = gatherWorlds(flight.system, flight.day, new Dice(flight.seed));
+    Object.assign(flight, { crossing: d.crossing ?? null, beside: world(d.beside), dropTo: world(d.dropTo), pass: d.pass ?? null });
     flight.bodies = bodies(flight.system, d.bodies);
     if (d.trip) { const to = place(d.trip.to); flight.trip = { ...d.trip, from: place(d.trip.from), to, bodies: bodies(to, d.trip.bodies) }; }
     if (!flight.trip !== ['cruise', 'destroyed'].includes(d.phase)) throw new Error('The saved flight is neither here nor under way');
@@ -349,10 +490,12 @@ export class Flight {
    * comes round, [pitch, yaw, roll] in radians a second: nose up, nose right, right side down. `charge` is the drive's, and `aim` the way to the target, a unit vector or null: what strains before the lever is pulled.
    * `course` is the way she is truly going, a unit vector, or null when she is all but still; `depth` and `closing` are those of `skim`. `felt` is what presses on whoever is aboard, in her own
    * frame, [right, up, back] in radii a second squared: engine, brakes and gusts, but not gravity.
+   * `worlds` are the planets, with distances in their own radii; `beside`, the id of the one she is manoeuvring by. `crossing` is 0, or how
+   * hard the crossing drive is running, up to 1. `at` is where she is and `pace` how fast, in whatever lengths she is flying by.
    */
   get view() {
     const { trip } = this;
-    let bodies = this.bodies, at = this.at, origin = this.system.position;
+    let bodies = this.bodies, at = this.fromStar, origin = this.system.position;
     if (trip) {
       const outrun = (t) => 0.02 * Math.expm1(15 * clamp(t)); // reaches some 65,000 radii
       if (trip.bodies) {
@@ -369,10 +512,12 @@ export class Flight {
       const to = plus(b.at, at, -1);
       return { direction: unit(to), distance: size(to) / b.radius, facts: b.facts };
     });
-    return { origin: [...origin], heading: [...this.heading], star, companions, speed: this.speed, flare: this.flare,
+    const worlds = trip?.bodies ? [] : this.worlds.map((w) => { const to = plus(w.at, at, -1), far = size(to); return { id: w.id, name: w.name, direction: times(to, 1 / far), distance: far / w.radius, facts: w.facts, away: unit(times(w.at, -1)) }; });
+    return { worlds, beside: this.beside?.id ?? null, crossing: this.crossing ? Math.max(0.02, this.speed) : 0, at: [...this.at], pace: size(this.velocity), pass: this.pass,
+      origin: [...origin], heading: [...this.heading], star, companions, speed: this.speed, flare: this.flare,
       phase: this.phase, phaseT: this.phaseT, from: trip ? [...trip.from.position] : null, to: trip ? [...trip.to.position] : null, seed: this.visit,
       turning: [...this.turning], charge: this.ship.readings.charge, aim: this.target && !trip ? this.#way(this.target) : null,
-      course: !trip && size(this.velocity) > 0.03 ? unit(this.velocity) : null, depth: this.skim.depth, closing: this.skim.closing, felt: [...this.felt] };
+      course: !trip && size(this.velocity) > 0.03 * (this.crossing ? 0.1 : 1) ? unit(this.velocity) : null, depth: this.skim.depth, closing: this.skim.closing, felt: [...this.felt] };
   }
 }
 

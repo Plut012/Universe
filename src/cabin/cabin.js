@@ -114,6 +114,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     ship.on('creak', ({ stress }) => { kick = Math.min(1, kick + 0.4 + stress * 0.5); }),
     ship.on('hurt', ({ lost }) => { kick = Math.min(1.6, kick + 0.3 + lost * 3); }),
     ship.on('destroyed', () => { kick = 1.6; }),
+    flight.on('crossing', ({ on }) => { kick = Math.max(kick, on ? 0.5 : 0.9); }),
     flight.on('arrived', ({ system }) => { if (system.id !== 'sun') log.push({ name: system.name, ly: system.ly }); }),
     flight.on('home', ({ towed, destroyed }) => {
       burn(0); // home mends her
@@ -185,7 +186,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       view.at[0] = -g * 0.6 + wander(sense.t * 9, 3, 1) * shake * 0.07;
       view.at[1] = wander(sense.t * 11, 3, 2) * shake * 0.07 - kick * 0.03 * Math.sin(sense.t * 40);
       // Pushed back in the seat as she goes, and thrown forward as she stops.
-      pressed.target = flight.phase === 'jumping' ? 0.9 : Math.min(0.35, ship.controls.throttle * 0.25) - 0.2 * (ship.controls.brake ?? 0);
+      pressed.target = flight.phase === 'jumping' ? 0.9 : flight.crossing ? clamp(0.1 - 0.9 * flight.felt[2], -0.6, 0.6) : Math.min(0.35, ship.controls.throttle * 0.25) - 0.2 * (ship.controls.brake ?? 0);
       view.at[2] = -0.5 * side + pressed.value * k;
       return view;
     },
@@ -198,7 +199,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       power += (fed * gutter - power) * Math.min(1, dt * 12);
       s.power = power;
       s.pulse = 0.5 + 0.5 * Math.sin(t * 8.5);
-      shakeNow = r.shake + kick * 0.5 + (ship.controls.charge ? 0.22 * r.charge ** 3 : 0); // she strains before she goes
+      shakeNow = r.shake + kick * 0.5 + (ship.controls.charge ? 0.22 * r.charge ** 3 : 0) + (flight.crossing ? 0.03 + 0.12 * flight.speed ** 2 : 0); // she strains before she goes
       kick = Math.max(0, kick - dt * 2.2);
       const tremor = (s.calm ? 0.3 : 1) * tuning.cabin.needleTremble * (r.shake + kick * 0.6);
       s.tremble = (i) => tremor * wander(t * 27, 11, i);

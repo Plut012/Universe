@@ -1,7 +1,8 @@
 // Pilots who fly the real controls and see only what a player sees: the needles, the star and the horizon.
-import { Flight } from '../src/world/flight.js';
+import { Flight, worth } from '../src/world/flight.js';
 import { bands, cross, dot, plus, size, times, turned, unit } from '../src/world/near-star.js';
 import { Ship } from '../src/ship/ship.js';
+import { tuning } from '../src/tuning.js';
 
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 const TICK = 1 / 30, RAD = Math.PI / 180;
@@ -153,4 +154,67 @@ export function obey(flight, guide, { late = 0.5, off = 12, limit = 400, done = 
     if (text.includes('gently')) { c.pitch *= 0.5; c.yaw *= 0.5; }
   }, limit);
   return { said, seconds };
+}
+
+/**
+ * Crosses to a world as a player does: nose on it, wide open, then the throttle eased back so that it stays `hold` seconds
+ * ahead, and lets go of the drive `drop` of its radii out. Returns the seconds taken, or null if she never got there.
+ */
+export function crossTo(flight, id, { hold = 5, drop = 14, limit = 150 } = {}) {
+  const { ship } = flight, world = flight.worlds.find((w) => w.id === id);
+  ship.controls.throttle = 0;
+  const lined = pass(flight, () => dot(turned([0, 0, -1], flight.heading), flight.toWorld(world).direction) > 0.9999, () => steer(flight, flight.toWorld(world).direction), 40);
+  const why = flight.cross(true);
+  if (why) throw new Error(`the crossing drive says ${why}`);
+  const over = () => flight.phase !== 'cruise' || flight.beside;
+  const t = pass(flight, over, () => {
+    const to = flight.toWorld(world);
+    steer(flight, to.direction);
+    if (to.distance < drop) flight.cross(false);
+    ship.controls.throttle = clamp(ship.controls.throttle + (to.seconds > hold ? 0.75 : -0.75) * TICK, 0, 1);
+  }, limit);
+  Object.assign(ship.controls, { yaw: 0, pitch: 0, roll: 0 });
+  return flight.beside?.id === id ? lined + t : null;
+}
+
+/**
+ * One pass of the world she is beside, meaning to go round `height` radii over its clouds with the throttle at `throttle`, on the side away from
+ * the plane of the rings if `clear`. Ends when she is `away` radii up and leaving, or after `limit` seconds.
+ */
+export function flyBy(flight, { height = 0.5, throttle = 0.5, ahead = 1.6, clear = true, away = 4, limit = 90, frames = 9, from = 2, sink = 0.5, watch = () => {} }) {
+  const { ship, beside: { facts } } = flight, log = { destroyed: null, by: [], lowest: 99, share: 0, fastest: 0, ice: 0, peak: 0 };
+  const off = [ship.on('destroyed', (e) => { log.destroyed = e.why; }), ship.on('hurt', (e) => log.by.push(e.by)), flight.on('ringPlane', (e) => { log.ice = Math.max(log.ice, e.thick); })];
+  let low = false, leaving = false, first = null;
+  log.seconds = pass(flight, () => flight.phase !== 'cruise' || (low && leaving && flight.pass.height > away), (t) => {
+    const p = flight.pass, up = unit(flight.at), down = times(up, -1), pace = size(flight.velocity);
+    if (p.height < 2.5) { low = true; first ??= t; }
+    if (low && (p.frames.length >= frames || t - first > limit)) leaving = true;
+    if (p.low) { log.lowest = Math.min(log.lowest, p.height); log.fastest = Math.max(log.fastest, pace); log.share = Math.max(log.share, worth(p)); }
+    log.peak = Math.max(log.peak, ship.readings.core); log.hull = ship.readings.hull;
+    ship.controls.throttle = leaving ? 1 : throttle;
+    // They see the rings as anyone would: if she is about to go through ice, they pull back to the side she is on.
+    const over_ = dot(flight.at, facts.pole), sinking = -dot(flight.velocity, facts.pole) * Math.sign(over_), soon = sinking > 0 ? Math.abs(over_) / sinking : 99;
+    const meets = size(plus(plus(flight.at, flight.velocity, soon), facts.pole, 0)), icy = soon < 3.5 && meets > facts.rings[1].from - 0.04 && meets < facts.rings.at(-1).to + 0.1;
+    if (icy) { ship.controls.throttle = 1; return steer(flight, unit(plus(times(facts.pole, Math.sign(over_)), up, 0.5))); }
+    // Out on whichever side of the rings she is about to be, and well clear of them before anything else.
+    if (leaving) return steer(flight, unit(plus(plus(up, unit(flight.velocity), 0.4), facts.pole, 2.5 * Math.sign(dot(plus(flight.at, flight.velocity, 1.2), facts.pole)))));
+    // Which way round: over the poles keeps out of the rings altogether.
+    let level = plus(flight.velocity, up, -dot(flight.velocity, up));
+    if (clear && !low) { const pole = plus(facts.pole, up, -dot(facts.pole, up)); level = plus(level, pole, 3 * Math.sign(dot(flight.at, facts.pole) || 1) * Math.sign(dot(pole, facts.pole) || 1)); }
+    if (size(level) < 0.05) level = cross(up, facts.pole);
+    // They watch where she is truly going, and put the nose where it will bend that: heavy, so well beforehand.
+    const cruise = Math.min(1.3, throttle * tuning.flight.topSpeed), far = size(flight.at), grip = tuning.flight.thrust / ship.mass;
+    const past = Math.asin(Math.min(1, (1 + height) / far)); // how far off the middle the way past it lies
+    const want = p.height > from ? plus(times(unit(level), Math.sin(past) * cruise), down, Math.cos(past) * cruise)
+      : plus(times(unit(level), cruise), up, height > p.height ? Math.min(0.4, (height - p.height) / ahead) : -Math.min((p.height - height) / ahead * 2, Math.sqrt(sink * (p.height - height)))); // no faster down than she can be stopped
+    const bend = low ? plus(times(plus(want, flight.velocity, -1), 1.6), up, -(pace * pace) / far + tuning.world.gravity / far ** 2) : times(plus(want, flight.velocity, -1), 1.5);
+    const nose = plus(bend, flight.velocity, grip / tuning.flight.topSpeed);
+    steer(flight, unit(nose));
+    const [qx, qy, qz, qw] = flight.heading, below = turned(down, [-qx, -qy, -qz, qw]);
+    ship.controls.roll = clamp(-Math.atan2(below[0], -below[1]), -1, 1) * clamp(6 * (below[0] ** 2 + below[1] ** 2), 0, 1); // the world stays under them, where the glass shows it
+    watch(flight);
+    ship.controls.throttle = clamp(size(nose) / grip, 0.05, 1);
+  }, 160);
+  off.forEach((x) => x());
+  return log;
 }

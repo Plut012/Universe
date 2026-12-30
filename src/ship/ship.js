@@ -142,7 +142,20 @@ export class Ship {
     }
   }
 
-  /** The end of her: `why` is 'heat', 'hull' or 'surface'. Flight hears it. Everything aboard goes dead until refit(). */
+  /** Something hit her and took `share` of a whole hull. `by` says what. */
+  strike(share, by) {
+    const s = this.state;
+    if (s.destroyed || share <= 0) return;
+    s.hull = Math.max(0, s.hull - share);
+    s.shake = Math.min(1, s.shake + 0.3 + share * 2);
+    s.stress = Math.max(s.stress, Math.min(1, share * 2));
+    if (s.hull <= 0) return this.destroy(by);
+    s.hurtFrom = s.hull;
+    this.#read();
+    this.#events.emit('hurt', { lost: share, hull: s.hull, by });
+  }
+
+  /** The end of her: `why` is 'heat', 'hull', 'surface' or 'ice'. Flight hears it. Everything aboard goes dead until refit(). */
   destroy(why) {
     const s = this.state;
     if (s.destroyed) return;

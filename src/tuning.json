@@ -32,6 +32,8 @@
     "flareWarningSeconds": 5, "flareSeconds": 2.5, "flareReach": 0.9,
     "alignedDegrees": 4, "jumpSeconds": 5.6, "towSeconds": 12, "lostSeconds": 4.5
   },
+  "cross": { "slow": 0.1, "fast": 75, "seconds": 0.9, "dropSeconds": 0.35, "swingSeconds": 0.5, "clear": 4 },
+  "world": { "near": 80, "gravity": 0.15, "air": 0.035, "recordFrom": 2.5, "recordRate": 4.5, "ice": 1.6 },
   "space": { "glare": 1, "shimmer": 1, "sparks": 1, "streak": 3.2, "rush": 2.4, "detail": 0.75 },
   "cabin": { "chartLy": 13, "lookDegrees": 58, "domeLight": 1.0, "starShade": 0.46, "shake": 1.0, "needleTremble": 0.05, "seatDegrees": 9, "bankDegrees": 7 }
 }

@@ -15,9 +15,17 @@ Second stretch, from the owner's playtest (`docs/inspiration/notes.md`, 2026-12-
 - [ ] **09 The star's power.** Fuel pouring in, roar, rattle, damage. Depends on: 08. **Parked** until 10 has passed its gate.
 
 Third stretch, from the new vision (2026-12-30):
-- [ ] **10 The Saturn pass.** Planets as things, gears, one close pass. Depends on: 08.
+- [x] **10 The Saturn pass.** Planets as things, a crossing drive, one close pass. Depends on: 08. **Built; its gate is not passed until the owner has flown it ten times** (`./run.sh --showcase`, The Saturn pass).
 - [x] **11 Real planets.** `tools/worlds.py` and `data/worlds.json`; see `docs/worlds.md`. Not read by the game until 10.
 - [ ] **12 Real stars.** Check every star within 20 light-years against current distances: add the missing ones (Teegarden's Star, GJ 3323, brown dwarfs), correct the wrong ones, drop any that are not really near. Same line as the planets: catalogues and code, no typing. It changes the chart, so it needs the jump tests. Depends on: nothing.
+
+**Found while building 10, for its gate and what follows**
+- Gears became one drive: engaged, the throttle picks a speed by ratios, 0.1 to 75 solar radii a second; let go, she stops in about a second beside whatever is near. True distances work: Sun to Saturn is 44 to 70 s, depending on nerve. No squeezing was needed.
+- Beside a world all lengths are in its radii (`flight.beside`), so the handling that was tuned for stars is the same there. `flight.fromStar` is where she is whatever she is beside.
+- Scripted passes, over 30 years of ring tilts: wide (1.5 radii up) fills about 10 in a hundred of the film and is never lost; low 23, lost about one time in ten; bold 40, lost about half the time, nearly always to the rings. Nobody human has flown it. If the rings kill too readily, the number is `world.ice`, and it is touchy: making one crossing of the B ring certain death, instead of 1% of a hull left, took low passes from 3 lost in 40 to 17; for how much height matters, `world.recordFrom`. Flown level and low, Saturn's edge is in the glass about 40% of the time, as at Sirius: the nose has to dip to see it.
+- To add a world: its shape in `src/world/world-facts.js`, its paints in `src/space/planet.js`. The painter's bands are Saturn's own; a rocky world needs another. Earth is not there yet, and Saturn's globe turns too slowly to see, so it is still.
+- The way back to the Sun is F again, or a jump to a star. H does nothing while still in the solar system.
+- Old saves load, and find Saturn there.
 
 **Found while building 07, for 08 and 09**
 - Going round a star the nose sits 5° to 15° over its edge, so the star is at the very bottom of today's glass or just under it: at Sirius its edge shows for about a tenth of a skim, at Barnard's Star for most of it. Window below the nose is worth more than window above.

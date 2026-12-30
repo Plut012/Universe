@@ -22,6 +22,15 @@ TIMEOUT = 180
 
 # (what goes wrong, file, text, replacement, words from the test that must fail)
 SABOTAGE = [
+    ("Saturn in the wrong place", "src/world/worlds.js", "w = (periapsis - node) * RAD", "w = periapsis * RAD", "Saturn is where"),
+    ("the crossing drive slows for a planet", "src/world/flight.js", "    const from = this.at;\n    this.velocity = times(way, next);", "    const from = this.at;\n    this.velocity = times(way, this.worlds.some((w) => size(plus(w.at, from, -1)) < 40) ? Math.min(next, 5) : next);", "Nothing slows her for"),
+    ("one step jumps clean over a planet", "src/world/flight.js", "return size(plus(to, way, -along)); };", "return size(plus(at, this.at, -1)); };", "Nothing slows her for"),
+    ("the crossing drive starts anywhere", "src/world/flight.js", "return 'deep';", "void 0;", "crossing drive will not start"),
+    ("rings are only a picture", "src/world/flight.js", "ship.strike(1.1", "void (1.1", "Passes:"),
+    ("a slant through the ice is no worse", "src/world/worlds.js", "Math.max(0.12, Math.abs(q - p) / (size(step) || 1))", "1", "Rings:"),
+    ("height does not matter to the film", "src/world/flight.js", "pass.taking = under ? near *", "pass.taking = under ? 0.6 *", "The film:"),
+    ("the film forgets in a saved game", "src/world/flight.js", "pass: d.pass ?? null });", "pass: null });", "The same hands"),
+    ("the crossing switch sticks", "src/cabin/forward.js", "const over = flight.crossing === 'on' ? 1 : 0;", "const over = crossing.state;", "In the cabin: F"),
     ("mirror the sky", "src/sky/coords.js", "Math.sin(dec * RAD), -c *", "Math.sin(dec * RAD), c *", "East is left"),
     ("mirror only the drawing", "src/sky/sky.js", "(to / ly), 1.);\n  vec3 past", "(to / ly * vec3(1., 1., -1.)), 1.);\n  vec3 past", "Orion"),
     ("mirror the Milky Way", "src/sky/sky.js", "textureCube(uCloud, d)", "textureCube(uCloud, vec3(-d.x, d.yz))", "Milky Way"),

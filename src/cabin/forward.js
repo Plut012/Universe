@@ -5,6 +5,8 @@
 //                    is what it takes to get home from here.
 //   HEAT             thick needle: inside her, which is what kills. Thin: her skin, which gets there first.
 //   HULL             what is left of it.
+//   The crossing switch, by the throttle: up, and the throttle runs the drive that goes between planets. Its lamp is
+//                    amber while it runs, and flashes red if it will not.
 //   The lamps        amber: watch it. Red, beating: now.
 //   The drive        three small lamps come on as she has somewhere to go, points at it, and is charged;
 //                    then the red knob glows. Pulled too soon, the one that is missing flashes red.
@@ -70,12 +72,13 @@ export function buildForward(env) {
   const dashLight = look.lamp(look.group({ on: desk, at: [0, 0.1, 1.3] }), C.amber, 5.4);
 
   // --- Left hand: the throttle, a T-handle in a slot ----------------------------------------------------------
-  const TX = -4.4, RUN = 0.94;
-  const quadrant = plate(look, desk, { w: 1.1, h: PH, at: [TX, 0, 0], colour: C.cream, seed: 11, worn: 0.15, density: 220, art: (pen, w, h) => {
-    for (let i = 0; i <= 4; i++) for (const x of [0.2, w - 0.2]) pen.line([[x - 0.06, h / 2 + RUN / 2 - (i / 4) * RUN], [x + 0.06, h / 2 + RUN / 2 - (i / 4) * RUN]], 0.016, C.ink);
+  const TX = -4.36, RUN = 0.94;
+  const SX = -0.2; // the slot sits to the left of its plate, and the crossing switch to the right
+  const quadrant = plate(look, desk, { w: 1.5, h: PH, at: [TX, 0, 0], colour: C.cream, seed: 11, worn: 0.15, density: 220, art: (pen, w, h) => {
+    for (let i = 0; i <= 4; i++) for (const x of [w / 2 + SX - 0.35, w / 2 + SX + 0.35]) pen.line([[x - 0.06, h / 2 + RUN / 2 - (i / 4) * RUN], [x + 0.06, h / 2 + RUN / 2 - (i / 4) * RUN]], 0.016, C.ink);
   } });
-  look.mesh(S.cut(holed(S.roundedRect(0.3, RUN + 0.26, 0.1), S.roundedHole(0.12, RUN + 0.08, 0.05)), 0.06, 0.02), P.soot, { on: quadrant, at: [0, 0, top] });
-  const throat = look.group({ on: quadrant, at: [0, 0.05, 0] }), handle = look.group({ on: throat, at: [0, -RUN / 2, top] }), head = look.group({ on: handle, at: [0, 0, 0.42] });
+  look.mesh(S.cut(holed(S.roundedRect(0.3, RUN + 0.26, 0.1), S.roundedHole(0.12, RUN + 0.08, 0.05)), 0.06, 0.02), P.soot, { on: quadrant, at: [SX, 0, top] });
+  const throat = look.group({ on: quadrant, at: [SX, 0.05, 0] }), handle = look.group({ on: throat, at: [0, -RUN / 2, top] }), head = look.group({ on: handle, at: [0, 0, 0.42] });
   const reach = new THREE.Mesh(new THREE.BoxGeometry(0.8, RUN + 0.36, 0.1)); // all of the slot can be pressed, and a little to either side
   reach.visible = false; reach.position.set(0, 0, top + 0.05);
   throat.add(reach);
@@ -83,6 +86,12 @@ export function buildForward(env) {
   look.mesh(S.slab(0.62, 0.22, 0.2, 0.09, 0.05), P.soot, { on: handle, at: [0, 0, 0.32] });
   const throttle = hands.add(new Slide({ name: 'Throttle', body: handle, hit: throat, grip: handle, head, value: ship.controls.throttle, weight: 1.4,
     pose: (v) => { handle.position.y = -RUN / 2 + v * RUN; }, onMove: (v) => { ship.controls.throttle = v; } }));
+
+  const crossLamp = { level: 0, paint: jewel(look, P, quadrant, { at: [0.5, 0.34, top], size: 0.075, dark: '#5a3418' }) };
+  let refused = 0;
+  /** Works the crossing drive. The switch only shows what the drive is doing. */
+  const cross = (on) => { const why = flight.cross(on); if (why) refused = 1.2; return why; };
+  const crossing = toggle(look, P, hands, quadrant, { at: [0.5, -0.24, top], name: 'Crossing drive', start: flight.crossing === 'on' ? 1 : 0, words: ['off', 'on'], size: 0.62, onThrow: (on) => { cross(!!on); } });
 
   // --- Right hand: the drive. A switch to charge it, a glass that fills, three lamps, and the lever. -----------
   const DX = 4.25, drive = plate(look, desk, { w: 1.7, h: PH, at: [DX, 0, 0], colour: C.cream, seed: 9, worn: 0.15, density: 220 });
@@ -117,7 +126,7 @@ export function buildForward(env) {
     onRefuse: () => { if (flight.phase === 'cruise') refuse(flight.pullLever()); },
     onThrow: (to) => { if (to === 1 && flight.phase === 'cruise') { const why = flight.pullLever(); if (why) refuse(why); } } }));
 
-  const parts = { lever, throttle, charge };
+  const parts = { lever, throttle, charge, crossing };
   const lampTo = (lamp, dt, want, colour) => {
     lamp.level += (want - lamp.level) * (1 - Math.exp(-dt / (want > lamp.level ? 0.07 : 0.3)));
     lamp.paint.uniforms.uGlow.value = Math.min(1, lamp.level) * 0.95;
@@ -131,7 +140,7 @@ export function buildForward(env) {
     home: () => refuse(flight.goHome()),
     /** What the instruments are showing, for tools and tests. */
     read: () => ({ skin: heat.needles[0].spring.value, core: heat.needles[1].spring.value, fuel: level.value, hull: hull.needles[0].spring.value,
-      lamps: Object.fromEntries(warn.map((l) => [l.name, l.level])), locks: locks.map((l) => l.level), refused: flash.map((f) => f > 0),
+      lamps: Object.fromEntries(warn.map((l) => [l.name, l.level])), locks: locks.map((l) => l.level), refused: flash.map((f) => f > 0), crossing: { state: crossing.state, lamp: crossLamp.level, refused: refused > 0 },
       lit: heat.face.uniforms.uFlat.value, lever: lever.state, homeBug: bugAt.value }),
     update(dt, s) {
       sense = s;
@@ -179,6 +188,11 @@ export function buildForward(env) {
       // a ship flown by something else moves its own handles.
       throttle.follow(ship.controls.throttle);
       if (!charge.held && charge.state !== (ship.controls.charge ? 1 : 0)) { charge.state = ship.controls.charge ? 1 : 0; charge.spring.target = charge.state; moving = true; }
+      const over = flight.crossing === 'on' ? 1 : 0;
+      if (!crossing.held && crossing.state !== over) { crossing.state = over; crossing.spring.target = over; moving = true; }
+      refused = Math.max(0, refused - dt);
+      const no = refused > 0 && Math.sin(refused * 22) > -0.2;
+      lampTo(crossLamp, dt, no ? 1 : refused > 0 ? 0 : flight.crossing ? 0.9 * s.power : 0, refused > 0 ? RED : C.amber);
       const want = flight.phase === 'jumping' ? 1 : 0; // forward only while she is actually going
       if (!lever.held && lever.state !== want) { lever.state = want; lever.spring.target = want; moving = true; }
       return moving;

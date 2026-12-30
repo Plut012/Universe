@@ -18,7 +18,7 @@ const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
 const STEER = { ArrowLeft: ['x', -1], ArrowRight: ['x', 1], a: ['x', -1], d: ['x', 1], ArrowUp: ['y', -1], ArrowDown: ['y', 1], q: ['z', -1], e: ['z', 1] };
 const THROTTLE = { w: 1, s: -1 }, WAYS = { 1: 'left', 2: 'forward', 3: 'right' };
 /** What the keys do, for the page's list of them. */
-export const KEYS = [['Mouse', 'the stick: pull back and the nose comes up'], ['Q, E', 'tilt left, right'], ['A, D', 'turn left, right'], ['Arrow keys', 'the stick, without a mouse'], ['W, S', 'throttle up, down'], ['S, held', 'brakes, once the throttle is shut'], ['Wheel', 'throttle, and a touch of brake below shut'], ['0', 'throttle shut'],
+export const KEYS = [['Mouse', 'the stick: pull back and the nose comes up'], ['Q, E', 'tilt left, right'], ['A, D', 'turn left, right'], ['Arrow keys', 'the stick, without a mouse'], ['W, S', 'throttle up, down'], ['S, held', 'brakes, once the throttle is shut'], ['Wheel', 'throttle, and a touch of brake below shut'], ['0', 'throttle shut'], ['F', 'the crossing drive, for flying to a planet: on, and off beside it'],
   ['Right button', 'hold to look round'], ['1, 2, 3', 'look left, forward, right: tap to stay, hold to glance'], ['T', 'the tablet: raise it, move the mouse to a lit star, click (or arrow keys and Enter)'], ['C', 'charge the drive'], ['Space', 'pull the lever'], ['H', 'home'], ['Z, X', 'cooling, stabiliser'], ['M', 'sound'], ['P', 'pause, and go on'], ['Esc', 'let go of the mouse, and pause']];
 /** What a player may set, and how it starts. */
 export const HABITS = { sound: true, flipMouse: false, flipKeys: false, mouseRolls: false };
@@ -152,7 +152,7 @@ export class Pilot {
     }
     if (!down || e.repeat) { if (k === ' ') this.#taken(e); return; }
     const press = { ' ': () => parts.lever.press(), c: () => parts.charge.press(), h: () => this.cabin.home(), t: () => { for (const a of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) this.down.delete(a); tablet?.toggle(); },
-      0: () => this.nudge(-1), z: () => parts.cooling.press(), x: () => parts.stabiliser.press(), m: () => this.onSound() }[k];
+      f: () => parts.crossing.press(), 0: () => this.nudge(-1), z: () => parts.cooling.press(), x: () => parts.stabiliser.press(), m: () => this.onSound() }[k];
     if (press) { press(); this.#taken(e); }
   }
   #taken(e) { e.preventDefault(); e.stopPropagation(); }

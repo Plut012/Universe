@@ -1,6 +1,7 @@
 // The game: one ship, one flight, the real sky outside and the cabin round you.
 import { Stage } from './stage.js';
 import { loadCatalogue } from './sky/catalogue.js';
+import { dayNow } from './sky/coords.js';
 import { loadFonts } from './look/print.js';
 import { makeCabin } from './cabin/cabin.js';
 import { seatView } from './cabin/seat.js';
@@ -21,13 +22,13 @@ const HOME_PORT = { name: 'Sun', ly: 0, note: 'home port' };
 export function begin(stars, saved, seed) {
   const touch = matchMedia('(pointer: coarse)').matches;
   if (saved) try {
-    const ship = Ship.load(saved.ship), flight = Flight.load(saved.flight, { ship, stars });
+    const ship = Ship.load(saved.ship), flight = Flight.load(saved.flight, { ship, stars, day: dayNow() });
     if (![...flight.at, ...flight.heading, ship.readings.fuel, ship.readings.core].every(Number.isFinite)) throw new Error('not numbers');
     return { ship, flight, log: saved.log, guide: new Guide({ ship, flight, touch, state: saved.guide }), resumed: true };
   } catch (error) { console.warn(`The saved game could not be read, so this is a new one: ${error.message}`); }
   const ship = new Ship({ seed });
   ship.controls.cooling = true; // left on by whoever parked her, as anyone would
-  const flight = new Flight({ ship, stars, seed });
+  const flight = new Flight({ ship, stars, seed, day: dayNow() }); // the planets are where they are today
   return { ship, flight, log: [{ ...HOME_PORT }], guide: new Guide({ ship, flight, touch }), resumed: false };
 }
 

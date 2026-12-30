@@ -6,7 +6,7 @@
 // Once a thing has been done it is not offered again, unless she seems stuck. Being destroyed is being stuck.
 
 import { tuning } from './tuning.js';
-import { bands } from './world/near-star.js';
+import { bands, dot, turned } from './world/near-star.js';
 
 const BREAKING = 'SHE IS BREAKING';
 /** The hints that say something is wrong. */
@@ -20,6 +20,7 @@ const AFTER = {
   pick: ['turn', 'charge', 'hold', 'pull'], turn: ['charge', 'hold', 'pull'], charge: ['hold', 'pull'], hold: ['pull', 'jump'], pull: ['jump'], home: ['turn', 'charge', 'hold', 'pull', 'jump'],
   jump: ['approach', 'skim', 'pick', 'home', 'cool', 'out'], approach: ['skim'], skim: ['full', 'hot', 'out', 'cool', 'home', 'pick'], ease: ['skim', 'full', 'hot', 'out', 'cool', 'home'],
   leave: ['out', 'cool', 'home', 'approach', 'pick'], flare: ['out', 'cool', 'home', 'approach', 'skim', 'pick'], full: ['out', 'cool', 'home', 'pick'], hot: ['out', 'cool', 'home', 'pick'],
+  ahead: ['cross'], cross: ['slip'], slip: ['away'], away: ['cross'],
   out: ['cool', 'home', 'approach', 'pick'], cool: ['approach', 'home', 'pick'],
 };
 /** What a lost ship has plainly not learnt. */
@@ -48,6 +49,7 @@ export class Guide {
         if (towed) delete this.state.done.approach;
         this.state.towed = towed;
       }),
+      flight.on('passed', () => { this.took = true; }), flight.on('crossing', () => { this.took = false; }),
       flight.on('flareWarning', () => { this.state.struck = false; }),
       flight.on('flare', () => { this.state.struck = true; }),
     ];
@@ -87,7 +89,7 @@ export class Guide {
   #how(hand, key) { return this.touch ? hand : key; }
 
   #next() {
-    const { ship, flight, state } = this, r = ship.readings, w = ship.warnings, { skim, target } = flight, home = flight.system.id === 'sun';
+    const { ship, flight, state } = this, r = ship.readings, w = ship.warnings, { skim, target, pass, beside } = flight, home = flight.system.id === 'sun';
     if (flight.phase === 'towed') return ['tow', 'OUT OF FUEL', 'A tow has her. Slow, but it is home.'];
     if (flight.phase === 'jumping') {
       const { from, to } = flight.trip, ly = to.id === 'sun' ? from.ly : Math.hypot(...to.position.map((v, i) => v - from.position[i]));
@@ -95,6 +97,19 @@ export class Guide {
     }
     if (flight.phase === 'destroyed') return ['lost', 'LOST', 'The star has her.'];
     if (state.lost > 0) return ['lost', 'HOME, AND WHOLE', 'That star had her. The trip is gone from the log.'];
+
+    const f = (hand) => this.#how(hand, 'F');
+    if (flight.crossing) {
+      if (target) return ['cross', 'CROSSING', `${f('The switch by the throttle')} lets go of the drive.`];
+      const { name } = flight.heeded;
+      return ['cross', `CROSSING TO ${name.toUpperCase()}`, `Ease the throttle to keep its hoop open. As it shuts, ${this.#how('the switch by the throttle', 'F')} to stop.`];
+    }
+    if (beside && !target) {
+      const { name } = beside, near = pass?.height ?? Infinity;
+      if (pass?.depth > 0.6 || (pass?.depth > 0 && r.stress > tuning.ship.hurtAt)) return ['leave', 'TOO LOW', 'Nose up, engine on.', 'throttle', true];
+      if (this.took && near > 3) return ['away', 'RECORDED', `Round again, or ${f('the switch by the throttle')} to cross on.`];
+      return ['slip', `PASS CLOSE TO ${name.toUpperCase()}`, near < 2.5 ? 'Low and steady records best. Keep out of the rings.' : 'Aim past its edge, not at it. Throttle about half.'];
+    }
 
     // Where she is about to be counts for more than where she is: nothing stops her in a moment.
     const { top, kill } = bands(flight.system.facts), soon = skim.depth + Math.max(0, skim.closing) / (top - kill);
@@ -125,6 +140,8 @@ export class Guide {
       return ['skim', 'TAKING FUEL', weak ? 'Farther off the edge: her hull is weak.' : 'Nearer the edge is faster. Too low kills.'];
     }
     const chart = this.raised ? `Lit stars are in reach. ${this.#how('Press one.', 'Move the mouse to one and click.')}` : this.#how('Press here for the chart.', 'T raises the chart.');
+    const ahead = home && !flight.crossing ? flight.heeded : null;
+    if (ahead && dot(turned([0, 0, -1], flight.heading), flight.toWorld(ahead).direction) > 0.997 && skim.height > tuning.cross.clear) return ['ahead', `${ahead.name.toUpperCase()} IS AHEAD`, `${f('The switch by the throttle')} crosses to it.`];
     if (home && enough) return ['pick', state.trips ? 'WHERE NEXT?' : 'PICK A STAR', chart, 'tablet'];
     // Heat first: going down hot only means being told to get out again. And heat still in the frame has yet to reach the core.
     const dry = !enough || (!state.skimmed && r.fuel < 0.9), bar = dry ? (state.cooling ? 0.36 : 0.5) : state.onward ? 0.65 : 0.5; // once it has said she may go home, it stands by that

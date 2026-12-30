@@ -54,6 +54,7 @@ export class ShipSound {
     for (const k of ['charge', 'crossing', 'cooling', 'stabiliser', 'lever', 'sound']) if (p[k]) at[k] = p[k].state;
     if (p.tablet) at.tablet = p.tablet.tablet.up ? 1 : 0;
     at.target = this.flight.target?.id ?? '';
+    at.feed = this.ship.controls.feed;
     return at;
   }
 
@@ -69,7 +70,7 @@ export class ShipSound {
     const now = this.#positions();
     for (const k of Object.keys(now)) {
       if (now[k] === this.was[k]) continue;
-      if (k === 'lever') this.sound.hit({ pitch: 92, fall: 0.5, decay: 0.24, loud: 0.42, noise: 0.35, cut: 420 });
+      if (k === 'lever' || k === 'feed') this.sound.hit({ pitch: 92, fall: 0.5, decay: 0.24, loud: 0.42, noise: 0.35, cut: 420 });
       else if (k !== 'target' || now[k]) this.#relay();
     }
     this.was = now;

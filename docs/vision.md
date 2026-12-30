@@ -40,6 +40,8 @@ A complete space exploration sim in our real universe. That is the core requirem
 - **The dash** is the ship: the few gauges that keep you alive.
 - **The tablet** is everything else: chart, findings, jobs, port. One device, one page at a time.
 
+Looking aside: **left is engineering** (where the power goes, and what she is made of) and **right is survey** (what she has found, and would lose). Each is a wide window over one working station. Whatever is in the cabin is real or it is not there; no part of it waits for a feature.
+
 A new feature may add one page to the tablet and one instrument to the cabin. If it needs more, simplify it. No teaching text in the cockpit; hints live on the tablet.
 
 ## Progression

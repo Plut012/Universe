@@ -10,6 +10,7 @@
 //     HEIGHT   over whatever is nearest, in its radii, on a scale that opens out low down. Thin needle: where she
 //              will be in three seconds. The amber mark is where its gas begins and the red one where it kills.
 //     HEAT     thick needle: inside her, which is what kills. Thin: her skin, which gets there first.
+//     POWER    how much there is. Its card is named for what the spare of it goes to: ENGINE, COOL or FILM (src/cabin/left.js).
 //     FUEL     the brass mark is what it takes to get home.
 //   Above    the caution lights. Dark when there is nothing to say. Amber: watch it. Red, beating: now.
 //   Right    the jump drive: a switch to charge it, a glass that fills, three lights that come on as she has
@@ -20,6 +21,7 @@ import * as S from '../look/shapes.js';
 import { Lever } from '../controls/lever.js';
 import { Slide } from '../controls/slide.js';
 import { Needle } from '../controls/readouts.js';
+import { FEEDS } from '../ship/ship.js';
 import { tuning } from '../tuning.js';
 import { C, LABEL, Legend, NUM, SWEEP, dial, dialFace, holed, jewel, metal, plate, toggle } from './kit.js';
 import { DASH } from './shell.js';
@@ -52,7 +54,9 @@ export function buildForward(env) {
   const heat = instrument(X.heat, SMALL, 'HEAT', { zones: [[t.heatWatch, t.heatBad, WATCH], [t.heatBad, 1, BAD]] }, [{ length: 0.62, width: 0.03, colour: '#ff9a3c', tip: '#ff9a3c', speed: 12 }, { speed: 8 }]);
   const hull = instrument(X.hull, SMALL, 'HULL', { zones: [[0, 0.3, BAD], [0.3, 0.6, WATCH]] });
   const fuel = instrument(X.fuel, SMALL, 'FUEL', { zones: [[0, 0.06, BAD]], ends: ['E', 'F'] }, [{ speed: 11 }]);
-  const power = instrument(X.power, SMALL, 'POWER', { zones: [[0, 0.38, BAD], [0.38, 0.6, WATCH]] });
+  // The power dial's card is named for what the spare power goes to, so that it can be told without looking left.
+  const powerZones = [[0, 0.38, BAD], [0.38, 0.6, WATCH]], power = instrument(X.power, SMALL, 'ENGINE', { zones: powerZones });
+  const feedCards = [null, 'COOL', 'FILM'].map((label) => label && look.mesh(S.discFace(SMALL + 0.004), look.paint('#ffffff', { print: dialFace(SMALL, { label, zones: powerZones }) }), { on: power.group, at: [0, 0, 0.056], cast: false }));
 
   // Speed, with a second card for crossing. Full scale is a fifth over the engine's best.
   const SPAN = 1.2, thin = { length: 0.7, width: 0.022, colour: '#ff9a3c', tip: '#ff9a3c', speed: 11 };
@@ -220,6 +224,7 @@ export function buildForward(env) {
       ballPaint.uniforms.uFlat.value += ((down ? 0.25 + 0.45 * s.power : 0) - ballPaint.uniforms.uFlat.value) * Math.min(1, dt * 5);
       ballPaint.uniforms.uColour.value.setScalar(down ? 1 : 0.45);
       for (const d of dials) d.power(s.power);
+      feedCards.forEach((card, i) => { if (card) { card.visible = ship.controls.feed === FEEDS[i]; card.material.uniforms.uFlat.value = 0.25 + 0.7 * s.power; } });
       crossFace.uniforms.uFlat.value = 0.25 + 0.7 * s.power;
 
       flash.forEach((f, i) => { flash[i] = Math.max(0, f - dt); });

@@ -123,6 +123,13 @@ export async function saturnTests({ test, ok, near, stars, stage, run }) {
     ok(!lost.pass.frames.length && lost.beside.id === 'earth' && lost.port, 'destroyed, she wakes at Earth with nothing');
   });
 
+  await test('Fed, the film is better for the same pass, and the price is the engine', () => {
+    const fly = (feed) => { const flown = Array.from({ length: 12 }, (_, i) => { const flight = new Flight({ ship: new Ship({ seed: i }), stars, seed: i, day: DAY + i * 540 }); crossTo(flight, 'saturn'); flight.ship.controls.feed = feed; return flyBy(flight, { height: 0.3, throttle: 0.5 }); }).filter((l) => !l.destroyed); return flown.reduce((a, l) => a + l.share, 0) / flown.length; };
+    const engine = fly('engine'), film = fly('film'), cooling = fly('cooling');
+    ok(film > 1.25 * engine && film < 2 * engine && cooling < 1.15 * engine, `${f(engine)} with the engine fed, ${f(film)} the film, ${f(cooling)} the pumps`);
+    return `${f(engine * 100, 0)}, ${f(film * 100, 0)} and ${f(cooling * 100, 0)} in a hundred, feeding the engine, the film and the pumps`;
+  });
+
   await test('The same hands give the same pass, and one put away in the middle goes on exactly as it was', () => {
     const end = (flight) => JSON.stringify([flight.at, flight.velocity, flight.pass, flight.ship.readings]);
     const a = there(5), b = there(5); flyBy(a, { height: 0.3 }); flyBy(b, { height: 0.3 });

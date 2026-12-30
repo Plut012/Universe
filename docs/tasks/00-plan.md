@@ -35,12 +35,20 @@ Third stretch, from the new vision (2026-12-30):
 - Events: `port` every time she settles, `home` only when she has been away. `ship.mend` fills and mends; `refit` is only for a new hull.
 - In software rendering a frame low over any of them costs what the Sirius dive does (290 to 320 ms, against 302). Not measured on a real graphics card.
 
+- [x] **15 The side views.** Left is engineering, right is survey, each a wide window over one working station; nothing in them stands for something that is not there. Depends on: 13, 14.
+
+**Found while building 15**
+- The spare power (`FEEDS` in `src/ship/ship.js`): an unfed engine has 55% of its push. FILM fed is worth about 1.4 times the film, for slightly more ships lost on a bold pass of Saturn (11 of 24 against 9). COOL fed, a good pilot leaves Sirius with 81% of the hull instead of 29%, five seconds later and with a little less fuel; at Barnard's Star the weak engine cannot hold her in the gas and the tank stays half empty. ENGINE is exactly how she flew before. The numbers: `ship.unfedEngine`, `ship.fedCooling`, `world.fedFilm`.
+- The film's pictures are taken through `renderThrough` from where she is, straight down, at most five a second. They are not in a saved game; the frames' worth is.
+- For selling: `ledger.ashore` is what there is to sell, and the book's right-hand page is where a price would go.
+- For parts: the four bays on the left wall already show a part when `ship.parts` has it. Nothing gives one yet.
+- For another ship: panes are `SIDE_PANES` in `src/cabin/shell.js`, the rack is `CANS` in `src/cabin/right.js`, the mug and cactus are this ship's own.
+
 **Found while building 13, for the playtest**
 - The question to settle by feel: should the stick stay (now) or spring back (menu)? Full turn, then hands off: staying, a click stops her within 12°; springing back, she runs on 22° in 1.5 s. Before, it was 57° in 4.5 s.
 - `flight.sideGrip` bends her course after her nose near planets: 4 s for a right angle, not 10, and she loses less speed than before. It is off on the fall to a star, which is as it was. Whether stars should have it too is a question for whoever flies.
 - Low and level, Saturn's edge is in the glass only about a quarter of the time. The ball and HEIGHT are there for that. If it is not enough, the next thing to try is letting her roll by herself until what is below is underneath.
 - Dials come from `dial` in `src/cabin/kit.js` and caution lights from the list `LIGHTS` in `src/cabin/forward.js`: a new one is a name there and one line saying when. A second ship wants the panel's layout as data; it is one table, `X`, already.
-- The right bay is still a desk with mostly empty places. It waits for photographs, jobs and selling.
 
 **Found while building 10, for its gate and what follows**
 - Gears became one drive: engaged, the throttle picks a speed by ratios, 0.1 to 75 solar radii a second; let go, she stops in about a second beside whatever is near. True distances work: Sun to Saturn is 44 to 70 s, depending on nerve. No squeezing was needed.

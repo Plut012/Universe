@@ -39,8 +39,8 @@ export function glassShows([x, y, z]) {
   });
 }
 
-// A side bay, as built for the left: the window is towards the bow (+x), the wall towards the stern.
-const SIDE_PANES = [[[-0.5, -1.1], [-0.85, 4.5], [2.6, 4.62], [2.75, -1.1]], [[3.4, -1.1], [3.3, 4.64], [6.5, 4.5], [6.85, 2.2], [6.7, -1.1]]];
+// One wide pane to each side. Forward is +x on the left and -x on the right. The right one is the wider: that is the side she looks from.
+const SIDE_PANES = { left: [[[-2.35, -1.1], [-2.5, 4.5], [6.5, 4.5], [6.85, 2.2], [6.7, -1.1]]], right: [[[-6.7, -1.1], [-6.85, 2.2], [-6.5, 4.5], [4.75, 4.5], [4.95, -1.1]]] };
 
 /** A polygon with every edge moved out by `k` (in, if negative), corners kept sharp. */
 function outset(p, k) {
@@ -49,9 +49,9 @@ function outset(p, k) {
   return edges.map((b, i) => { const a = edges[(i + n - 1) % n], t = ((b.x - a.x) * b.dy - (b.y - a.y) * b.dx) / (a.dx * b.dy - a.dy * b.dx); return [a.x + a.dx * t, a.y + a.dy * t]; });
 }
 
-function facet(look, P, on, { from, to, panes = [], rounds = [], rim = 0.3 }) {
+function facet(look, P, on, { from, to, panes = [], rim = 0.3 }) {
   const outer = S.polygon([[from, -7], [to, -7], [to, 8.5], [from, 8.5]]);
-  outer.holes.push(...panes.map((p) => new THREE.Path(p.map(([x, y]) => new THREE.Vector2(x, y)))), ...rounds.map(({ x, y, r }) => S.circleHole(r, x, y)));
+  outer.holes.push(...panes.map((p) => new THREE.Path(p.map(([x, y]) => new THREE.Vector2(x, y)))));
   look.mesh(S.cut(outer, 0.8, 0.16), P.frame, { on, at: [0, 0, -WALL] });
   const bolts = [];
   for (const p of panes) {
@@ -60,18 +60,14 @@ function facet(look, P, on, { from, to, panes = [], rounds = [], rim = 0.3 }) {
     const edge = grow(rim * 0.45);
     edge.forEach(([x, y], i) => { const [nx, ny] = edge[(i + 1) % edge.length], n = Math.round(Math.hypot(nx - x, ny - y) / 1.05); for (let k = 0; k < n; k++) bolts.push([x + ((nx - x) * k) / n, y + ((ny - y) * k) / n, -WALL + 0.94]); });
   }
-  for (const { x, y, r } of rounds) {
-    look.mesh(S.ring(r + 0.36, r - 0.04, 0.2, 0.06, 64), P.brass, { on, at: [x, y, -WALL + 0.8] });
-    for (let i = 0; i < 12; i++) bolts.push([x + Math.cos(i * 0.5236) * (r + 0.17), y + Math.sin(i * 0.5236) * (r + 0.17), -WALL + 1.0]);
-  }
   on.add(S.screws(P.steel, bolts, rim < 0.3 ? 0.055 : 0.08));
 }
 
 export function buildShell({ look, P }) {
   const bays = { left: bay(look, 1), forward: bay(look, 0), right: bay(look, -1) };
   facet(look, P, bays.forward, { from: -EDGE - 0.3, to: EDGE + 0.3, panes: pane(FOOT), rim: 0.13 });
-  facet(look, P, bays.left, { from: -15, to: EDGE + 0.3, panes: SIDE_PANES });
-  facet(look, P, bays.right, { from: -EDGE - 0.3, to: 15, rounds: [{ x: -3.6, y: 1.95, r: 2.05 }] });
+  facet(look, P, bays.left, { from: -15, to: EDGE + 0.3, panes: SIDE_PANES.left });
+  facet(look, P, bays.right, { from: -EDGE - 0.3, to: 15, panes: SIDE_PANES.right });
 
   // Padded dash under the glass, all the way round, with a brass rail along its lip.
   const leather = look.paint('#ffffff', { print: printed(15.2, 3.0, (pen, w, h) => {
@@ -107,14 +103,13 @@ export function buildShell({ look, P }) {
     look.mesh(S.rod([s * 6.99, -1.1, -11.3], [s * 6.97, -0.7, -11.31], 0.2, 16), P.brass);
     look.mesh(S.rod([s * 6.79, 3.3, -11.44], [s * 6.77, 3.7, -11.45], 0.2, 16), P.brass);
   }
-  // Left bay: a rib in front of the mullion. Cables along the brow, as every working ship has.
-  look.mesh(S.rod([3.2, -1.6, -11.4], [2.9, 4.8, -11.7], 0.24, 18), P.frameLight, { on: bays.left });
+  // Cables along the brow, as every working ship has.
   look.mesh(S.bar([[-7.2, 4.55, -10.0], [-5.4, 4.2, -9.9], [-3.4, 4.3, -9.85], [-1.2, 4.0, -9.8], [1.5, 4.25, -9.85], [4.2, 4.1, -9.9], [7.0, 4.5, -10.0]], 0.08, 64), P.soot);
   look.mesh(S.bar([[-7.2, 4.65, -10.05], [-5.0, 4.35, -9.9], [-3.0, 4.4, -9.85], [-1.4, 4.12, -9.8], [-0.4, 4.3, -9.9]], 0.05, 48), P.red);
 
   // Behind and beneath: the rest of the hull, dark. It keeps the sky to the windows.
   const dark = look.paint(C.frameDark, { side: THREE.BackSide });
-  for (const [geometry, how, y] of [[new THREE.CylinderGeometry(15.6, 15.6, 16, 40, 1, true, -2.05, 4.1), dark, 1], [new THREE.CircleGeometry(17, 32).rotateX(-Math.PI / 2), P.frameDark, -4.6], [new THREE.CircleGeometry(17, 32).rotateX(Math.PI / 2), P.frameDark, 6.4]])
+  for (const [geometry, how, y] of [[new THREE.CylinderGeometry(15.6, 15.6, 16, 40, 1, true, -1.72, 3.44), dark, 1], [new THREE.CircleGeometry(17, 32).rotateX(-Math.PI / 2), P.frameDark, -4.6], [new THREE.CircleGeometry(17, 32).rotateX(Math.PI / 2), P.frameDark, 6.4]])
     look.mesh(geometry, how, { at: [0, y, 0], cast: false }).renderOrder = 999; // drawn last: nearly all of it is hidden
   // A locker abaft each bay, so the wall behind is a wall and not a void.
   for (const s of [-1, 1]) {

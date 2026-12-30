@@ -6,6 +6,9 @@
 // Power  a battery on one bus. The bus sags as the battery empties and as more is switched on,
 //        and cooling, stabiliser and drive charge all get weaker with it. A hot core also starves
 //        the generator.
+//        What is spare goes to one thing at a time, and the pilot says which (`controls.feed`): the engine, the cooling pumps,
+//        or the film the recorders use. Fed, a thing works better; an engine that is not fed pushes less. It takes a second or so
+//        to come over, so it is chosen before it is needed.
 // Fuel   the thicker the gas and the faster she goes through it, the more comes in: closer is always more.
 //        Fuel is weight: a full ship answers slowly.
 // Hull   strained by gravity, rough gas, tides and hard turns, and above all by depth: a star's gas crushes. Hot metal
@@ -15,6 +18,9 @@ import { tuning } from '../tuning.js';
 import { Events } from '../world/events.js';
 import { Dice, wander } from '../world/random.js';
 import { PARTS } from './parts.js';
+
+/** What the spare power can go to, in the order the selector has them. */
+export const FEEDS = ['engine', 'cooling', 'film'];
 
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
 const towards = (now, goal, dt, seconds) => goal + (now - goal) * Math.exp(-dt / seconds);
@@ -35,7 +41,7 @@ export const STILL = {
   homeLy: 0, // light-years to home
 };
 
-const NEW = { skin: 0.04, frame: 0.06, core: 0.08, fuel: 1, battery: 1, bus: 1, charge: 0, hull: 1, stress: 0, shake: 0, finGlow: 0, fuelFlow: 0,
+const NEW = { feed: { engine: 1, cooling: 0, film: 0 }, skin: 0.04, frame: 0.06, core: 0.08, fuel: 1, battery: 1, bus: 1, charge: 0, hull: 1, stress: 0, shake: 0, finGlow: 0, fuelFlow: 0,
   time: 0, creakIn: 0, hurtFrom: 1, destroyed: null, scorched: false, sagging: false, warnings: { heat: 'ok', power: 'ok', fuel: 'ok', hull: 'ok' } };
 
 export class Ship {
@@ -46,7 +52,7 @@ export class Ship {
     this.seed = seed;
     this.dice = new Dice(seed);
     this.state = structuredClone(NEW);
-    this.controls = { throttle: 0, brake: 0, pitch: 0, yaw: 0, roll: 0, cooling: false, stabiliser: false, charge: false };
+    this.controls = { throttle: 0, brake: 0, pitch: 0, yaw: 0, roll: 0, cooling: false, stabiliser: false, charge: false, feed: 'engine' };
     this.readings = {};
     this.#read();
   }
@@ -63,6 +69,8 @@ export class Ship {
 
   // What Flight needs to know to move the ship.
   get mass() { return tuning.ship.dryMass + tuning.ship.fuelMass * this.state.fuel; }
+  /** How much of the engine's push she has: all of it while it is fed. */
+  get push() { return 1 - tuning.ship.unfedEngine * (1 - this.state.feed.engine); }
   get steadiness() { return this.controls.stabiliser ? clamp(this.state.bus * this.number('steadying')) : 0; }
   get throttle() { return this.state.fuel > 0 ? clamp(this.controls.throttle) : 0; }
   get brake() { return this.state.fuel > 0 ? clamp(this.controls.brake) : 0; }
@@ -73,6 +81,8 @@ export class Ship {
     const s = this.state, c = this.controls, t = tuning.ship, around = { ...STILL, ...surroundings };
     if (s.destroyed) return;
     s.time += dt;
+
+    for (const k of FEEDS) s.feed[k] = towards(s.feed[k], c.feed === k ? 1 : 0, dt, t.feedSeconds);
 
     // Power. What is drawn is what is switched on; what is delivered falls with the bus.
     const demand = this.#demand();
@@ -87,7 +97,7 @@ export class Ship {
     const charging = c.charge && s.charge < 1;
     s.frame = towards(s.frame, s.skin, dt, t.frameSeconds) + (charging ? t.chargeHeat * s.bus * dt : 0);
     const leak = 1 + (1 - s.hull) * t.hurtHullLeak;
-    const pumped = c.cooling ? this.number('coolingPower') * s.bus ** 2 * clamp(1 - t.hotFinLoss * s.skin, 0.1) : 0;
+    const pumped = c.cooling ? this.number('coolingPower') * (1 + t.fedCooling * s.feed.cooling) * s.bus ** 2 * clamp(1 - t.hotFinLoss * s.skin, 0.1) : 0;
     s.frame = Math.max(0, s.frame - pumped * dt);
     s.core = Math.max(0, towards(s.core, s.frame, dt, t.coreSeconds / leak) - pumped * dt);
     s.finGlow = towards(s.finGlow, clamp(s.skin / t.skinLimit * 0.7 + pumped / t.coolingPower * 0.45), dt, 1.2);
@@ -207,7 +217,7 @@ export class Ship {
 
   /** Flight: woken after the end of her. As new, with every part still fitted. */
   refit() {
-    Object.assign(this.state, structuredClone(NEW), { time: this.state.time });
+    Object.assign(this.state, structuredClone(NEW), { time: this.state.time, feed: this.state.feed });
     Object.assign(this.controls, { throttle: 0, brake: 0, charge: false });
     this.#read();
   }

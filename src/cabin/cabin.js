@@ -12,6 +12,7 @@
 // `log` is the list of places already visited, oldest first: { name, ly, note? }.
 // `guide` (src/guide.js) works out the hint the tablet shows; without it the tablet has only its chart.
 // `pilot` (src/pilot.js) steers, and turns the head with the right mouse button; without it the glass is only glass.
+// `ledger` (src/world/ledger.js) is what she has recorded; without it the rack on the right stays empty.
 // `sound`, if given, is { on, set(on) }: what the switch by the speaker works.
 import * as THREE from 'three';
 import { Look } from '../look/look.js';
@@ -45,9 +46,9 @@ export function lightFrom(view) {
     fills: across * across * (3 - 2 * across), shade: look.cast, glare: look.veil, flash: 0 };
 }
 
-export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ name: 'Sun', ly: 0, note: 'home port' }], guide = null, pilot = null, sound = null }) {
+export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ name: 'Sun', ly: 0, note: 'home port' }], guide = null, pilot = null, sound = null, ledger = null }) {
   const paint = new Look({ ink: '#17100f', key: '#ffe9c6', shade: '#565a7a', from: DOME.toArray(), lamps: 9 });
-  const P = paints(paint), env = { look: paint, P, stage, ship, flight, guide, pilot, sound };
+  const P = paints(paint), env = { look: paint, P, stage, ship, flight, guide, pilot, sound, sky, ledger };
   const sun = paint.sun, centre = new THREE.Vector3(0, 0, -5);
   Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 12, bottom: -12, near: 1, far: 60 });
   sun.shadow.camera.updateProjectionMatrix();
@@ -98,7 +99,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     pen.globalAlpha = 1;
   }, { density: 48 });
   const sootPaint = new THREE.MeshBasicMaterial({ map: soot, transparent: true, depthTest: false, depthWrite: false });
-  for (const side of [0, 1]) {
+  for (const side of [0, 1, -1]) {
     // Forward the glass goes on down behind the lip, and the soot with it.
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(15, side ? 6.4 : 9.4), sootPaint), holder = new THREE.Group();
     pane.position.set(0, side ? 1.9 : 0.4, -WALL - 0.1);
@@ -169,7 +170,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
   const cabin = {
     sky, forward, left, right, shell, log, tablet,
     look: paint, sight,
-    parts: { ...forward.parts, ...right.parts, ...signs.parts, tablet: tablet.control.lens, stick },
+    parts: { ...forward.parts, ...left.parts, ...right.parts, ...signs.parts, tablet: tablet.control.lens, stick },
     /** The one long jump home, or why not: 'fuel', 'home', 'busy', or null when she goes. */
     home: () => forward.home(),
     /** Turns the head: 'left', 'forward' or 'right'. `atOnce` skips the movement. */
@@ -233,6 +234,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     },
     dispose() {
       for (const f of off) f();
+      right.dispose();
       paint.dispose();
       sky.dispose();
     },

@@ -232,7 +232,8 @@ export class Flight {
     const under = here.height < t.recordFrom && !pass.resting;
     if (!under && pass.low && here.height > t.recordFrom * 1.15) { this.#leavePass(); pass = this.pass = film(this.beside.id); }
     const { top } = airBands(facts), near = clamp((t.recordFrom - here.height) / (t.recordFrom - top)) ** 1.4;
-    pass.taking = under ? near * clamp(1 - 0.9 * shake - 0.3 * turn) : 0;
+    const fed = this.ship.state.feed.film; // fed, the film is quicker, and makes more of poor light
+    pass.taking = under ? 1 - (1 - near * clamp(1 - 0.9 * shake - 0.3 * turn)) ** (1 + t.fedFilm * fed) : 0;
     Object.assign(pass, { height: here.height, depth: here.depth, closing: -dot(this.velocity, unit(this.at)) });
     if (!under) return;
     pass.low = true;
@@ -241,7 +242,7 @@ export class Flight {
     let frame = pass.frames.find((f) => f.patch === patch);
     if (!frame && pass.frames.length < FRAMES && pass.taking > 0.01) pass.frames.push((frame = { patch, good: 0 }));
     // Slower is better only because a patch then lies below for longer.
-    if (frame && pass.taking > frame.good) frame.good += (pass.taking - frame.good) * (1 - Math.exp(-dt * t.recordRate));
+    if (frame && pass.taking > frame.good) frame.good += (pass.taking - frame.good) * (1 - Math.exp(-dt * t.recordRate * (1 + fed)));
   }
 
   // --- Choosing -----------------------------------------------------------------------------------
@@ -352,7 +353,7 @@ export class Flight {
     }
 
     // Everything that pushes her: engine, brakes, gravity, gusts.
-    const pace = size(this.velocity), grip = (t.thrust / ship.mass) * Math.min(1, ship.throttle / t.gripFrom);
+    const pace = size(this.velocity), grip = ((t.thrust * ship.push) / ship.mass) * Math.min(1, ship.throttle / t.gripFrom);
     let push = plus(times(turned(AHEAD, this.heading), grip * Math.max(ship.throttle, t.gripFrom)), this.velocity, -grip / t.topSpeed);
     // Bent, not braked: the same speed, another way.
     // Not on the fall towards a star, which is flown by her weight from the moment a jump lets go.

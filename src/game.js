@@ -45,7 +45,7 @@ export function game(stage, { saved = null, habits: own = {}, keep = true, seed 
   const pilot = new Pilot({ ship, habits }), space = makeSpace(stage.renderer, stage.stars);
   const save = () => { if (keep) remember(packed(world, habits)); };
   const sound = { get on() { return habits.sound; }, set(on) { habits.sound = on; stage.sound.setOn(on); save(); } };
-  const cabin = makeCabin(stage, { ship, flight, sky: space, light: () => space.light, log, guide, pilot, sound });
+  const cabin = makeCabin(stage, { ship, flight, sky: space, light: () => space.light, log, guide, pilot, sound, ledger });
   const noise = new ShipSound(stage.sound, { ship, flight, parts: cabin.parts });
   pilot.attach(cabin, stage);
   pilot.onSound = () => sound.set(!habits.sound);

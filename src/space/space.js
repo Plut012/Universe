@@ -318,7 +318,11 @@ export function makeSpace(renderer, stars) {
     render(renderer) { sky.render(renderer); },
 
     /** Draws the outside through a second eye, such as the ship's camera. That eye is turned in the sky's own frame. */
-    renderThrough(renderer, camera, target, options) { sky.renderThrough(renderer, camera, target, options); },
+    renderThrough(renderer, camera, target, { dust = true, ...options } = {}) {
+      const shown = motes.points.visible; motes.points.visible = shown && dust; // a camera is focused far beyond the dust
+      sky.renderThrough(renderer, camera, target, options);
+      motes.points.visible = shown;
+    },
 
     dispose() {
       disposed = true;

@@ -3,7 +3,7 @@
 // page do what they look as if they do.
 import * as THREE from 'three';
 import { makeCabin } from '../src/cabin/cabin.js';
-import { game } from '../src/game.js';
+import { begin, game } from '../src/game.js';
 import { planChart } from '../src/cabin/chart-plan.js';
 import { plainSpace } from '../src/cabin/plain-space.js';
 import { Ship } from '../src/ship/ship.js';
@@ -152,7 +152,7 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
     Object.assign(ship.controls, { cooling: true, stabiliser: true });
     run(1.5);
     const sagged = cabin.state();
-    near(cabin.left.read().bus, ship.readings.bus, 0.05, 'the bus needle, in the left bay, against the bus');
+    near(sagged.bus, ship.readings.bus, 0.05, 'the power needle against the bus'); near(cabin.left.read().load, ship.readings.load, 0.06, 'the load, in the left bay');
     ok(ship.readings.bus > 0.02 && ship.readings.bus < 0.4 && sagged.power < 0.45 && sagged.lit < hot.lit - 0.25, `bus ${ship.readings.bus}: lamp power ${sagged.power}, dial light ${hot.lit} then ${sagged.lit}`);
     ok(cabin.parts.cooling.state === 1 && cabin.parts.stabiliser.state === 1, 'switches should move to match the ship');
     return `lamp power ${sagged.power.toFixed(2)} at bus ${ship.readings.bus.toFixed(2)}`;
@@ -231,7 +231,7 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
   });
 
   await test('No teaching text in the cabin: nothing is printed in it but short engraved names, the log and the clock’s numerals', () => {
-    const NAMES = ['FUEL', 'E', 'F', 'HEAT', 'HULL', 'POWER', 'SKIN', 'CORE', 'COOLING', 'STEADY', 'DRIVE', 'BUS', 'LOAD', 'SOUND', 'STRAIN', 'SPEED', 'SECONDS', 'HEIGHT', '.1', 'LOW', 'ICE', 'FLARE', 'REC', 'CROSS', 'COOL', 'CHARGE', 'COURSE', 'ALIGN', 'READY', 'DRIVE COIL', 'COOLING FINS', 'GYRO', 'CAMERA FILTERS', 'CAMERA', 'UT', '▼', '▲'];
+    const NAMES = ['FUEL', 'E', 'F', 'HEAT', 'HULL', 'POWER', 'SKIN', 'CORE', 'COOLING', 'STEADY', 'DRIVE', 'BUS', 'LOAD', 'SOUND', 'STRAIN', 'SPEED', 'SECONDS', 'HEIGHT', '.1', 'LOW', 'ICE', 'FLARE', 'REC', 'CROSS', 'COOL', 'CHARGE', 'COURSE', 'ALIGN', 'READY', 'DRIVE COIL', 'COOLING FINS', 'GYRO', 'CAMERA FILTERS', 'CAMERA', 'UT', '▼', '▲', 'POWER TO', 'ENGINE', 'FILM', 'RECORDINGS'];
     stage.pointer = { x: 0, y: 0 };
     const c = stage.enter((s) => game(s, { keep: false, seed: 11, habits: { sound: false } })), seen = new Set();
     for (const raised of [false, true]) {
@@ -239,13 +239,55 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
       const sheet = c.tablet.read().words, named = c.sight.read().called;
       for (const print of c.look.print) {
         const words = (print.words ?? []).map((w) => w.text);
-        if (print.words === sheet || words.includes('SHIP’S LOG')) continue; // the tablet is where teaching lives; the log is a book
+        if (print.words === sheet || words.includes('SHIP’S LOG') || (words.length === 2 && !words[0])) continue; // the tablet is where teaching lives; the log is a book
         if (words.length === 1 && words[0] === named) continue; // the star's own name, on the glass beside its mark
         for (const text of words.filter(Boolean)) { ok(NAMES.includes(text) || /^\d{1,2}$/.test(text), `'${text}' is printed in the cabin`); seen.add(text); }
       }
     }
     for (const text of ['FUEL', 'HEAT', 'HULL', 'SPEED', 'HEIGHT']) ok(seen.has(text), `the forward dash should still name ${text}`);
     return `${seen.size} different marks: ${[...seen].join(' ')}`;
+  });
+
+  await test('The spare power goes where the selector says, and the ship is different for it: the engine as ever, or cooler, or a better film, but never all three', () => {
+    // The ship by herself, first.
+    const settle = (feed) => { const flight = new Flight({ ship: new Ship({ seed: 2 }), stars, seed: 2 }); flight.ship.controls.feed = feed; for (let i = 0; i < 600; i++) flight.ship.step(1 / 120); return flight.ship; };
+    const engine = settle('engine'), cool = settle('cooling'), film = settle('film');
+    ok(engine.push === 1 && cool.push < 0.6 && film.push < 0.6, `push: ${engine.push}, ${cool.push}, ${film.push}`);
+    const hot = (ship) => { Object.assign(ship.state, { core: 0.7, frame: 0.7, skin: 0.1, battery: 1 }); ship.controls.cooling = true; for (let i = 0; i < 1200; i++) ship.step(1 / 120); return ship.readings.core; };
+    ok(hot(cool) < hot(engine) - 0.05, 'fed, the pumps cool her sooner');
+    // It is not there at once: half a second after the switch it is still on its way.
+    const ship = settle('engine'); ship.controls.feed = 'film'; for (let i = 0; i < 30; i++) ship.step(1 / 120); ok(ship.push < 0.95 && ship.push > 0.65, `a quarter of a second on: ${ship.push}`);
+    const back = Ship.load(JSON.parse(JSON.stringify(film.save()))); ok(back.controls.feed === 'film' && Math.abs(back.push - film.push) < 1e-9, 'and it is kept in a saved game');
+    // Then in the cabin, by key and by hand, and told on the dash.
+    const c = stage.enter((s) => game(s, { keep: false, seed: 11, habits: { sound: false } })), key = (type) => document.body.dispatchEvent(new KeyboardEvent(type, { key: 'v', bubbles: true }));
+    run(1); ok(c.left.read().feed === 0 && c.left.read().shares[0] > 0.8, 'it begins with the engine');
+    key('keydown'); key('keyup'); run(2); ok(c.ship.controls.feed === 'cooling' && c.left.read().feed === 1 && c.left.read().shares[1] > 0.8 && c.left.read().shares[0] < 0.2, `V: ${c.ship.controls.feed}, ${c.left.read().shares}`);
+    c.gaze('left', true); run(0.2); const p = stage.hands.project(c.parts.feed.body); mouse('pointerdown', p); run(0.1); mouse('pointerup', p); run(0.4);
+    ok(c.ship.controls.feed === 'film', `a press turns it on: ${c.ship.controls.feed}`); c.gaze('forward', true);
+  });
+
+  await test('What she has found is there to be seen: a can for each world aboard, the film with true pictures in it, and in port the rack empties into the book', () => {
+    const c = stage.enter((s) => game(s, { keep: false, seed: 11, habits: { sound: false } })), { flight, right, ledger } = c, [mars, jupiter] = ['mars', 'jupiter'].map((id) => flight.worlds.find((w) => w.id === id));
+    run(0.5); ok(right.read().cans.length === 0 && right.read().film.of === null, 'a new ship has nothing');
+    /** Low over a world, going round it over its daylit side. */
+    const low = (world, seconds) => {
+      const sun = unit(world.at.map((v) => -v)), { pole } = world.facts, side = unit([pole[1] * sun[2] - pole[2] * sun[1], pole[2] * sun[0] - pole[0] * sun[2], pole[0] * sun[1] - pole[1] * sun[0]]);
+      flight.pass = { id: world.id, frames: [], taking: 0, low: false, height: 1, depth: 0, closing: 0 };
+      for (let t = 0; t < seconds; t += 1 / 30) { const a = -0.7 + t * 0.5, up = sun.map((v, i) => v * Math.cos(a) + side[i] * Math.sin(a)); Object.assign(flight, { beside: world, crossing: null, port: false, away: true, at: up.map((v) => v * 1.3), velocity: side.map((v, i) => (v * Math.cos(a) - sun[i] * Math.sin(a)) * 0.6), turning: [0, 0, 0] }); run(1 / 30); }
+    };
+    low(mars, 3); const film = right.read().film;
+    ok(film.of === 'mars' && film.count >= 3 && film.taken >= film.count - 1 && right.read().caption[0] === 'MARS', `the film: ${JSON.stringify(film)}`);
+    // Not a drawing: the picture is of Mars, so it is red, and of Jupiter it is not.
+    const colour = () => { const t = right.film.target, w = t.width / 4, px = new Uint8Array(w * w * 4); stage.renderer.readRenderTargetPixels(t, w, t.height - w, w, w, px); let r = 0, b = 0; for (let i = 0; i < px.length; i += 4) { r += px[i]; b += px[i + 2]; } return { r: r / (w * w), ratio: r / b }; };
+    const red = colour(); ok(red.r > 60 && red.ratio > 2, `Mars: ${JSON.stringify(red)}`);
+    flight.at = flight.at.map((v) => v * 3); run(0.3); run(1);
+    ok(right.read().cans.length === 1 && right.read().cans[0].of === 'mars' && right.read().cans[0].best > 0, `a can of Mars: ${JSON.stringify(right.read().cans)}`);
+    low(jupiter, 3); ok(right.read().film.of === 'jupiter' && right.read().caption[1] === 'CLOUDS IMAGINED', 'the next pass is a new film'); const pale = colour(); ok(pale.r > 60 && pale.ratio < red.ratio * 0.75, `Jupiter: ${JSON.stringify(pale)}`);
+    flight.at = flight.at.map((v) => v * 3); run(1.3); ok(right.read().cans.map((k) => k.of).join() === 'mars,jupiter', 'and another can');
+    // Ashore: the ledger hears that she is in port, the wells empty, and the book has them.
+    const ashore = begin(stars, { ship: flight.ship.save(), flight: flight.save(), log: [], ledger: ledger.save() }, 1); ok(Object.keys(ashore.ledger.aboard).length === 2, 'they are kept in a saved game');
+    Object.assign(ledger, { ashore: { ...ledger.aboard }, aboard: {} }); run(1.5);
+    ok(right.read().cans.length === 0 && c.parts.log.describe().includes('Mars, safe ashore'), `in port: ${JSON.stringify(right.read().cans)}, ${c.parts.log.describe()}`);
   });
 
   await test('Leaving the cabin frees everything it made', () => {

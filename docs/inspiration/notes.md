@@ -32,3 +32,27 @@ Images are in `~/rig/docs/art_inspiration/`: `highfleet_ui.jpg`, `elite_dangerou
 - **Progress** comes from ship upgrades you can both see and feel.
 - **Not confusing** is a hard requirement, above all for the map and what to do next.
 - **Look left, forward and right.** The side views carry useful status and make the ship feel like yours.
+
+## Playtest of the first dive (gate 1), 2026-12-30
+"I like it as a start." In the owner's terms:
+- **Explaining breaks the spell.** The goal is vibey and immersive. The cockpit has no reason to explain what its parts do or how to use them. Teaching belongs on a subtle, hologram-like tablet.
+- **You can hardly see out.** The cockpit's parts take up too much space; removing the text should help.
+- **Scooping doesn't feel dangerous.** You start too near the star, and once close you are blocked from getting closer. Elite's feel is the bar:
+  - fuel is easy to see and feel being collected
+  - you feel the star's power through sound, rattle and feel
+  - you can tell your ship would easily be destroyed if you got too close
+- **Full screen with the mouse locked,** instead of click and drag.
+
+### Why ours feels blocked (read in the code)
+- You arrive 8 radii out. A straight full-throttle run gets within one radius of the surface in about 6 s.
+- Speed is tied to height (`heightFloor` and "heights per second" in `flight.js`), so she slows to a crawl near the surface: about 1.3 radii/s at 4 radii up, 0.05 at 0.05.
+- On top of that she steers herself on to the star's edge and holds there. Together they feel like a wall.
+- Touching the star only throws you clear.
+
+### What Elite does (web search, 2026-12-30; mostly guides, wiki and forum posts, not official)
+- Scoop rate climbs as you near the corona, and falls as you drift off. A loud clunk when the tank is full.
+- Heat is one number that can pass 100%. The wiki has modules hurt above 100% and the hull above 150%; sources disagree on the figures. Red flashing gauge, alarms, short circuits, smoke in the cockpit.
+- An exclusion zone round the star. Cross it and you are thrown out of supercruise at once, take damage, and must turn away and wait before escaping. Nothing holds you back from it.
+- Players' scariest moments are arrivals: the star suddenly there. Sudden, sharp, loud sound is part of it.
+- Frontier's audio lead: sound carries "a compelling sense of speed, acceleration and mass".
+- Not found: anything solid on the scoop's own sound, arrival distances, or speeds near a star.

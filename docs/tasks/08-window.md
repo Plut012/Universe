@@ -17,4 +17,11 @@
 - **Hints:** what the card used to say, rewritten shorter for the new controls. It offers one when you are new or stuck, with a soft flicker you can ignore. Once you have done a thing, it stops telling you.
 - A place for the job, empty for now. The ship flies on while it is raised.
 
+**Left by 07, to settle here**
+- While skimming, the star sits at or under the bottom of today's glass (at Sirius its edge shows for about a tenth of a good skim). Give the window its room below the nose. The star's edge should be in view for most of a good skim at every star.
+- ALL WELL stays green while she falls untouched at a star. Nothing in the cabin may say all is well then.
+- Coasting out past the star with too little fuel to jump, a newcomer can drift for ever. The tablet notices and says how to get back.
+- The winged dot (where she is truly going) stays: without it, drift looks like a fault.
+- Keep the flight itself as it is; the owner has not flown it yet.
+
 **Prove:** a test measures how much of the forward view is glass, and that no teaching text is in the cabin. A newcomer script that only reads the tablet flies a whole trip. A returning player never has to open it except to choose a star. Pictures at 1920x1080, 1280x720 and 844x390, at rest, in a dive, tablet up and down. Frame time no worse.

@@ -112,13 +112,24 @@ export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
       stage.hands.letGo(); pointer('pointerup', at); c.gaze('forward', true); c.flight.choose(null); c.tablet.raise(false); run(0.5);
     }
     // A mouse flung straight on to the edge of something, with the head still on its way there.
-    for (const name of ['lever', 'charge', 'tablet']) {
+    for (const name of ['lever', 'charge', 'tablet', 'throttle', 'signRight', 'signLeft']) {
       const part = c.parts[name], corner = { x: box.left + 20, y: box.top + 20 };
       pointer('pointermove', corner); run(1.5);
       const at = spot(part.grip ?? part.body); while (stage.hands.pick(at.x, at.y + 1) === part) at.y += 1;
       pointer('pointermove', at); run(1.5); pointer('pointerdown', at);
       const taken = [...stage.hands.held.values()][0]; stage.hands.letGo(); pointer('pointerup', at); c.gaze('forward', true); c.flight.choose(null); c.tablet.raise(false); c.ship.controls.charge = false;
       ok(taken === part, `flung on to the edge of ${name}, a press took ${taken?.name}`);
+    }
+    // Should the view have crept a little since the mouse came to rest, the press is still for what it rested on.
+    {
+      const part = c.parts.lever; pointer('pointermove', { x: box.left + 20, y: box.top + 20 }); run(1.5);
+      const at = spot(part.grip); while (stage.hands.pick(at.x, at.y + 1) === part) at.y += 1;
+      pointer('pointermove', at); run(0.5);
+      const was = spot(part.body); let crept = 0;
+      for (let i = 0; i < 400 && (crept < 6.5 || stage.hands.pick(at.x, at.y, 5) === part); i++) { stage.head.y.value -= 0.002; stage.head.y.target = stage.head.y.value; stage.placeCamera(0); crept = slid(was, spot(part.body)); }
+      ok(crept < 9.5 && stage.hands.pick(at.x, at.y, 5) !== part, `the lever should have crept out from under the pointer: ${f(crept)} px`);
+      pointer('pointerdown', at); const taken = [...stage.hands.held.values()][0]; stage.hands.letGo(); pointer('pointerup', at); c.flight.choose(null); run(1);
+      ok(taken === part, `with the view crept ${f(crept)} px since the mouse came to rest on the lever, a press took ${taken?.name}`);
     }
     // Let go after a long drag on the glass: it catches up, gently.
     pointer('pointermove', { x: box.left + 40, y: box.top + 60 }); run(1.5);

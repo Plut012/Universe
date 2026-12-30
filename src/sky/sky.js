@@ -34,6 +34,7 @@ void main() {
   vReach = r * spikes + len * .5 + 2.;
   gl_Position = a;
   gl_Position.xy += vAxis * len * .5 / (uFrame * .5) * a.w;
+  gl_Position.z = a.w * .9995; // behind everything else out there, so that whatever is solid hides them
   gl_PointSize = vReach * 2.;
   bool sun = absolute == ${SUN_ABSOLUTE_MAGNITUDE.toFixed(2)} && dot(position, position) == 0.;
   if (vAlpha <= 0. || a.w < 0. || ly < uNear && !sun || sun && uSunHidden > .5) gl_Position = vec4(2., 2., 2., 1.);
@@ -162,7 +163,7 @@ export class Sky {
     };
     this.points = new THREE.Points(starGeometry(stars, true), new THREE.ShaderMaterial({
       uniforms: this.starUniforms, vertexShader: STAR_VERTEX, fragmentShader: STAR_FRAGMENT,
-      transparent: true, depthTest: false, depthWrite: false,
+      transparent: true, depthWrite: false,
     }));
     this.points.frustumCulled = false;
     this.points.renderOrder = 1;

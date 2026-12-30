@@ -8,8 +8,6 @@
 //   Sheath   the gas she is ramming, glowing: tongues of it stream back from under the nose and up the glass,
 //            higher the deeper and faster she goes. At the depth that kills they are most of the window.
 import * as THREE from 'three';
-import { NOISE } from '../look/noise.glsl.js';
-import { RAY_VERTEX } from './cells.js';
 
 const STREAMS = 14, SEGMENTS = 24;
 /** Where the scoop is, in the cabin's own frame: under the nose, below the foot of the glass. */
@@ -49,7 +47,7 @@ void main() {
   // The first few come with the first of the gas, and the rest as it thickens.
   vShow = smoothstep(lot.z * .62 - .14, lot.z * .62 - .08, uFlow - .012); // three with the first of it, all of them by two thirds
   gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (uShip * here), 1.);
-  gl_Position.z = gl_Position.w * .995;
+  gl_Position.z = gl_Position.w * .985; // in front of the fire
   if (vShow <= 0.) gl_Position = vec4(2., 2., 2., 1.);
 }`;
 
@@ -75,12 +73,26 @@ void main() {
   gl_FragColor = vec4(colour, a);
 }`;
 
+// The fire is solid, and is painted before the star and the sky: whatever of them it covers is then never worked out
+// at all. That pays for it, down where the star fills the glass and is the costliest thing in the picture.
+const SHEATH_VERTEX = /* glsl */ `
+varying vec3 vRay;
+void main() {
+  vRay = (modelMatrix * vec4(position, 1.)).xyz;
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * vRay, 1.);
+  gl_Position.z = gl_Position.w * .99;
+}`;
+
 const SHEATH_FRAGMENT = /* glsl */ `
 varying vec3 vRay;
 uniform mat3 uShipBack;
 uniform vec3 uBow, uHot, uBody, uLimb, uInk;
 uniform float uLevel, uTime, uPixel;
-${NOISE}
+float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise2(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1., 0.)), f.x), mix(hash2(i + vec2(0., 1.)), hash2(i + vec2(1., 1.)), f.x), f.y);
+}
 void main() {
   vec3 d = uShipBack * normalize(vRay);
   float c = dot(d, uBow);
@@ -91,9 +103,11 @@ void main() {
   vec3 flat_ = d - uBow * c;
   float round_ = atan(flat_.x, flat_.y);
   // Tongues: long, standing round the bow and streaming back from it all the time, with smaller ones licking between.
-  float tongue = noise3(vec3(round_ * 13., off * 1.8 - uTime * 2.2, uTime * .5));
-  float lick = noise3(vec3(round_ * 37., off * 6. - uTime * 6., 3. + uTime * .9));
-  float h = off / (reach * (.36 + .95 * tongue * tongue + .2 * lick));
+  float tongue = noise2(vec2(round_ * 13. + sin(uTime * .6) * .7, off * 1.8 - uTime * 2.2));
+  float stand = .36 + .95 * tongue * tongue;
+  if (off > reach * (stand + .2)) discard;
+  float lick = noise2(vec2(round_ * 37. - uTime * .9, off * 6. - uTime * 6.));
+  float h = off / (reach * (stand + .2 * lick));
   if (h > 1.) discard;
   float w = uPixel / reach * 2.5 + .012;
   // Flat bands, hottest against the hull, each with its edge inked.
@@ -101,7 +115,7 @@ void main() {
   colour = mix(colour, uLimb, smoothstep(.7 - w, .7 + w, h));
   float line = max(max(1. - abs(h - .4) / (w * 1.6), 1. - abs(h - .7) / (w * 1.6)), 1. - (1. - h) / (w * 2.2));
   colour = mix(colour, uInk, clamp(line, 0., 1.) * .75);
-  gl_FragColor = vec4(colour, smoothstep(0., .06, uLevel));
+  gl_FragColor = vec4(colour, 1.);
 }`;
 
 function strip() {
@@ -131,8 +145,8 @@ export class Gas {
     this.streams = { uShip: m3(), uWind: v3(0, 0, -1), uMouth: v3(...MOUTH), uFlow: { value: 0 }, uTime: { value: 0 }, uHot: v3(), uFuel: v3(1, 0.71, 0.27), uInk: v3() };
     this.ribbons = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.streams, vertexShader: STREAM_VERTEX, fragmentShader: STREAM_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     this.sheath = { uShipBack: m3(), uBow: { value: BOW }, uHot: v3(), uBody: v3(), uLimb: v3(), uInk: v3(), uLevel: { value: 0 }, uTime: { value: 0 }, uPixel: { value: 0.001 } };
-    this.fire = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20), new THREE.ShaderMaterial({ uniforms: this.sheath, vertexShader: RAY_VERTEX, fragmentShader: SHEATH_FRAGMENT, transparent: true, depthWrite: false, side: THREE.BackSide }));
-    for (const [m, order] of [[this.ribbons, 24], [this.fire, 22]]) { m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); }
+    this.fire = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20), new THREE.ShaderMaterial({ uniforms: this.sheath, vertexShader: SHEATH_VERTEX, fragmentShader: SHEATH_FRAGMENT, side: THREE.BackSide }));
+    for (const [m, order] of [[this.ribbons, 24], [this.fire, -10]]) { m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); }
     this.turn = new THREE.Matrix4();
     this.wind = new THREE.Vector3(0, 0, -1);
     this.level = this.flow = 0;

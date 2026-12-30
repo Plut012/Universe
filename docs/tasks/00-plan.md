@@ -12,7 +12,7 @@ Read `conventions.md` with every task.
 Second stretch, from the owner's playtest (`docs/inspiration/notes.md`, 2026-12-30):
 - [x] **07 The real dive.** Momentum, a long fall, a star that can destroy you, and a joystick to fly it with. Depends on: 06.
 - [x] **08 A window to look through.** A slim cockpit without words, and the hologram tablet. Depends on: 07.
-- [ ] **09 The star's power.** Fuel pouring in, roar, rattle, damage. Depends on: 08.
+- [x] **09 The star's power.** Fuel pouring in, roar, rattle, damage. Depends on: 08.
 
 **Found while building 07, for 08 and 09**
 - Going round a star the nose sits 5° to 15° over its edge, so the star is at the very bottom of today's glass or just under it: at Sirius its edge shows for about a tenth of a skim, at Barnard's Star for most of it. Window below the nose is worth more than window above.
@@ -27,6 +27,15 @@ Second stretch, from the owner's playtest (`docs/inspiration/notes.md`, 2026-12-
 - The sheet is drawn over everything, in `look.halo`, and is hard to read against Sirius without its dark backing. Smoke or glare in the cabin should go under it or it will vanish.
 - Lamps go amber and red and nothing is ever green: no part of the cabin says all is well.
 - Not done: the right bay has only its porthole, so from the forward seat its wall is a sixth of a wide screen. Half the whole picture is glass; three quarters of its height in the middle.
+
+**Found while building 09, for whoever plays gate 1B and writes what comes after**
+- Nobody has heard it. Levels, spectrum and the order of things are measured (`test/star-power.js`); whether the rumble is felt, the howl frightens and the hush is a reward is for ears. `showcase/#power` is the place to judge it: Sound on, drag the depth.
+- Harm is one number, `readings.worn`: the worst of hull lost and core past amber since she was last home. The scripted good pilot at Sirius comes out with the lamp burst, smoke, the cable down and a crack (hull 0.38, core peaking 0.85); at Barnard's Star with nothing but a flicker. If that is too much at Sirius, the four sliders "Harm at which..." move the ladder without touching the flight.
+- A greedy dive is over in about a second and a half of gas, so the ladder has no time: fire up the glass, the lamp, white. The slow ladder belongs to whoever lingers at 0.8 to 0.95.
+- After the lamp bursts the cabin is dark until home, lit by the dials and whatever star is near. That is meant; `EMBER` in `src/cabin/harm.js` is how much of it is left.
+- `test/pilots.js` has `hover(flight, { depth })`, which holds a real ship at one depth. The exhibit, the sound tests and the picture tests all stand on it.
+- `./test.sh` now gives each group of tests its own page, three at a time, and fails if a group named in `test/tests.js` comes back empty.
+- Not done: the scoop has no part you can see on the dash (it is heard, felt as a jolt, and seen as gas going in); smoke does not fog the whole cabin; the sound far out and a third of the way in are the same, by design, so the first sign of a star is to the eye.
 
 **GATE 1B: the dive again.** It works when you can see out, you fly by feel, you know without being told that the star will kill you, and you go in anyway.
 

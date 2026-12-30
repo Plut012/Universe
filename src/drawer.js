@@ -22,12 +22,17 @@ export const SHIP_SLIDERS = [
   ['ship.gasStrain', 'Hull strain from gas', 0, 2, 0.05],
   ['ship.pressStrain', 'Hull strain from depth', 0, 3, 0.05],
   ['ship.strainDamage', 'How fast strain breaks her', 0, 2, 0.05],
+  ['ship.lampBursts', 'Harm at which the lamp bursts', 0.01, 1, 0.01],
+  ['ship.smokeFrom', 'Harm at which she smokes', 0.01, 1, 0.01],
+  ['ship.sparksFrom', 'Harm at which a cable arcs', 0.01, 1, 0.01],
+  ['ship.glassCracks', 'Harm at which the glass cracks', 0.01, 1, 0.01],
   ['ship.fuelMass', 'Weight of fuel', 0, 1.5, 0.05],
   ['ship.flareHeat', 'Flare heat', 0, 10, 0.25],
   ['flight.flareWarningSeconds', 'Flare warning (seconds)', 2, 10, 0.5],
   ['flight.arriveDistance', 'How far out a jump lets go (radii)', 8, 50, 1],
   ['flight.arriveSpeed', 'How fast she comes out of it', 0, 1.2, 0.05],
   ['flight.jumpSeconds', 'Jump time (seconds)', 3, 10, 0.2],
+  ['flight.lostSeconds', 'From the end to waking at home (seconds)', 1.5, 8, 0.1],
 ];
 // What is outside the windows.
 export const SPACE_SLIDERS = [

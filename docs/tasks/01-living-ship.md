@@ -28,9 +28,12 @@ const ship = new Ship({ parts = [], seed });
 ship.controls   // written by the player: { throttle: 0..1, brake: 0..1, pitch: -1..1, yaw: -1..1, roll: -1..1 (1: right side down), cooling: bool, stabiliser: bool, charge: bool }   (brake and roll added in 07)
 ship.step(dt, surroundings)   // surroundings come from Flight
 ship.readings   // all 0..1 unless noted: skin, core, fuel, fuelFlow, bus, load, charge, hull, stress, shake, finGlow; rangeLy (light-years); rangeHomeLy
+                // since 09: scoop (bool, open), worn (the worst harm since she was last home: hull lost, or core past its amber line), soot (0..4, scorchings)
 ship.warnings   // { heat, power, fuel, hull }: 'ok' | 'watch' | 'bad'
 ship.on(event, fn)   // returns an unsubscribe. 'creak','sag','charged','scorched','warning', and since 07: 'full' (tank),
                      // 'hurt' { lost, hull, by: 'depth'|'heat'|'strain' } for every 4% of hull gone, 'destroyed' { why: 'heat'|'hull'|'surface' }. 'tripped' is gone.
+                     // Since 09: 'scoop' { open }, and 'broke' { what: 'lamp'|'smoke'|'sparks'|'glass', by: 'heat'|'hull' } once each as `worn` passes
+                     // tuning.ship.lampBursts, smokeFrom, sparksFrom and glassCracks, always in that order (BREAKS in ship.js). Only refit() clears them.
 ship.save() / Ship.load(data)
 
 // src/world/flight.js
@@ -51,7 +54,8 @@ flight.view          // for the renderer, plain numbers:
 // { origin: [x,y,z] ly, heading: quaternion [x,y,z,w], star: { direction: [x,y,z], distance (in star radii), facts },
 //   companions: [same], speed: 0..1, flare: 0..1, phase, phaseT, from, to, seed,
 //   turning: [pitch, yaw, roll] rad/s, charge: 0..1, aim: unit vector to the target or null,   (this line added in 04)
-//   course: unit vector she is truly going, or null; depth, closing: as in skim; felt: [right, up, back] radii/s2, what presses on those aboard }   (this line added in 07)
+//   course: unit vector she is truly going, or null; depth, closing: as in skim; felt: [right, up, back] radii/s2, what presses on those aboard,   (this line added in 07)
+//   flow: 0..1, gas going into the scoop, 0 while it is shut }   (added in 09)
 flight.on(event, fn) // 'arrived','departed','flareWarning','flare','clear','home' { towed, destroyed }
 ```
 Axes match `src/sky/coords.js`. Near-star distances are compressed for play; say how in a comment.

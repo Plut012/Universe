@@ -4,7 +4,7 @@ A small ship with an analog console for exploring real space.
 
     ./run.sh              serve on localhost and open the game in your browser
     ./run.sh --showcase   the same, opening the showcase
-    ./test.sh             prove the claims that can be proven, in headless Chrome (about a minute)
+    ./test.sh             prove the claims that can be proven, in headless Chrome, three pages at a time (about two minutes)
     ./test.sh --prove     also break the code on purpose, to check the tests notice
 
 ## Flying
@@ -16,6 +16,8 @@ One click steps aboard: full screen, the mouse held, sound on. Esc lets go and p
 - **Touch:** drag on the glass to steer, down for nose up. Press or drag anything else: the brass lens on the dash is the tablet, the brass pointers on the posts turn your head. The throttle held hard down brakes.
 - **She has momentum.** Shut the throttle and she coasts for ever. Open, her course comes round after her nose, seconds late; the small winged dot on the glass is where she is truly going.
 - **Near a star:** keep the nose a little off its edge with the engine on, and she swings round it. Nearer the edge, or slower, is deeper: more fuel, more heat, and at last a depth that kills in about three seconds. Nothing will stop you. Destroyed, you wake at home, whole, without that trip.
+- **How deep you are,** without a gauge: a rumble before there is any gas; the scoop clunks open and gold gas winds in under the nose, with a rush that rises as more comes; then a roar, fire standing on the bow and climbing the glass, the cabin heaving, fittings rattling, lamps flickering, and near the bottom a howl. Climbing out, everything goes quiet.
+- **What breaks, always in this order:** the lamp overhead bursts; she smokes; a cable shakes loose and arcs; the glass cracks, farther with every bit of harm. Harm is what the hull has lost or how far the core has gone past amber, whichever is worse. The marks stay until she is home.
 - **Menu**, top right while paused: the keys, which way up the mouse and the arrows are, roll on the mouse as in Elite, start over, and the feel numbers. The game keeps itself in the browser.
 
 - `docs/vision.md`: what this is
@@ -23,7 +25,7 @@ One click steps aboard: full screen, the mouse held, sound on. Esc lets go and p
 - `docs/research/flight-controls.md`: how other games fly with a mouse, and why this one does as it does
 
 ## Where things are
-- `index.html` and `src/game.js` are the game: one ship, one flight, the outside and the cabin, joined up. `src/pilot.js` is your hands, `src/aboard.js` how the game takes hold of the mouse and the screen, `src/guide.js` what the tablet's hint says and when it is worth saying, `src/ship-sound.js` what she sounds like, `src/keep.js` the saved game, `src/pause.js` stopping and going on.
+- `index.html` and `src/game.js` are the game: one ship, one flight, the outside and the cabin, joined up. `src/pilot.js` is your hands, `src/aboard.js` how the game takes hold of the mouse and the screen, `src/guide.js` what the tablet's hint says and when it is worth saying, `src/ship-sound.js` what she sounds like (its head lists every layer and what drives it), `src/keep.js` the saved game, `src/pause.js` stopping and going on.
 - `src/` is the project. `showcase/` is only a front door to it, and `showcase/exhibits.js` lists what it shows.
 - `src/cockpits/`: one module per cockpit, each with its facts beside it (`stations.js`, `sighting.js`, `spectra.js`).
 - `src/stage.js`: the seat. One renderer, one loop, the pilot's head. `stage.enter(cockpit)` swaps what is in front of it.
@@ -32,8 +34,8 @@ One click steps aboard: full screen, the mouse held, sound on. Esc lets go and p
 - `src/world/`: stars as places. Their facts with sources, the systems, space near a star, and flight between them. No graphics either.
 - `src/controls/`: knob, lever, switch, key, needle, lamp and counter, with their physics. `hands.js` joins them to mouse, touch and keyboard.
 - `src/look/`: flat paint, ink outlines, shapes and lettering.
-- `src/cabin/`: the room you sit in. `shell.js` is the canopy and where the dash's lip is, `forward.js` the dash, `tablet.js` the tablet and its chart, `seat.js` how the seat lies to the nose, `sight.js` the ring on the glass.
-- `src/space/`: everything outside the windows.
+- `src/cabin/`: the room you sit in. `shell.js` is the canopy and where the dash's lip is, `forward.js` the dash, `tablet.js` the tablet and its chart, `seat.js` how the seat lies to the nose, `sight.js` the ring on the glass, `harm.js` everything a star breaks or marks, drawn from the ship's own readings.
+- `src/space/`: everything outside the windows. `gas.js` is the fuel going into the scoop and the fire on her bow.
 - `src/tuning.json`: every feel number. The Tune drawer copies out a whole replacement for it.
 
 There is no build step. Any static file server will do.

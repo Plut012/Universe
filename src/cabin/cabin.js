@@ -13,6 +13,10 @@
 // `guide` (src/guide.js) works out the hint the tablet shows; without it the tablet has only its chart.
 // `pilot` (src/pilot.js) steers, and turns the head with the right mouse button; without it the glass is only glass.
 // `sound`, if given, is { on, set(on) }: what the switch by the speaker works.
+//
+// What a star does to her is shown here and decided nowhere here: `cabin.harm` (harm.js) draws flicker, the burst lamp, smoke,
+// the arcing cable, the crack and the soot from `ship.readings`; the shake and its slow heave come from `readings.shake` and
+// `flight.view.depth`; the light from under the nose from `light().fire` and the fuel going in. `cabin.state().harm` says what shows.
 import * as THREE from 'three';
 import { Look } from '../look/look.js';
 import { Spring } from '../controls/motion.js';
@@ -86,7 +90,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
 
   const harm = buildHarm(env, { left }), pencilY = shell.pencil.position.y;
   // The fire on her bow lights her from under the nose, and the gas going into the scoop glows amber there.
-  const underNose = paint.lamp(paint.group({ at: [0, -3.5, -11.6] }), '#ffffff', 9.5), fireTint = paint.lamps.at(-1).tint, AMBER = new THREE.Color('#ffb545');
+  const underNose = paint.lamp(paint.group({ at: [0, -3.4, -11.2] }), '#ffffff', 7), fireTint = paint.lamps.at(-1).tint, AMBER = new THREE.Color('#ffb545');
   const off = [
     ship.on('creak', ({ stress }) => { kick = Math.min(1, kick + 0.4 + stress * 0.5); }),
     ship.on('hurt', ({ lost }) => { kick = Math.min(1.6, kick + 0.3 + lost * 3); }),

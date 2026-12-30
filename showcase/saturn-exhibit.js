@@ -15,7 +15,7 @@ export function saturnExhibit(stage, options = {}) {
   const bar = Object.assign(document.createElement('div'), { className: 'strip' }), said = document.createElement('p');
   bar.style.cssText = 'background:#e2dac8;height:30px;font-size:13px';
   const button = (text, does) => Object.assign(document.createElement('button'), { type: 'button', textContent: text, onclick: does });
-  said.textContent = 'Go past it, low and steady. Mouse or a drag on the glass: the stick, down for nose up. W S throttle, S held brakes, Q E tilt, F the crossing drive.';
+  said.textContent = 'Go past it, low and steady. Mouse or a drag on the glass: the stick, down for nose up. W S throttle, S held brakes, A D tilt, F the crossing drive.';
   const off = [flight.on('passed', ({ share }) => { best = Math.max(best, share); said.textContent = `That pass: ${Math.round(share * 100)} in a hundred. Best: ${Math.round(best * 100)}. (The game itself never says so in numbers.)`; })];
   const held = () => { stage.held = document.pointerLockElement === stage.canvas; };
   document.addEventListener('pointerlockchange', held);

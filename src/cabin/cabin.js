@@ -169,7 +169,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
   const cabin = {
     sky, forward, left, right, shell, log, tablet,
     look: paint, sight,
-    parts: { ...forward.parts, ...left.parts, ...right.parts, ...signs.parts, tablet: tablet.control.lens, stick },
+    parts: { ...forward.parts, ...right.parts, ...signs.parts, tablet: tablet.control.lens, stick },
     /** The one long jump home, or why not: 'fuel', 'home', 'busy', or null when she goes. */
     home: () => forward.home(),
     /** Turns the head: 'left', 'forward' or 'right'. `atOnce` skips the movement. */

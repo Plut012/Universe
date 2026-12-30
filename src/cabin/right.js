@@ -6,13 +6,13 @@ import { printed } from '../look/print.js';
 import * as S from '../look/shapes.js';
 import { Page } from '../controls/key.js';
 import { Lamp } from '../controls/readouts.js';
-import { C, LABEL, NUM, holed, plate, toggle, walnut } from './kit.js';
+import { C, LABEL, NUM, holed, plate, toggle, metal } from './kit.js';
 import { WALL } from './shell.js';
 
 export function buildRight({ look, P, stage, sound }, on, log) {
   const desk = look.group({ on, at: [0.8, -2.58, -9.57], turn: [-0.44, 0, 0] }); // clear of the forward dash, where the bays meet
-  look.mesh(S.slab(9.7, 3.6, 0.5, 0.1), P.umber, { on: desk, at: [0, -0.1, -0.5] });
-  look.mesh(S.face(9.6, 3.5), look.paint('#ffffff', { gloss: 0.12, print: printed(9.6, 3.5, (pen, w, h) => walnut(pen, w, h, 17), { density: 90 }) }), { on: desk, at: [0, -0.1, 0.004], cast: false });
+  look.mesh(S.slab(9.7, 3.6, 0.5, 0.1), P.panelDark, { on: desk, at: [0, -0.1, -0.5] });
+  look.mesh(S.face(9.6, 3.5), look.paint('#ffffff', { gloss: 0.12, print: printed(9.6, 3.5, (pen, w, h) => metal(pen, w, h, 17), { density: 90 }) }), { on: desk, at: [0, -0.1, 0.004], cast: false });
   // A leather writing top, let into the wood.
   look.mesh(S.slab(4.9, 2.6, 0.06, 0.12, 0.02), look.paint('#6b2f25'), { on: desk, at: [-1.3, 0.05, 0] });
 
@@ -48,7 +48,7 @@ export function buildRight({ look, P, stage, sound }, on, log) {
 
   // --- The plate rack: empty until there is a camera -----------------------------------------------
   const rack = look.group({ on, at: [0.9, -1.3, -11.3], turn: [-Math.PI / 2, 0, 0] });
-  look.mesh(S.slab(2.5, 1.5, 0.16, 0.08, 0.03), P.walnut, { on: rack });
+  look.mesh(S.slab(2.5, 1.5, 0.16, 0.08, 0.03), P.metal, { on: rack });
   for (let i = 0; i < 8; i++) look.mesh(S.slab(0.07, 1.26, 0.95, 0.03, 0.02), P.brass, { on: rack, at: [-1.05 + i * 0.3, 0, 0.14] });
   // The book is held to the sloping desk as things are at sea: a ledge under it and a strap across.
   look.mesh(S.slab(4.5, 0.14, 0.26, 0.05, 0.03), P.brass, { on: desk, at: [-1.3, -1.2, 0.04] });

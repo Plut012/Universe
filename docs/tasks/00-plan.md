@@ -19,6 +19,15 @@ Third stretch, from the new vision (2026-12-30):
 - [x] **11 Real planets.** `tools/worlds.py` and `data/worlds.json`; see `docs/worlds.md`. Not read by the game until 10.
 - [ ] **12 Real stars.** Check every star within 20 light-years against current distances: add the missing ones (Teegarden's Star, GJ 3323, brown dwarfs), correct the wrong ones, drop any that are not really near. Same line as the planets: catalogues and code, no typing. It changes the chart, so it needs the jump tests. Depends on: nothing.
 
+- [x] **13 Cockpit and controls.** From the owner: "the cockpit ui and controls are bad". The stick, the open window, the panel. Research and reasons in `docs/research/cockpit-and-controls.md`. **Waits for the owner's hand.**
+
+**Found while building 13, for the playtest**
+- The question to settle by feel: should the stick stay (now) or spring back (menu)? Full turn, then hands off: staying, a click stops her within 12°; springing back, she runs on 22° in 1.5 s. Before, it was 57° in 4.5 s.
+- `flight.sideGrip` bends her course after her nose near planets: 4 s for a right angle, not 10, and she loses less speed than before. It is off on the fall to a star, which is as it was. Whether stars should have it too is a question for whoever flies.
+- Low and level, Saturn's edge is in the glass only about a quarter of the time. The ball and HEIGHT are there for that. If it is not enough, the next thing to try is letting her roll by herself until what is below is underneath.
+- Dials come from `dial` in `src/cabin/kit.js` and caution lights from the list `LIGHTS` in `src/cabin/forward.js`: a new one is a name there and one line saying when. A second ship wants the panel's layout as data; it is one table, `X`, already.
+- The right bay is still a desk with mostly empty places. It waits for photographs, jobs and selling.
+
 **Found while building 10, for its gate and what follows**
 - Gears became one drive: engaged, the throttle picks a speed by ratios, 0.1 to 75 solar radii a second; let go, she stops in about a second beside whatever is near. True distances work: Sun to Saturn is 44 to 70 s, depending on nerve. No squeezing was needed.
 - Beside a world all lengths are in its radii (`flight.beside`), so the handling that was tuned for stars is the same there. `flight.fromStar` is where she is whatever she is beside.

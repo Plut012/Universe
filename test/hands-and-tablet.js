@@ -386,8 +386,8 @@ export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
   });
 
   await test('No label on a dial runs into another or under the bezel, and no screw covers one', () => {
-    const c = seat(), dials = [...c.look.print].filter((t) => t.words?.length && t.image.width === t.image.height && t.words.some((w) => ['HEAT', 'HULL', 'BUS', 'LOAD', 'SOUND', 'STRAIN'].includes(w.text)));
-    ok(dials.length === 6, `${dials.length} dials with names`);
+    const c = seat(), dials = [...c.look.print].filter((t) => t.words?.length && t.image.width === t.image.height && t.words.some((w) => ['HEAT', 'HULL', 'FUEL', 'POWER', 'SPEED', 'SECONDS', 'HEIGHT', 'BUS', 'LOAD', 'SOUND', 'STRAIN'].includes(w.text)));
+    ok(dials.length === 11, `${dials.length} dials with names`);
     for (const { words, image } of dials) {
       const r = image.width / 250 / 2, title = words.map((w) => w.text).join(', ');
       for (const [i, a] of words.entries()) {
@@ -414,7 +414,7 @@ export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
     ok(tags === 4, `${tags} names on the four covers`);
     // The left bay's panel: no dial, glass, lamp or switch stands on a word, and no word on another.
     const { words, stands } = c.left.lettering();
-    ok(words.length >= 9 && stands.length >= 14, `${words.length} words and ${stands.length} things on the left panel`);
+    ok(words.length >= 9 && stands.length >= 11, `${words.length} words and ${stands.length} things on the left panel`);
     for (const [i, a] of words.entries()) {
       for (const b of words.slice(i + 1)) ok(a.right < b.left || b.right < a.left || a.bottom > b.top || b.bottom > a.top, `'${a.text}' runs into '${b.text}' on the left panel`);
       for (const s of stands) {

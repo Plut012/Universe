@@ -28,10 +28,10 @@
 // PASS      Close over a world the recorders run by themselves. `pass` is what they have.
 import { tuning } from '../tuning.js';
 import { Events } from './events.js';
-import { conditions, cross, dot, placeBodies, plus, size, spun, swing, times, turned, unit } from './near-star.js';
+import { bands, conditions, cross, dot, placeBodies, plus, size, spun, swing, times, turned, unit } from './near-star.js';
 import { Dice, wander } from './random.js';
 import { gatherSystems, HOME } from './systems.js';
-import { airBands, conditionsNear, gatherWorlds, patchBelow, ringCrossed } from './worlds.js';
+import { airBands, conditionsNear, gatherWorlds, iceAhead, patchBelow, ringCrossed } from './worlds.js';
 
 export const STEP = 1 / 120;
 const AHEAD = [0, 0, -1], DEG = 180 / Math.PI;
@@ -113,6 +113,17 @@ export class Flight {
     const nose = turned(AHEAD, this.heading), off = (w) => angle(nose, plus(w.at, this.at, -1));
     return this.worlds.length ? this.worlds.reduce((a, b) => (off(b) < off(a) ? b : a)) : null;
   }
+
+  /** The nearest thing there is to fall on: `up`, a unit vector away from it, `height` and `closing` in the lengths she flies by, and the heights where its gas begins (`top`) and kills (`kill`). Null between planets. */
+  get under() {
+    if (this.phase !== 'cruise' || this.crossing) return null;
+    if (this.beside) return { up: unit(this.at), height: this.pass.height > 1e6 ? size(this.at) - 1 : this.pass.height, closing: this.pass.closing, ...airBands() };
+    const near = this.bodies.map((b) => ({ b, to: plus(this.at, b.at, -1) })).sort((p, q) => size(p.to) - p.b.radius - size(q.to) + q.b.radius)[0], { top, kill } = bands(near.b.facts);
+    return { up: unit(near.to), height: size(near.to) - near.b.radius, closing: this.skim.closing, top: top * near.b.radius, kill: kill * near.b.radius };
+  }
+
+  /** Ice she will go through if nothing changes: { seconds, thick }, or null. */
+  get iceAhead() { return this.beside ? iceAhead(this.beside.facts, this.at, this.velocity) : null; }
 
   /** How she lies to a world: its direction, its distance in its own radii, and the seconds to it at this speed (Infinity if she is not nearing it). */
   toWorld(world) {

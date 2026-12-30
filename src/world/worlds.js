@@ -73,6 +73,14 @@ export function ringCrossed({ pole, rings }, a, b) {
   return { ring: ring?.name ?? null, thick: ring ? ring.thick / Math.max(0.12, Math.abs(q - p) / (size(step) || 1)) : 0 };
 }
 
+/** The next ice in her way if nothing changes: { seconds, thick }, or null. Gaps and dust do not count. */
+export function iceAhead({ pole, rings }, at, velocity) {
+  const high = dot(at, pole), sinking = dot(velocity, pole), seconds = -high / sinking;
+  if (!(seconds > 0) || !Number.isFinite(seconds)) return null;
+  const meets = size(plus(at, velocity, seconds)), ring = rings.find((r) => meets >= r.from && meets < r.to);
+  return ring && ring.thick > 0.01 ? { seconds, thick: ring.thick } : null;
+}
+
 // Patches of ground, all the same size, set round a world as seeds are in a sunflower.
 const PATCHES = 64, SEEDS = Array.from({ length: PATCHES }, (_, i) => { const up = 1 - (2 * i + 1) / PATCHES, flat = Math.sqrt(1 - up * up), turn = i * Math.PI * (3 - Math.sqrt(5)); return [flat * Math.cos(turn), up, flat * Math.sin(turn)]; });
 /** Which patch of a world is under `at`, as a number. */

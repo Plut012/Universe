@@ -138,16 +138,15 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
     run(1);
     const calm = cabin.state();
     // Nothing on the dash says that all is well: at rest every lamp on it is dark.
-    ok(Object.keys(calm.lamps).join() === 'heat,fuel,hull' && Object.values(calm.lamps).every((l) => l < 0.05) && calm.locks.every((l) => l < 0.05), `at rest no lamp should be lit: ${JSON.stringify(calm.lamps)}, ${calm.locks}`);
-    near(calm.fuel, 1, 0.03, 'the fuel glass, full');
+    ok(Object.keys(calm.lamps).length === 8 && Object.values(calm.lamps).every((l) => l < 0.05) && calm.locks.every((l) => l < 0.05), `at rest no lamp should be lit: ${JSON.stringify(calm.lamps)}, ${calm.locks}`);
+    near(calm.fuel, 1, 0.03, 'the fuel needle, full');
     Object.assign(ship.state, { core: 0.9, frame: 0.9, skin: 1.5, fuel: 0.4, hull: 0.45 });
     run(1.5);
     const hot = cabin.state();
     near(hot.core, ship.readings.core, 0.04, 'thick heat needle against the core reading');
     near(hot.skin, ship.readings.skin, 0.06, 'thin heat needle against the skin reading');
-    near(hot.fuel, ship.readings.fuel, 0.03, 'the fuel glass');
+    near(hot.fuel, ship.readings.fuel, 0.03, 'fuel needle'); near(hot.bus, ship.readings.bus, 0.05, 'power needle');
     near(hot.hull, ship.readings.hull, 0.04, 'hull needle');
-    near(cabin.forward.readouts.fuel.column.scale.x, ship.readings.fuel, 0.03, 'how much of the glass the fuel fills');
     ok(hot.lamps.heat > 0.4 && hot.lamps.hull > 0.4 && hot.lamps.fuel < 0.05, `the heat and hull lamps should be lit, and the fuel's dark: ${JSON.stringify(hot.lamps)}`);
     Object.assign(ship.state, { battery: 0.04 });
     Object.assign(ship.controls, { cooling: true, stabiliser: true });
@@ -157,6 +156,32 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
     ok(ship.readings.bus > 0.02 && ship.readings.bus < 0.4 && sagged.power < 0.45 && sagged.lit < hot.lit - 0.25, `bus ${ship.readings.bus}: lamp power ${sagged.power}, dial light ${hot.lit} then ${sagged.lit}`);
     ok(cabin.parts.cooling.state === 1 && cabin.parts.stabiliser.state === 1, 'switches should move to match the ship');
     return `lamp power ${sagged.power.toFixed(2)} at bus ${ship.readings.bus.toFixed(2)}`;
+  });
+
+  await test('Cabin: speed, height and the ball tell the truth, near a star, near a world and between them', () => {
+    const c = stage.enter((s) => game(s, { keep: false, seed: 11, habits: { sound: false } })), { flight } = c, read = () => c.state(), at = (h) => Math.log(h / 0.03) / Math.log(1000);
+    const place = (o) => { Object.assign(flight, { turning: [0, 0, 0], ...o }); flight.ship.controls.throttle = 0; };
+    const look = (way, up) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(...way), new THREE.Vector3(...up))).toArray();
+    const over = (h, way, up, v) => { for (let i = 0; i < 90; i++) { place({ at: [0, 1 + h, 0], velocity: v, heading: look(way, up) }); run(1 / 60); } return read(); };
+    // Level, wings level: sky above, the pole of the ball straight up, and the height its own.
+    const level = over(4, [0, 0, -1], [0, 1, 0], [0, 0, -0.9]);
+    ok(level.down && level.sky[1] > 0.99, `level: ${level.sky}`); near(level.height, at(4), 0.02, 'height'); near(level.speed, 0.9 / 1.5 / 1.2, 0.03, 'speed'); near(level.asked, 0, 0.02, 'nothing asked of the engine');
+    // Nose down, more of what is below shows; rolled right, the sky leans left, as it does in the window.
+    const dive = over(4, [0, -0.6, -0.8], [0, 1, 0], [0, 0, -0.9]); ok(dive.sky[2] < -0.5, `nose down, the sky goes over the back: ${dive.sky}`);
+    const lift = over(4, [0, 0.6, -0.8], [0, 1, 0], [0, 0, -0.9]); ok(lift.sky[2] > 0.5, `nose up, it comes to the front: ${lift.sky}`);
+    const rolled = over(4, [0, 0, -1], [0.7, 0.7, 0], [0, 0, -0.9]); ok(rolled.sky[0] < -0.6, `right side down, the sky leans left: ${rolled.sky}`);
+    // Falling, the thin needle runs ahead of the thick one.
+    const sinking = over(4, [0, 0, -1], [0, 1, 0], [0, -0.8, 0]); ok(sinking.soon < sinking.height - 0.05, `sinking: ${sinking.soon} under ${sinking.height}`);
+    // Far from anything, and crossing: no ball, and the card counts seconds.
+    place({ at: [0, 400, 0], velocity: [0, 0, -1], skim: { height: 400, depth: 0, closing: 0 } }); run(1); ok(!read().down && read().over === null, 'nothing below out there');
+    const to = flight.toWorld(flight.worlds[0]).direction; place({ heading: look(to, [0, 1, 0]) }); ok(flight.cross(true) === null, 'crossing'); flight.ship.controls.throttle = 1; run(6);
+    ok(Math.abs(read().seconds - flight.toWorld(flight.worlds[0]).seconds) < 0.5 && read().speed > 0, `seconds: ${read().seconds}`);
+    // Beside Saturn: the ice light comes on before the ice does.
+    const [saturn] = flight.worlds, { pole } = saturn.facts, out = unit([pole[1], -pole[0], 0]);
+    place({ crossing: null, beside: saturn, pass: { id: 'saturn', frames: [], taking: 0, low: false, height: 1, depth: 0, closing: 0 }, at: out.map((v, i) => v * 1.8 + pole[i] * 1.2), velocity: pole.map((v) => -v * 0.3) }); run(0.5);
+    ok(flight.iceAhead.seconds > 2.5 && flight.iceAhead.seconds < 4 && read().lamps.ice > 0.4, `ice in ${flight.iceAhead.seconds} s, its light at ${read().lamps.ice}`);
+    place({ velocity: pole.map((v) => v * 0.3) }); run(1.5); ok(!flight.iceAhead && read().lamps.ice < 0.1, 'and goes out when she turns away');
+    ok(read().down, 'and Saturn is what is below');
   });
 
   await test('Cabin: the head turns left and right and comes back, with the forward window still in the corner of the eye', () => {
@@ -206,7 +231,7 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
   });
 
   await test('No teaching text in the cabin: nothing is printed in it but short engraved names, the log and the clock’s numerals', () => {
-    const NAMES = ['FUEL', 'E', 'F', 'HEAT', 'HULL', 'POWER', 'SKIN', 'CORE', 'COOLING', 'STEADY', 'DRIVE', 'BUS', 'LOAD', 'SOUND', 'STRAIN', 'DRIVE COIL', 'COOLING FINS', 'GYRO', 'CAMERA FILTERS', 'CAMERA', 'UT', '▼', '▲'];
+    const NAMES = ['FUEL', 'E', 'F', 'HEAT', 'HULL', 'POWER', 'SKIN', 'CORE', 'COOLING', 'STEADY', 'DRIVE', 'BUS', 'LOAD', 'SOUND', 'STRAIN', 'SPEED', 'SECONDS', 'HEIGHT', '.1', 'LOW', 'ICE', 'FLARE', 'REC', 'CROSS', 'COOL', 'CHARGE', 'COURSE', 'ALIGN', 'READY', 'DRIVE COIL', 'COOLING FINS', 'GYRO', 'CAMERA FILTERS', 'CAMERA', 'UT', '▼', '▲'];
     stage.pointer = { x: 0, y: 0 };
     const c = stage.enter((s) => game(s, { keep: false, seed: 11, habits: { sound: false } })), seen = new Set();
     for (const raised of [false, true]) {
@@ -219,7 +244,7 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
         for (const text of words.filter(Boolean)) { ok(NAMES.includes(text) || /^\d{1,2}$/.test(text), `'${text}' is printed in the cabin`); seen.add(text); }
       }
     }
-    for (const text of ['FUEL', 'HEAT', 'HULL']) ok(seen.has(text), `the forward dash should still name ${text}`);
+    for (const text of ['FUEL', 'HEAT', 'HULL', 'SPEED', 'HEIGHT']) ok(seen.has(text), `the forward dash should still name ${text}`);
     return `${seen.size} different marks: ${[...seen].join(' ')}`;
   });
 

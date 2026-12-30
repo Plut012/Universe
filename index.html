@@ -11,14 +11,16 @@
 <body class="game">
 <main id="cabin"></main>
 <p class="warming" id="warming">Warming up</p>
-<button type="button" class="paused" id="paused" hidden><b>Paused</b><span id="how"></span></button>
+<button type="button" class="paused" id="paused" hidden><b id="what">Step aboard</b><span id="how"></span></button>
 <button type="button" class="show" id="menu" aria-expanded="false" aria-controls="drawer">Menu</button>
 <aside class="drawer" id="drawer" aria-label="Menu" hidden>
   <h2>Keys</h2>
   <dl id="keys"></dl>
-  <p>With a mouse or a finger: drag on the glass to steer, press anything else to use it. The throttle takes a press or a drag anywhere along its slot. The game is paused while this is open.</p>
+  <p>With a finger: drag on the glass to steer, press anything else to use it. The throttle takes a press or a drag anywhere along its slot; hold it hard down for the brakes.</p>
   <label class="tick"><input type="checkbox" id="sound"> Sound</label>
-  <label class="tick"><input type="checkbox" id="invert"> Pull back to climb</label>
+  <label class="tick"><input type="checkbox" id="flipMouse"> Mouse: push up and the nose comes up</label>
+  <label class="tick"><input type="checkbox" id="flipKeys"> Arrow keys and touch: up is nose up</label>
+  <label class="tick"><input type="checkbox" id="mouseRolls"> Mouse sideways tilts her (A and D turn)</label>
   <button type="button" id="over">Start over</button>
   <details><summary>Tune how she feels</summary><div id="tune"></div></details>
 </aside>
@@ -30,27 +32,28 @@ import { fillDrawer, GAME_SLIDERS } from './src/drawer.js';
 
 const $ = (id) => document.getElementById(id);
 try {
-  const game = await open($('cabin'), $('paused')), { habits, pause } = game;
+  const game = await open($('cabin'), $('paused')), { habits, pause, aboard } = game;
   globalThis.game = game; // for the console and for tools
   $('warming').remove();
   for (const [key, does] of KEYS) $('keys').append(Object.assign(document.createElement('dt'), { textContent: key }), Object.assign(document.createElement('dd'), { textContent: does }));
   fillDrawer($('tune'), GAME_SLIDERS);
-  $('how').textContent = matchMedia('(pointer: coarse)').matches ? 'Press anywhere to go on' : 'Press P, or click anywhere, to go on';
+  const finger = matchMedia('(pointer: coarse)').matches;
+  $('how').textContent = finger ? 'Press anywhere. Drag on the glass to steer.' : 'Click anywhere. The mouse is the stick, W the throttle, Q and E tilt. Esc lets go.';
   const menu = (shown) => {
     $('drawer').hidden = !shown;
     $('menu').textContent = shown ? 'Close' : 'Menu';
     $('menu').setAttribute('aria-expanded', String(shown));
-    $('sound').checked = habits.sound; $('invert').checked = habits.invert;
+    for (const k of Object.keys(habits)) $(k).checked = habits[k];
     $('over').textContent = 'Start over';
     if (!shown) $('menu').blur();
     pause.set('menu', shown);
   };
-  pause.onGoOn = () => { if (!$('drawer').hidden) menu(false); };
+  pause.onGoOn = () => { $('what').textContent = 'Paused'; $('how').textContent = finger ? 'Press anywhere to go on' : 'Click anywhere, or press P, to go on'; if (!$('drawer').hidden) menu(false); };
   $('menu').onclick = () => menu($('drawer').hidden);
   $('sound').onchange = () => { if ($('sound').checked !== habits.sound) game.stage.cockpit.pilot.onSound(); };
-  $('invert').onchange = () => { habits.invert = game.stage.cockpit.pilot.invert = $('invert').checked; };
+  for (const k of ['flipMouse', 'flipKeys', 'mouseRolls']) $(k).onchange = () => { habits[k] = $(k).checked; };
   // Asked twice, because it cannot be undone.
-  $('over').onclick = () => { if ($('over').textContent === 'Start over') $('over').textContent = 'Lose this ship’s log and start again?'; else { game.startOver(); pause.goOn(); } };
+  $('over').onclick = () => { if ($('over').textContent === 'Start over') $('over').textContent = 'Lose this ship’s log and start again?'; else { game.startOver(); aboard.come(); } };
 } catch (error) {
   $('warming')?.remove();
   $('trouble').hidden = false;

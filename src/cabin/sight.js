@@ -1,10 +1,11 @@
 // The reflector sight: pale lines of light laid on the forward glass, as in an old gunsight. They are
 // focused far away, so they stay on the sky however the head moves.
 //
-//   The ring        where the nose points. Whatever is in the ring is where she is going.
+//   The ring        where the nose points: where the engine pushes her.
+//   The winged dot  the way she is truly going. With drift, that is not the same thing.
 //   The diamond     the chosen star, named. In the ring, she is lined up.
 //   The arrow       the same star when the glass does not show it: turn that way.
-//   The two bars    beside the ring when she is low: the star's edge belongs level with them.
+//   The thin line   out of the ring: how far the stick is over, and which way the nose will go.
 // With nothing chosen, the arrow finds the star she is beside, while she needs its fuel.
 import * as THREE from 'three';
 import { printed } from '../look/print.js';
@@ -36,7 +37,7 @@ export function buildSight({ look, stage, flight, pilot }) {
     pen.disc(0, 0, 0.27, INK); pen.disc(0, 0, 0.11, C.bone);
   });
   const locked = light(10, 10, (pen) => twice(pen, 0.3, C.lit, () => pen.arc(0, 0, R(), 0, 7)));
-  const bars = light(26, 1, (pen) => twice(pen, 0.18, C.bone, () => { for (const s of [-1, 1]) { pen.moveTo(s * 5.4, 0); pen.lineTo(s * 9.6, 0); pen.lineTo(s * 9.6, 0.4); } }));
+  const course = light(4, 2.4, (pen) => twice(pen, 0.13, C.bone, () => { pen.arc(0, 0, 0.42, 0, 7); for (const [x, y] of [[-1, 0], [1, 0], [0, -1]]) { pen.moveTo(x * 0.42, y * 0.42); pen.lineTo(x * (y ? 0.85 : 1.3), y * 0.85); } }));
   let called = '';
   const mark = light(9, 3.4, (pen) => {
     const d = 0.75;
@@ -60,23 +61,26 @@ export function buildSight({ look, stage, flight, pilot }) {
   const at = new THREE.Vector3(), nose = new THREE.Vector3();
   const put = (mesh, [x, y, z], turn = 0) => { mesh.position.set(x, y, z).multiplyScalar(FAR / Math.hypot(x, y, z)); mesh.up.set(0, 1, 0); mesh.lookAt(root.position); mesh.rotateZ(turn); };
   // The star itself is only pointed out while there is something to go down for.
-  const seeking = ({ next, r }) => (next ? next.id === 'approach' || next.id === 'edge' : r.fuel < 0.6);
+  const seeking = ({ next, r }) => (next ? next.id === 'approach' : r.fuel < 0.6);
   let pointing = 0;
-  const shown = { ring: 0, bars: 0 };
+  const shown = { ring: 0, course: 0 };
   return {
     /** Where things are on the glass, for tools and tests. */
-    read: () => ({ mark: mark.visible, arrow: arrow.visible, called, name: { width: 9, words: name.map.words }, locked: locked.visible, bars: bars.visible, ringAt: nose.toArray(), pointing: arrow.visible ? Math.cos(pointing) : 0 }), // pointing: -1 left, 1 right
+    read: () => ({ mark: mark.visible, arrow: arrow.visible, called, name: { width: 9, words: name.map.words }, locked: locked.visible, course: course.visible ? course.position.toArray() : null, ringAt: nose.toArray(), pointing: arrow.visible ? Math.cos(pointing) : 0 }), // pointing: -1 left, 1 right
     update(dt, s) {
       root.position.copy(stage.camera.position);
       root.updateMatrixWorld();
-      const dir = noseInCabin(), cruising = flight.phase === 'cruise', { close } = flight.skim, power = 0.35 + 0.65 * s.power;
+      const dir = noseInCabin(), cruising = flight.phase === 'cruise', power = 0.35 + 0.65 * s.power;
       nose.set(...dir);
       const goal = flight.target ?? null, wanted = !cruising ? null : goal ? s.view.aim : seeking(s) ? s.view.star.direction : null;
-      shown.ring += ((cruising ? (goal || close > 0.2 ? 1 : 0.6) : 0) - shown.ring) * Math.min(1, dt * 5);
-      shown.bars += ((cruising && !goal ? clamp((close - 0.35) * 4) : 0) - shown.bars) * Math.min(1, dt * 4);
+      shown.ring += ((cruising ? (goal || flight.skim.height < 5 ? 1 : 0.6) : 0) - shown.ring) * Math.min(1, dt * 5);
+      // Dead ahead there is nothing to tell, and the dot would only sit in the ring.
+      const going = cruising && s.view.course ? fromSeat(s.view.course, s.view) : null, drift = going && glassShows(going) ? at.set(...going).angleTo(nose) / RAD : 0;
+      shown.course += (clamp((drift - 1) / 2) - shown.course) * Math.min(1, dt * 5);
       ring.visible = shown.ring > 0.02; ring.material.opacity = shown.ring * power;
-      bars.visible = shown.bars > 0.02; bars.material.opacity = shown.bars * power * 0.95;
-      put(ring, dir); put(bars, dir); put(locked, dir);
+      course.visible = drift > 0 && shown.course > 0.02; course.material.opacity = shown.course * power * 0.85;
+      if (course.visible) put(course, going);
+      put(ring, dir); put(locked, dir);
       locked.visible = !!goal && s.aligned;
       locked.material.opacity = power * (0.75 + 0.25 * Math.sin(s.t * 5));
 
@@ -95,9 +99,10 @@ export function buildSight({ look, stage, flight, pilot }) {
         put(name, [dir[0], dir[1] - 0.115, dir[2]]);
         arrow.material.opacity = name.material.opacity = power * (s.calm ? 1 : 0.8 + 0.2 * Math.sin(s.t * 5));
       }
-      const push = pilot ? Math.hypot(pilot.stick.x, pilot.stick.y) : 0;
+      // Tilt shows as turn when the mouse is what tilts her.
+      const over = pilot ? pilot.stick.x || (pilot.habits.mouseRolls ? pilot.stick.z : 0) : 0, push = pilot ? Math.hypot(over, pilot.stick.y) : 0;
       stick.visible = push > 0.04 && cruising;
-      if (stick.visible) { put(stick, dir, Math.atan2(pilot.stick.y, pilot.stick.x)); stick.scale.setScalar(Math.min(1, push)); stick.material.opacity = 0.8 * power; }
+      if (stick.visible) { put(stick, dir, Math.atan2(pilot.stick.y, over)); stick.scale.setScalar(Math.min(1, push)); stick.material.opacity = 0.7 * power; }
     },
   };
 }

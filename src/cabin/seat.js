@@ -16,7 +16,7 @@ export function noseInCabin() {
 
 /** flight.view as seen from the seat: `heading` is the cabin's instead of the nose's, banked a little into a turn. */
 export function seatView(view) {
-  const bank = -tuning.cabin.bankDegrees * RAD * (view.turning?.[1] ?? 0) / tuning.flight.turnRate / 2, down = (-tuning.cabin.seatDegrees * RAD) / 2;
+  const bank = -tuning.cabin.bankDegrees * RAD * (view.turning?.[1] ?? 0) / tuning.flight.yawRate / 2, down = (-tuning.cabin.seatDegrees * RAD) / 2;
   return { ...view, heading: spun(spun(view.heading, [0, 0, Math.sin(bank), Math.cos(bank)]), [Math.sin(down), 0, 0, Math.cos(down)]) };
 }
 

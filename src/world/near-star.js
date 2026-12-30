@@ -1,16 +1,19 @@
-// Space near a star, squeezed so that it can be flown in a minute.
+// Space near a star, squeezed so that falling into it takes half a minute.
 //
 // TRUE    radius, temperature, mass and companions, from star-facts.js.
-// BENT    1. Lengths are in radii of the main star, so every star is a similar size to fly round.
-//         2. The ship covers ground in proportion to its height: the far approach takes seconds and
-//            the last stretch still has room to be careful. Real speeds would need days, or a crash.
+// BENT    1. Lengths are in radii of the main star, so every star is a similar size to fly round. One scale
+//            holds all the way in: nothing here slows a ship down because it is near.
+//         2. Speed. She covers up to about one radius a second. At the Sun that is twice the speed of light,
+//            and a real fall from where a jump lets go would take days.
 //         3. A companion d true radii away is put at 1 + companionSpread x ln(d), plus its own
 //            width for room to pass. Sirius B is really about 2,500 Sirius radii out; here it is
-//            about 4. Its size stays true. Which side it is on is chance.
+//            about 7. Its size stays true. Which side it is on is chance.
 //         4. The gas you skim follows the real rule for how far a hot atmosphere spreads (temperature
-//            x radius / mass), exaggerated. So a hot star has a deep, thin-edged sea of gas, and a
+//            x radius / mass), greatly exaggerated. So a hot star has a deep, thin-edged sea of gas, and a
 //            red dwarf a skin of it. Light and gravity keep the inverse square, with the differences
 //            between stars toned down.
+//         5. The depth that kills is where that gas reaches one density, the same at every star. A real ship
+//            would be gone long before.
 import { tuning } from '../tuning.js';
 
 const SUN_K = 5772, SUN_RADIUS_AU = 0.0046505;
@@ -52,22 +55,31 @@ export function placeBodies({ facts, companions }, dice) {
 /** The height, in a star's own radii, over which its gas thins by e. */
 export const gasDepth = ({ temperature, radius, mass }) => tuning.flight.gasDepth * (((temperature / SUN_K) * radius) / mass) ** tuning.flight.gasContrast;
 
-/** What it is like at `at`: { height above the nearest surface, pull (vector), light, gas, gravity, tide, touching }. */
+/** Heights above a star, in its own radii: `top`, where there is first gas worth scooping, and `kill`, below which no ship lasts. */
+export function bands(facts) {
+  const depth = gasDepth(facts);
+  return { top: depth * Math.log(1 / tuning.flight.scoopGas), kill: depth * Math.log(1 / tuning.flight.killGas) };
+}
+
+/**
+ * What it is like at `at`: { height above the nearest surface, nearest (that body), pull (vector), light, gas, gravity, tide, touching,
+ * depth }. `depth` is 0 above the gas, 1 at the depth that kills and more below it.
+ */
 export function conditions(bodies, at) {
   const t = tuning.flight, main = bodies[0].facts;
   const surface = t.gravity * (main.mass / main.radius ** 2) ** t.gravityContrast;
-  const here = { height: Infinity, nearest: bodies[0], pull: [0, 0, 0], light: 0, gas: 0, tide: 0, gravity: 0, touching: false };
+  const here = { height: Infinity, nearest: bodies[0], pull: [0, 0, 0], light: 0, gas: 0, depth: 0, tide: 0, gravity: 0, touching: false };
   for (const body of bodies) {
     const to = plus(body.at, at, -1), far = size(to), radii = far / body.radius, { temperature, radius, mass } = body.facts;
     const companion = body !== bodies[0];
-    // Counting companions as a little farther keeps a pass by one brisk: it tugs, but does not hold you.
-    const height = far - body.radius + (companion ? 0.5 : 0);
+    const height = far - body.radius;
     if (height < here.height) { here.height = height; here.nearest = body; }
     if (radii < 1.01) here.touching = true;
     here.light += (t.light * (temperature / SUN_K) ** t.lightContrast) / radii ** 2;
-    const depth = gasDepth(body.facts);
-    here.gas += Math.exp(-Math.max(0, radii - 1) / depth);
-    const pull = (surface * body.mass * (companion ? t.companionPull : 1)) / (far * far + (companion ? 0.6 : 0));
+    const { top, kill } = bands(body.facts);
+    here.gas += Math.exp(-Math.max(0, radii - 1) / gasDepth(body.facts));
+    here.depth = Math.max(here.depth, (top - Math.max(0, radii - 1)) / (top - kill));
+    const pull = (surface * body.mass * (companion ? t.companionPull : 1)) / (far * far + (companion ? 0.6 : 0)); // softened, or a pass by a white dwarf would be a shot from a gun
     here.pull = plus(here.pull, to, pull / (far || 1));
     if (companion) here.tide += (body.mass * t.tide) / (far ** 3 + 0.3);
   }

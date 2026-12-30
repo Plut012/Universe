@@ -35,6 +35,10 @@ main canvas { display: block; width: 100%; height: 100%; user-select: none; -web
 /* The game's page: nothing but the cabin, and one quiet button that is plainly not part of the ship. */
 /* While the parts load. It is the only word ever shown outside the cabin. */
 .warming { position: fixed; inset: 0; margin: 0; display: grid; place-items: center; color: #ffb545; font-size: 17px; letter-spacing: .08em; }
+/* What the end looks like, over the cabin. */
+.veil { position: absolute; inset: 0; pointer-events: none; }
+/* The game has the mouse: nothing here could be pressed, so nothing is shown. */
+.held .show { display: none; }
 /* Over the whole cabin while the game is paused. */
 .paused { position: fixed; inset: 0; width: 100%; height: 100%; padding: 0; display: grid; place-content: center; justify-items: center; gap: 8px; background: rgba(13, 15, 22, .5); z-index: 1; cursor: pointer; }
 .paused[hidden] { display: none; }

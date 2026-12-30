@@ -165,7 +165,7 @@ export function buildChart({ look, P, stage, flight, ship }) {
       if (homeNote > 0 && (homeNote -= dt) <= 0) said = '';
       if (flight.target && bound?.id !== flight.target.id) bound = { id: flight.target.id, name: flight.target.name, far: Math.hypot(...flight.target.position.map((v, i) => v - flight.system.position[i])) };
       if (flight.phase === 'cruise' && !flight.target) bound = null;
-      riding = (flight.skim?.close ?? 0) > (riding ? 0.4 : 0.6);
+      riding = flight.skim.depth > (riding ? 0 : 0.1);
       trouble = !!s.next?.warns;
       const say = `${riding}|${trouble}|${flight.target?.id}|${flight.phase}|${flight.system.id}|${homeNote > 0}|${marks.some((m) => m.lamp)}`;
       if (say !== said) { said = say; words.redraw(); }

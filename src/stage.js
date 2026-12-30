@@ -38,6 +38,7 @@ export class Stage {
     this.rested = 0; // seconds since the mouse moved
     this.still = 0; // 1 while the head holds still for a hand that is aiming or pressing
     this.pressed = false; // it was pressing: catch up slowly
+    this.gripped = false; // see `held`
     this.paused = this.stale = false; // `stale`: the picture needs drawing again though nothing in it has moved
     Object.assign(this, { time: 0, quality: 1, slow: 0, settle: 0 });
     this.off = [];
@@ -48,6 +49,7 @@ export class Stage {
     on(window, 'pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
       if (e.isTrusted && !e.buttons) this.fingers.delete(e.pointerId); // let go outside the window
+      if (this.held) return;
       this.rested = 0;
       this.pointer = { x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 };
     });
@@ -63,6 +65,7 @@ export class Stage {
     this.leave();
     this.hands = new Hands(this.canvas, this.camera, this.shelf);
     this.hands.onEmpty = () => this.lean(null);
+    this.hands.mouseGone = this.held;
     this.sound = new Sound();
     if (this.paused) this.sound.hold('paused', true);
     this.stale = true;
@@ -92,6 +95,14 @@ export class Stage {
     this.leaningOn = page;
     if (page) this.lastPage = page;
     this.near.target = page ? 1 : 0;
+  }
+
+  /** Whether the game holds the mouse, as a joystick. Then it points at nothing, and the head rests in the middle. */
+  get held() { return this.gripped; }
+  set held(on) {
+    this.gripped = on;
+    if (on) { this.hands?.letGo(); this.pointer = { x: 0, y: 0 }; }
+    if (this.hands) this.hands.mouseGone = on;
   }
 
   /** Pauses everything, or goes on from exactly there. Every hand is taken off first, so nothing held comes back pressed. */

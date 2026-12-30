@@ -11,7 +11,7 @@
 // to 1 or a little more close to a fierce star. Without it the cabin works the light out from flight.view.
 // `log` is the list of places already visited, oldest first: { name, ly, note? }.
 // `guide` (src/guide.js) types the next step on the card; without it the card is blank.
-// `pilot` (src/pilot.js) steers by dragging on the glass; without it the glass is only glass.
+// `pilot` (src/pilot.js) steers, and turns the head with the right mouse button; without it the glass is only glass.
 // `sound`, if given, is { on, set(on) }: what the switch by the speaker works.
 import * as THREE from 'three';
 import { Look } from '../look/look.js';
@@ -106,12 +106,19 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
   }
   paint.print.add(soot);
 
+  const burn = (level) => { scorch = Math.min(4, level); soot.redraw(); left.scorched(scorch); };
   const off = [
-    ship.on('scorched', ({ by }) => { scorch = Math.min(4, scorch + (by === 'trip' ? 1.5 : 0.6)); soot.redraw(); left.scorched(scorch); }),
+    ship.on('scorched', () => burn(scorch + 0.6)),
     ship.on('creak', ({ stress }) => { kick = Math.min(1, kick + 0.4 + stress * 0.5); }),
-    ship.on('tripped', () => { kick = 1.6; }),
+    ship.on('hurt', ({ lost }) => { kick = Math.min(1.6, kick + 0.3 + lost * 3); }),
+    ship.on('destroyed', () => { kick = 1.6; }),
     flight.on('arrived', ({ system }) => { if (system.id !== 'sun') log.push({ name: system.name, ly: system.ly }); }),
-    flight.on('home', ({ towed }) => log.push({ name: 'Sun', ly: 0, note: towed ? 'towed home' : 'home' })),
+    flight.on('home', ({ towed, destroyed }) => {
+      burn(0); // home mends her
+      // A trip she did not come back from was never written down.
+      if (destroyed) while (log.length > 1 && log.at(-1).name !== 'Sun') log.pop();
+      else log.push({ name: 'Sun', ly: 0, note: towed ? 'towed home' : 'home' });
+    }),
   ];
 
   const gaze = new Spring(0, { speed: 6.5, ratio: 0.86 });
@@ -168,11 +175,12 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       view.yaw = (g * tuning.cabin.lookDegrees * Math.PI) / 180;
       // The head dips a little as it comes round, and leans towards what it looks at.
       view.pitch = -0.042 + 0.022 * side - 0.035 * Math.sin(Math.PI * Math.min(1, side));
+      if (pilot) { view.yaw += pilot.look.yaw; view.pitch += pilot.look.pitch; }
       view.width = 13.7 + 0.8 * side;
       view.at[0] = -g * 0.6 + wander(sense.t * 9, 3, 1) * shake * 0.07;
       view.at[1] = wander(sense.t * 11, 3, 2) * shake * 0.07 - kick * 0.03 * Math.sin(sense.t * 40);
       // Pushed back in the seat as she goes, and thrown forward as she stops.
-      pressed.target = flight.phase === 'jumping' ? 0.9 : Math.min(0.35, ship.controls.throttle * 0.25);
+      pressed.target = flight.phase === 'jumping' ? 0.9 : Math.min(0.35, ship.controls.throttle * 0.25) - 0.2 * (ship.controls.brake ?? 0);
       view.at[2] = -0.5 * side + pressed.value * k;
       return view;
     },
@@ -196,10 +204,9 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       was.heading = [...h];
       sway.x.target = clamp(turnY * 0.35, -0.6, 0.6) + s.tremble(41) * 1.5; sway.y.target = clamp(turnX * 0.35, -0.6, 0.6) + s.tremble(42) * 1.5;
       s.swing.x = s.calm ? 0 : sway.x.update(dt); s.swing.y = s.calm ? 0 : sway.y.update(dt);
-      // The medal on its chain is a plumb line: beside a star it hangs towards the star.
-      const { close } = flight.skim ?? { close: 0 }, down = close > 0.05 ? fromSeat(s.view.star.direction, s.view) : null;
-      if (down) { hung.x.target = clamp(Math.atan2(down[0], -down[1]), -1.3, 1.3) * close * Math.min(1, Math.hypot(down[0], down[1]) * 2); hung.y.target = clamp(Math.atan2(-down[2], Math.max(0.2, -down[1])), -0.7, 0.7) * close; }
-      else hung.x.target = hung.y.target = 0;
+      // The medal on its chain hangs back from whatever pushes her: engine, brakes and gusts. Gravity it falls with, as she does.
+      const [right, , back] = s.view.felt;
+      hung.x.target = clamp(-right * 0.9, -0.7, 0.7); hung.y.target = clamp(back * 0.9, -0.7, 0.7);
       shell.hang.rotation.z = s.swing.x + hung.x.update(dt); shell.hang.rotation.x = s.swing.y + hung.y.update(dt) * 0.7;
 
       if (s.calm) gaze.set(gaze.target);

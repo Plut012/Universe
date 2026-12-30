@@ -8,7 +8,8 @@ import { makeSpace } from './space/space.js';
 import { Ship } from './ship/ship.js';
 import { Flight } from './world/flight.js';
 import { Guide } from './guide.js';
-import { Pilot } from './pilot.js';
+import { HABITS, Pilot } from './pilot.js';
+import { Aboard } from './aboard.js';
 import { ShipSound } from './ship-sound.js';
 import { forget, recall, remember } from './keep.js';
 import { Pause } from './pause.js';
@@ -34,12 +35,12 @@ export function begin(stars, saved, seed) {
 export const packed = ({ ship, flight, log, guide }, habits) => ({ version: 1, ship: ship.save(), flight: flight.save(), log, guide: guide.save(), habits: { ...habits } });
 
 /**
- * The game as something to put on a stage. `habits` ({ sound, invert }) outlive a new start.
+ * The game as something to put on a stage. `habits` (see HABITS in src/pilot.js) outlive a new start.
  * `keep` is false for tests that must not touch what the browser remembers.
  */
-export function game(stage, { saved = null, habits = { sound: true, invert: false }, keep = true, seed = 1 + Math.floor(Math.random() * 1e9) } = {}) {
-  const world = begin(stage.stars, saved, seed), { ship, flight, guide, log } = world;
-  const pilot = new Pilot({ ship, invert: habits.invert }), space = makeSpace(stage.renderer, stage.stars);
+export function game(stage, { saved = null, habits: own = {}, keep = true, seed = 1 + Math.floor(Math.random() * 1e9) } = {}) {
+  const habits = Object.assign(own, { ...HABITS, ...own }), world = begin(stage.stars, saved, seed), { ship, flight, guide, log } = world;
+  const pilot = new Pilot({ ship, habits }), space = makeSpace(stage.renderer, stage.stars);
   const save = () => { if (keep) remember(packed(world, habits)); };
   const sound = { get on() { return habits.sound; }, set(on) { habits.sound = on; stage.sound.setOn(on); save(); } };
   const cabin = makeCabin(stage, { ship, flight, sky: space, light: () => space.light, log, guide, pilot, sound });
@@ -51,7 +52,21 @@ export function game(stage, { saved = null, habits = { sound: true, invert: fals
   const hidden = () => { if (document.hidden) save(); stage.sound.hold('hidden', document.hidden); };
   for (const type of WAKING) addEventListener(type, wake, true);
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', hidden);
-  const off = [flight.on('departed', save), flight.on('arrived', save), ship.on('tripped', save)];
+  const off = [flight.on('departed', save), flight.on('arrived', save), flight.on('home', save)];
+
+  // The end of her: white, then dark, and home comes up out of it. Nothing of it is drawn unless it is happening.
+  const veil = Object.assign(document.createElement('div'), { className: 'veil', hidden: true });
+  stage.holder.append(veil);
+  let dark = 0;
+  const fall = (dt) => {
+    const lost = flight.phase === 'destroyed', t = flight.phaseT * tuning.flight.lostSeconds;
+    dark = lost ? 1 : Math.max(0, dark - dt / 2.5);
+    veil.hidden = dark === 0;
+    if (!dark) return;
+    const white = lost && !space.calm ? Math.max(0, 1 - Math.max(0, t - 0.3) / 0.5) : 0;
+    veil.style.background = `rgb(${[255, 250, 240].map((v) => Math.round(v * white))})`;
+    veil.style.opacity = lost ? Math.min(1, t / 0.12) : dark ** 1.5;
+  };
 
   const { update, dispose } = cabin;
   let since = 0, awake = world.resumed ? 0 : 1; // a saved flight comes back slowly, so nobody lands in a dive with their hands off
@@ -65,6 +80,7 @@ export function game(stage, { saved = null, habits = { sound: true, invert: fals
     space.update(dt, seatView(flight.view));
     const moving = update(dt, t);
     noise.update(dt);
+    fall(dt);
     if ((since += dt) > 2) { since = 0; save(); }
     return moving;
   };
@@ -72,6 +88,7 @@ export function game(stage, { saved = null, habits = { sound: true, invert: fals
   cabin.paused = (on) => { if (on) pilot.rest(); else awake = Math.min(awake, 0.35); };
   cabin.dispose = () => {
     save();
+    veil.remove();
     for (const type of WAKING) removeEventListener(type, wake, true);
     removeEventListener('pagehide', save); document.removeEventListener('visibilitychange', hidden);
     for (const f of off) f();
@@ -80,11 +97,13 @@ export function game(stage, { saved = null, habits = { sound: true, invert: fals
   return Object.assign(cabin, { world, ship, flight, guide, pilot, habits, noise, save, start: () => { keep = false; forget(); } });
 }
 
-/** Opens the game in a page: `holder` gets the canvas, `sign` is shown while it is paused. Returns { stage, habits, pause, startOver }. */
+/** Opens the game in a page: `holder` gets the canvas, `sign` is shown while it is paused, as it is to begin with. Returns { stage, habits, pause, aboard, startOver }. */
 export async function open(holder, sign) {
   const [stars] = await Promise.all([loadCatalogue(), loadFonts()]);
   const stage = new Stage(holder, stars), saved = recall(), pause = new Pause(stage, holder, sign); // before the game, so that it hears keys first
-  const habits = { sound: true, invert: false, ...saved?.habits };
+  const habits = Object.fromEntries(Object.entries(HABITS).map(([k, v]) => [k, saved?.habits?.[k] ?? v]));
   stage.enter((s) => game(s, { saved, habits }));
-  return { stage, habits, pause, startOver() { stage.cockpit.start(); stage.enter((s) => game(s, { habits })); } };
+  const aboard = new Aboard(stage, pause, document.documentElement);
+  pause.set('ashore', true); // a browser gives nothing away without a click
+  return { stage, habits, pause, aboard, startOver() { stage.cockpit.start(); stage.enter((s) => game(s, { habits })); } };
 }

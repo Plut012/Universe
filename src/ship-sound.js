@@ -4,7 +4,7 @@
 //   hum      the power bus: it sinks in pitch as the bus sags, and is there whenever she is alive
 //   drive    a rising strain while the drive charges, dragged flat by a weak bus
 //   engine   the throttle; gas: what rushes over the hull; groan: the frame under load
-//   and single sounds: creaks, relays, breakers, one soft gong when a lamp first comes on, the crackle
+//   and single sounds: creaks, relays, one soft gong when a lamp first comes on, the crackle
 //   before a flare, the thump of a jump, and hot metal ticking as it cools in the quiet afterwards.
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
 
@@ -33,11 +33,7 @@ export class ShipSound {
       ship.on('charged', () => { hit({ pitch: 120, fall: 0.5, decay: 0.2, loud: 0.34, noise: 0.35, cut: 500 }); hit({ pitch: 294, decay: 1.4, loud: 0.1, parts: [1, 1.5, 2.01], after: 0.1 }); }),
       ship.on('sag', () => hit({ pitch: 66, fall: 0.5, decay: 0.7, loud: 0.28, noise: 0.2, cut: 220 })),
       ship.on('warning', ({ level }) => { if (this.wait.gong > 0) return; this.wait.gong = 5; hit({ pitch: level === 'bad' ? 233 : 311, decay: 1.8, loud: level === 'bad' ? 0.2 : 0.12, parts: [1, 2.0, 2.76] }); }),
-      ship.on('tripped', () => {
-        hit({ pitch: 58, fall: 0.4, decay: 1.3, loud: 0.6, noise: 0.4, cut: 180 });
-        for (let i = 0; i < 6; i++) this.#relay(0.3, 0.12 + i * 0.09 + Math.random() * 0.05); // the breakers, one after another
-        this.hush = 1;
-      }),
+      ship.on('destroyed', () => { hit({ pitch: 46, fall: 0.35, decay: 1.6, loud: 0.62, noise: 0.5, cut: 200 }); this.hush = 1; }), // and then nothing at all
       flight.on('departed', ({ rough }) => { hit({ pitch: 74, fall: 0.35, decay: 1.5, loud: 0.62, noise: 0.35, cut: 160 }); if (rough > 0.4) hit({ pitch: 110, fall: 0.5, decay: 0.8, loud: 0.3, noise: 0.5, cut: 300, after: 0.25 }); }),
       flight.on('arrived', ({ rough }) => { hit({ pitch: 48, fall: 0.6, decay: 1.8, loud: 0.5 + 0.12 * rough, noise: 0.25, cut: 140 }); this.hush = 1; }),
       flight.on('flare', () => hit({ pitch: 44, fall: 0.6, decay: 2.2, loud: 0.45, noise: 0.6, cut: 210 })),
@@ -59,7 +55,7 @@ export class ShipSound {
     const { ship, flight, wait } = this, r = ship.readings, view = flight.view, c = ship.controls, jumping = flight.phase === 'jumping';
     for (const k of Object.keys(wait)) wait[k] = Math.max(0, wait[k] - dt);
     this.hush *= Math.exp(-dt / 2.6);
-    const open = 1 - 0.85 * this.hush, bus = clamp(r.bus, 0.05, 1), sag = 0.6 + 0.4 * bus;
+    const gone = flight.phase === 'destroyed', open = gone ? 0 : 1 - 0.85 * this.hush, bus = clamp(r.bus, 0.05, 1), sag = 0.6 + 0.4 * bus;
 
     // What moved in the cabin since last time.
     const now = this.#positions();
@@ -74,13 +70,15 @@ export class ShipSound {
     this.under.set(0.05 * open, { pitch: 38 * sag });
     const charging = c.charge ? 1 : 0;
     this.drive.set(clamp(r.charge * 1.4) * (0.035 + 0.05 * charging) * open, { pitch: (78 + 118 * r.charge ** 1.3) * sag, cut: 260 + 420 * r.charge });
-    this.engine.set(ship.throttle * 0.34 * open, { cut: 70 + 190 * ship.throttle });
-    const rushing = clamp(r.fuelFlow * 1.6 + r.shake * 0.45 * (flight.skim.close)) * (0.4 + 0.6 * view.speed);
+    const push = Math.max(ship.throttle, ship.brake);
+    this.engine.set(push * 0.34 * open, { cut: 70 + 190 * push });
+    const rushing = clamp(r.fuelFlow * 1.6 + r.shake * 0.45 * clamp(flight.skim.depth)) * (0.4 + 0.6 * view.speed);
     this.gas.set(jumping ? 0 : rushing * 1.05 * open, { cut: 240 + 380 * clamp(r.fuelFlow * 1.2) });
     this.groan.set(clamp((r.stress - 0.35) * 1.6) * 0.1 * open, { pitch: 38 + 9 * r.stress });
     const go = jumping ? Math.sin(Math.PI * clamp(flight.phaseT * 1.02)) ** 0.5 : 0;
     this.rush.set(go * 0.7, { cut: 110 + 460 * go });
 
+    if (gone) { this.skin = r.skin; return; }
     // Before a flare, the wireless crackles.
     if (flight.flare > 0 && flight.flare < 0.3 && wait.crackle <= 0) {
       const near = Math.sqrt(flight.flare / 0.3);

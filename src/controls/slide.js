@@ -8,11 +8,12 @@ const CATCH = 0.06; // how near an end counts as the end, for a hand
  * `pose(v)` moves the parts, v from 0 to 1. `grip` is an object at the handle, used to follow the hand.
  * `head`, if given, is what the hand sees and takes hold of. Then a press anywhere else along the track
  * brings the handle there. The two ends take hold softly: near enough is all the way.
+ * `under` is true while a hand holds the handle hard down below its lowest end.
  */
 export class Slide extends Control {
   constructor({ grip, pose, head = null, value = 0, weight = 1, onMove, describe = null, ...rest }) {
     super({ role: 'slider', cursor: 'grab', ...rest });
-    Object.assign(this, { grip, head, pose, onMove, weight, held: false });
+    Object.assign(this, { grip, head, pose, onMove, weight, held: false, under: false });
     if (describe) this.describe = describe;
     this.spring = new Spring(value, { speed: 16 / Math.sqrt(weight), ratio: 0.85 });
     this.pose(value);
@@ -43,9 +44,10 @@ export class Slide extends Control {
   }
   drag(p) {
     const t = this.track, v = t.from + (p.x - t.x) * t.dx + (p.y - t.y) * t.dy;
+    this.under = v < -0.15;
     this.to(v < CATCH ? 0 : v > 1 - CATCH ? 1 : v);
   }
-  release() { this.held = false; }
+  release() { this.held = this.under = false; }
   wheel(steps, fine) { this.to(this.value + steps * (fine ? 0.02 : 0.08)); }
   key(name, fine, down) {
     const way = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 4, PageDown: -4, Home: -99, End: 99 }[name];

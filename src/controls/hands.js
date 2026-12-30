@@ -9,6 +9,7 @@ export class Hands {
     Object.assign(this, { canvas, camera, shelf, controls: [], held: new Map(), listeners: [], hover: null });
     this.ray = new THREE.Raycaster();
     this.byKeyboard = false;
+    this.mouseGone = false; // the game has the mouse for a joystick: it points at nothing
     this.onEmpty = null; // called when a press lands on nothing
     const on = (target, type, fn, how) => {
       target.addEventListener(type, fn, how);
@@ -85,7 +86,7 @@ export class Hands {
   }
 
   down(e) {
-    if (e.button) return;
+    if (e.button || this.#gone(e)) return;
     const control = this.#meant(e) ?? this.pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 5 : 16);
     if (!control) this.onEmpty?.();
     if (!control || [...this.held.values()].includes(control)) return;
@@ -95,9 +96,10 @@ export class Hands {
     control.pointed = true;
     this.canvas.style.cursor = control.cursor === 'grab' ? 'grabbing' : control.cursor;
     control.at = this.measure(control);
-    control.grab?.({ ...control.at, x: e.clientX, y: e.clientY });
+    control.grab?.({ ...control.at, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' });
     e.preventDefault();
   }
+  #gone(e) { return this.mouseGone && e.pointerType === 'mouse'; }
   /** The control a resting mouse has lit, if it is still all but under the pointer: the view may have drifted since, but that is the one that was aimed at. */
   #meant(e) {
     const h = this.hover;
@@ -105,6 +107,7 @@ export class Hands {
     return this.pickFrom([h.control], e.clientX, e.clientY, 10);
   }
   moved(e) {
+    if (this.#gone(e)) return;
     const control = this.held.get(e.pointerId);
     if (control) {
       for (const m of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) control.drag?.({ ...control.at, x: m.clientX, y: m.clientY });
@@ -139,6 +142,7 @@ export class Hands {
     if (!this.held.size) this.canvas.style.cursor = control ? control.cursor : 'default';
   }
   wheel(e) {
+    if (this.mouseGone) return;
     const control = this.pick(e.clientX, e.clientY);
     if (!control?.wheel) return;
     e.preventDefault();

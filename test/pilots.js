@@ -1,7 +1,8 @@
 // Pilots who fly the real controls and see only what a player sees: the needles, the star and the horizon.
 import { Flight } from '../src/world/flight.js';
-import { cross, dot, plus, size, times, turned, unit } from '../src/world/near-star.js';
+import { bands, conditions, cross, dot, plus, size, times, turned, unit } from '../src/world/near-star.js';
 import { Ship } from '../src/ship/ship.js';
+import { tuning } from '../src/tuning.js';
 
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 const TICK = 1 / 30, RAD = Math.PI / 180;
@@ -36,83 +37,91 @@ export function jumpTo(flight, id) {
 }
 
 /**
- * Holds a climb rate (log height a second) as a player does: nose on the star's edge to hold her there,
- * under it to go down, over it to climb, and never so far that the edge leaves the glass until it is time to go. Far out, straight at the star or straight away from it.
+ * A practised hand, who sees how high she is, which way she is really going, and where the star's edge lies.
+ * Coming in: the nose is put beside the star, not on it. Down low: nose near the level, a little up and more engine to
+ * rise, a little down and less to sink, brakes when she goes round too fast. Nothing in the ship does any of this.
  */
 class Hands {
-  constructor(flight) { this.flight = flight; this.trim = 0; this.climb = 0; this.last = null; }
-  height() { return this.flight.view.star.distance - 1; }
-  fly(climb, throttle, away = false) {
-    const { view, ship } = this.flight, up = times(view.star.direction, -1), height = this.height(), now = Math.log(height + 0.1);
-    if (this.last !== null) this.climb += ((now - this.last) / TICK - this.climb) * 0.2;
-    this.last = now;
-    this.trim = clamp(this.trim + (climb - this.climb) * 0.35 * TICK, -0.12, 0.12);
-    const edge = Math.asin(1 / Math.max(1, view.star.distance)), want = clamp((climb + this.trim) / 0.3, -1, 1), low = clamp((5 - height) / 3, 0, 1);
-    const near = edge + clamp(want * 24, -11, away ? 24 : 12) * RAD, far = want > 0 ? Math.PI / 2 + Math.asin(want) * 0.98 : 0;
-    const nose = far + (near - far) * low;
-    const ahead = turned([0, 0, -1], view.heading);
-    let level = plus(ahead, up, -dot(ahead, up));
-    if (size(level) < 0.05) level = cross(up, [0.3, 1, 0.2]);
-    let way = plus(times(unit(level), Math.sin(nose)), up, -Math.cos(nose));
-    for (const c of view.companions) if (c.distance < 4) way = plus(way, c.direction, -1.5 * Math.max(0, dot(way, c.direction)) - 4 / c.distance ** 3); // another star in the way
-    steer(this.flight, unit(way));
-    ship.controls.throttle = throttle;
+  constructor(flight) { this.flight = flight; }
+  /** Comes in at `fastest`, then goes round at `pace`, `height` radii over the star. */
+  ride(height, pace, fastest) {
+    const { flight } = this, { view, ship, velocity } = flight, t = tuning.flight, c = ship.controls, up = times(view.star.direction, -1), now = flight.skim.height, off = height - now, far = now + 1;
+    let level = plus(velocity, up, -dot(velocity, up));
+    if (size(level) < 0.02) level = cross(up, [0.3, 1, 0.2]);
+    level = unit(level);
+    for (const b of view.companions) if (b.distance < 5) level = unit(plus(level, b.direction, -1.5 * Math.max(0, dot(level, b.direction)) - 1 / b.distance ** 2)); // another star in the way
+    const speed = size(velocity), rise = dot(velocity, up), round = dot(velocity, level);
+    if (off < -1.5) {
+      const beside = Math.asin(Math.min(1, (1.3 * (1 + height)) / far)), way = plus(times(level, Math.sin(beside)), up, -Math.cos(beside));
+      // Lean past it by as much as she still drifts the other way.
+      steer(flight, unit(plus(way, plus(way, unit(velocity), -1), 1.5)));
+      Object.assign(c, { throttle: clamp((fastest - speed) * 4 + size(cross(way, unit(velocity))) * 2, 0, 1), brake: clamp((speed - fastest) * 4, 0, 1) });
+      return;
+    }
+    const force = t.thrust / ship.mass, climb = off < 0 ? -Math.min(0.45, Math.sqrt(0.14 * -off), -off) : Math.min(0.4, off);
+    const lift = (climb - rise) * 1.6 + size(conditions(flight.bodies, flight.at).pull) - round ** 2 / far; // what it takes, up, to do that
+    const nose = clamp((lift / force) * 1.3, -0.75, 0.94), way = plus(times(level, Math.sqrt(1 - nose ** 2)), up, nose), there = Math.max(0, dot(turned([0, 0, -1], view.heading), way));
+    steer(flight, way);
+    Object.assign(c, { throttle: clamp((Math.abs(lift) / force) * 1.1 + Math.max(0, pace - round) * 1.5, 0, 1) * there ** 2, brake: lift < 0.1 ? clamp((round - pace - 0.08) * 4, 0, 1) : 0 });
   }
+  /** Nose to the dark and everything she has. */
+  leave() { const up = times(this.flight.view.star.direction, -1); steer(this.flight, unit(plus(up, unit(this.flight.velocity), 0.25))); Object.assign(this.flight.ship.controls, { throttle: 1, brake: 0 }); }
 }
 
 /**
- * One dive, from arrival until high and cooling again. A pilot is:
- *   skin, stress  how far up those needles they are willing to hold the ship
- *   height        or hold this height instead
- *   leave(r, t, warnings)   when to pull away
- *   dodge         back off when a flare is warned of: until it has 'struck', or until it is all 'clear'
+ * One dive, from where a jump lets go until high and cooling again. A pilot is:
+ *   depth         how deep in the gas they mean to go: 1 is where it kills
+ *   pace, dive    how fast they go round, and how fast they come in, radii a second
+ *   leave(r, seconds in the gas, warnings, seconds in all, seconds below the line that kills)   when to pull away
+ *   dodge         climb when a flare is warned of: until it has 'struck', or until it is all 'clear'
  */
-export function dive(flight, { skin = 0.6, stress = 0.6, height = null, throttle = 0.75, leave, dodge = null, stabiliser = true, cooling = true, watch = () => {} }) {
-  const { ship } = flight, hands = new Hands(flight), r = ship.readings;
-  const log = { from: r.fuel, trips: [], closest: 99, leastBus: 1, leastHull: 1, peak: 0, creaks: 0 };
-  let danger = false, struck = 0, before = [r.skin, r.stress], seen = -1, t = 0;
-  const off = [ship.on('tripped', (e) => { log.trips.push(e.why); log.coreLeaving = log.peak = r.core; }), ship.on('creak', () => log.creaks++),
+export function dive(flight, { depth = 0.8, pace = 0.5, dive: fastest = 0.8, leave, dodge = null, stabiliser = true, cooling = true, watch = () => {} }) {
+  const { ship } = flight, hands = new Hands(flight), r = ship.readings, { top, kill } = bands(flight.system.facts);
+  const log = { from: r.fuel, destroyed: null, closest: 99, deepest: 0, leastBus: 1, leastHull: 1, peak: 0, creaks: 0, firstGas: null, inGas: 0, beyond: 0 };
+  let danger = false, struck = 0, t = 0;
+  const off = [ship.on('destroyed', (e) => { log.destroyed = e.why; }), ship.on('creak', () => log.creaks++),
     flight.on('flareWarning', () => { danger = true; struck = Infinity; }), flight.on('clear', () => (danger = false)), flight.on('flare', () => { log.flared = true; struck = t; })];
   Object.assign(ship.controls, { stabiliser, cooling });
+  const over = () => log.destroyed || flight.phase !== 'cruise';
   const note = () => {
-    log.closest = Math.min(log.closest, hands.height() + 1);
+    if (over()) return;
+    log.closest = Math.min(log.closest, flight.skim.height + 1);
+    log.deepest = Math.max(log.deepest, flight.skim.depth);
+    if (flight.skim.depth > 0) { log.firstGas ??= t; log.inGas += TICK; }
+    if (flight.skim.depth > 1) log.beyond += TICK;
     log.leastBus = Math.min(log.leastBus, r.bus);
     log.leastHull = Math.min(log.leastHull, r.hull);
+    log.fuelMost = Math.max(log.fuelMost ?? 0, r.fuel);
     watch(t, flight);
   };
-  t = pass(flight, (now) => (t = now) > 150 || leave(r, now, ship.warnings) || log.trips.length > 0 || flight.phase !== 'cruise', (now) => {
-    // Needles still climbing will settle higher: read them a little ahead.
-    const hot = r.skin + ((r.skin - before[0]) / TICK) * 3, strained = r.stress + ((r.stress - before[1]) / TICK) * 0.6;
-    before = [r.skin, r.stress];
-    seen += (Math.max(hot - skin, strained - stress) - seen) * 0.12;
-    let climb;
-    if (danger && (dodge === 'clear' || (dodge === 'struck' && now < struck + 3))) climb = 0.25;
-    else if (height !== null) climb = clamp(0.9 * Math.log((height + 0.1) / (hands.height() + 0.1)), -0.28, 0.28);
-    else climb = clamp(0.4 * seen, -0.27, 0.2);
-    // Not climbing as asked: open the throttle.
-    hands.fly(climb, clamp(throttle + (climb - hands.climb) * 2, throttle, 1));
+  t = pass(flight, (now) => (t = now) > 150 || leave(r, log.inGas, ship.warnings, now, log.beyond) || over(), (now) => {
+    const up = danger && (dodge === 'clear' || (dodge === 'struck' && now < struck + 3));
+    hands.ride(up ? top * 1.3 : top - (top - kill) * depth, pace, fastest);
     note();
   });
   log.seconds = t;
-  if (!log.trips.length) log.coreLeaving = log.peak = r.core;
+  log.coreLeaving = log.peak = r.core;
   ship.controls.stabiliser = false;
-  pass(flight, (now) => now > 30 || log.trips.length > 0 && now > 5 || flight.phase !== 'cruise', (now) => {
-    if (hands.height() < 6) hands.fly(0.31, 1, true); else Object.assign(ship.controls, { throttle: 0, pitch: 0, yaw: 0 });
+  pass(flight, (now) => now > 30 || over(), (now) => {
+    if (flight.skim.height < 6) hands.leave(); else Object.assign(ship.controls, { throttle: 0, brake: 0, pitch: 0, yaw: 0 });
     if (r.core > log.peak) { log.peak = r.core; log.peakAfter = now; }
-    if (now < 12) log.fuelAway = r.fuel;
+    t = log.seconds + now;
     note();
   });
   off.forEach((f) => f());
-  return Object.assign(log, { to: r.fuel, hull: r.hull });
+  return Object.assign(log, { to: log.destroyed ? 0 : r.fuel, hull: r.hull });
 }
 
-export const TIMID = { skin: 0.3, stress: 0.35, leave: (r, t) => t > 45 || r.core > 0.35 };
-export const GOOD = { skin: 0.66, stress: 0.66, dodge: 'struck', leave: (r) => r.fuel > 0.995 || r.core > 0.68 };
+export const TIMID = { depth: 0.3, dive: 0.6, leave: (r, t, w, all) => t > 9 || all > 60 };
+export const GOOD = { depth: 0.82, dodge: 'struck', leave: (r) => r.fuel > 0.995 || r.core > 0.62 || r.hull < 0.6 };
 /** The good pilot's hands, but does not believe in flares. */
 export const DEAF = { ...GOOD, dodge: null };
-export const GREEDY = { skin: 0.95, stress: 0.95, throttle: 1, leave: (r) => r.core > 0.97 };
+/** Wants it all at once, and does not look at the hull. */
+export const GREEDY = { depth: 1.25, dive: 1.1, leave: (r) => r.fuel > 0.995 };
+/** Cuts through below the line that kills, fast, and out again at once. */
+export const RECKLESS = { depth: 1.04, pace: 0.9, dive: 1, leave: (r, t, w, all, beyond) => beyond > 0.3 || r.fuel > 0.995 || r.hull < 0.75 };
 /** Knows nothing but the lamps: goes until one comes on, then leaves. */
-export const NOVICE = { skin: 0.6, stress: 0.55, dodge: 'clear', leave: (r, t, w) => r.fuel > 0.995 || w.heat !== 'ok' || w.power === 'bad' };
+export const NOVICE = { depth: 0.6, dive: 0.65, dodge: 'clear', leave: (r, t, w) => r.fuel > 0.995 || w.heat !== 'ok' || w.hull !== 'ok' || w.power === 'bad' };
 
 export function arrive(stars, id, { seed = 7, parts = [] } = {}) {
   const flight = new Flight({ ship: new Ship({ seed, parts }), stars, seed });

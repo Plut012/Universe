@@ -6,10 +6,11 @@
 // Power  a battery on one bus. The bus sags as the battery empties and as more is switched on,
 //        and cooling, stabiliser and drive charge all get weaker with it. A hot core also starves
 //        the generator.
-// Fuel   the scoop saturates in thick gas, so past a point going closer adds heat and little fuel.
-//        Fuel is weight: a full ship climbs away slowly and is pulled on harder.
-// Hull   strained by gravity, rough gas, tides and hard turns, and hot metal bears less. It creaks before it is hurt,
-//        and a hurt hull strains more easily and lets heat through to the core.
+// Fuel   the thicker the gas and the faster she goes through it, the more comes in: closer is always more.
+//        Fuel is weight: a full ship answers slowly.
+// Hull   strained by gravity, rough gas, tides and hard turns, and above all by depth: a star's gas crushes. Hot metal
+//        bears less. It creaks before it is hurt, and a hurt hull strains more easily and lets heat through to the core.
+// The end comes when the core reaches its limit, the hull gives out, or she meets the star. Nothing steps in.
 import { tuning } from '../tuning.js';
 import { Events } from '../world/events.js';
 import { Dice, wander } from '../world/random.js';
@@ -23,6 +24,7 @@ const LEVELS = ['ok', 'watch', 'bad'];
 export const STILL = {
   light: 0, // heat arriving from stars; 1 would bring the core to its limit
   gas: 0, // density, 1 at a star's surface
+  depth: 0, // in a star's gas: 0 above it, 1 where it kills, more below
   surge: 0, // 0..1, extra gas thrown out by a flare
   flare: 0, // 0..1, a flare's heat and blow, here
   speed: 0, // 0..1
@@ -34,7 +36,7 @@ export const STILL = {
 };
 
 const NEW = { skin: 0.04, frame: 0.06, core: 0.08, fuel: 1, battery: 1, bus: 1, charge: 0, hull: 1, stress: 0, shake: 0, finGlow: 0, fuelFlow: 0,
-  time: 0, creakIn: 0, grace: 0, scorched: false, sagging: false, warnings: { heat: 'ok', power: 'ok', fuel: 'ok', hull: 'ok' } };
+  time: 0, creakIn: 0, hurtFrom: 1, destroyed: null, scorched: false, sagging: false, warnings: { heat: 'ok', power: 'ok', fuel: 'ok', hull: 'ok' } };
 
 export class Ship {
   #events = new Events();
@@ -44,7 +46,7 @@ export class Ship {
     this.seed = seed;
     this.dice = new Dice(seed);
     this.state = structuredClone(NEW);
-    this.controls = { throttle: 0, pitch: 0, yaw: 0, cooling: false, stabiliser: false, charge: false };
+    this.controls = { throttle: 0, brake: 0, pitch: 0, yaw: 0, roll: 0, cooling: false, stabiliser: false, charge: false };
     this.readings = {};
     this.#read();
   }
@@ -63,13 +65,14 @@ export class Ship {
   get mass() { return tuning.ship.dryMass + tuning.ship.fuelMass * this.state.fuel; }
   get steadiness() { return this.controls.stabiliser ? clamp(this.state.bus * this.number('steadying')) : 0; }
   get throttle() { return this.state.fuel > 0 ? clamp(this.controls.throttle) : 0; }
+  get brake() { return this.state.fuel > 0 ? clamp(this.controls.brake) : 0; }
   get fuelPerLy() { return tuning.ship.fuelForFullJump / this.number('maxJumpLy'); }
   get fuelPerLyHome() { return this.fuelPerLy * tuning.ship.homewardShare; }
 
   step(dt, surroundings = STILL) {
     const s = this.state, c = this.controls, t = tuning.ship, around = { ...STILL, ...surroundings };
+    if (s.destroyed) return;
     s.time += dt;
-    s.grace = Math.max(0, s.grace - dt);
 
     // Power. What is drawn is what is switched on; what is delivered falls with the bus.
     const demand = this.#demand();
@@ -78,7 +81,7 @@ export class Ship {
     s.bus = towards(s.bus, clamp(0.2 + 0.8 * Math.sqrt(s.battery) - demand * (0.08 + 0.3 * (1 - s.battery))), dt, 0.25);
 
     // Heat.
-    const throttle = this.throttle, rush = 0.4 + 0.6 * around.speed;
+    const throttle = Math.max(this.throttle, this.brake), rush = 0.4 + 0.6 * around.speed;
     const arriving = around.light + around.gas * rush * t.gasHeat + around.flare * t.flareHeat + throttle ** 2 * t.engineHeat;
     s.skin = towards(s.skin, arriving, dt, t.skinSeconds);
     const charging = c.charge && s.charge < 1;
@@ -90,10 +93,10 @@ export class Ship {
     s.finGlow = towards(s.finGlow, clamp(s.skin / t.skinLimit * 0.7 + pumped / t.coolingPower * 0.45), dt, 1.2);
 
     // Fuel.
-    const thick = s.fuel > 0 ? around.gas ** 1.5 : 0, scooped = thick / (thick + t.scoopHalfGas ** 1.5);
-    const flow = scooped * (0.35 + 0.65 * around.speed) * (1 + around.surge * t.flareSurge);
-    s.fuelFlow = towards(s.fuelFlow, clamp(flow / (1 + t.flareSurge)), dt, 0.3);
+    const flow = s.fuel > 0 ? (around.gas / tuning.flight.killGas) * (0.35 + 0.65 * around.speed) * (1 + around.surge * t.flareSurge) : 0, filled = s.fuel === 1;
+    s.fuelFlow = towards(s.fuelFlow, clamp(flow), dt, 0.3);
     s.fuel = clamp(s.fuel + (flow * t.scoopPerSecond - throttle * t.burnPerSecond * (0.5 + 0.5 * throttle)) * dt);
+    if (s.fuel === 1 && !filled && flow > 0.02) this.#events.emit('full');
 
     // The jump charges only as well as the bus can feed it, and leaks away if let go.
     const before = s.charge;
@@ -104,8 +107,8 @@ export class Ship {
 
     if (s.skin > t.skinLimit && !s.scorched) { s.scorched = true; this.#events.emit('scorched', { by: 'heat' }); }
     if (s.skin < t.skinLimit * 0.85) s.scorched = false;
-    if (!around.jolt && s.core >= 1) this.trip('heat');
-    else if (!around.jolt && s.hull <= 0) this.trip('hull');
+    if (s.core >= 1 && !around.jolt) return this.destroy('heat');
+    if (s.hull <= 0) return this.destroy('hull');
     this.#warn(around);
     this.#read();
   }
@@ -118,7 +121,8 @@ export class Ship {
   #strain(dt, around, rush) {
     const s = this.state, t = tuning.ship;
     const rough = around.gas * rush * (1 - t.steadyEases * this.steadiness) * (1 + around.surge);
-    const pulls = around.gravity * this.mass * t.gravityStrain + rough * t.gasStrain + around.tide * t.tideStrain
+    const press = around.depth ** t.pressPower * t.pressStrain;
+    const pulls = press + around.gravity * this.mass * t.gravityStrain + rough * t.gasStrain + around.tide * t.tideStrain
       + around.turn ** 2 * (0.1 + t.hotTurnStrain * s.skin) + around.flare * t.flareStrain + around.jolt * t.jumpStrain;
     const gust = 1 + 0.22 * wander(s.time * 1.6, this.seed, 1) * clamp(rough * 4 + around.jolt);
     s.stress = towards(s.stress, (pulls * gust * (1 + t.hotHullStrain * s.core)) / (0.7 + 0.3 * s.hull), dt, 0.5);
@@ -129,29 +133,23 @@ export class Ship {
       s.creakIn = this.dice.between(1.2, 3.5) / (0.5 + s.stress);
       this.#events.emit('creak', { stress: clamp(s.stress) });
     }
-    if (s.grace) return;
-    const hurt = Math.max(0, s.stress - t.hurtAt) * t.strainDamage + Math.max(0, s.skin - t.skinLimit) * t.scorchDamage;
-    // The safeties cannot open mid-jump, so a jump alone never takes the last of the hull.
-    s.hull = Math.max(around.jolt ? Math.min(s.hull, t.hullFloor) : 0, s.hull - hurt * dt);
+    const strained = Math.max(0, s.stress - t.hurtAt) * t.strainDamage, burnt = Math.max(0, s.skin - t.skinLimit) * t.scorchDamage;
+    // A jump takes its share of whatever hull is left, so a jump alone never takes the last of it.
+    s.hull = Math.max(0, s.hull - (strained + burnt) * (around.jolt ? s.hull : 1) * dt);
+    if (s.hurtFrom - s.hull > 0.04) {
+      this.#events.emit('hurt', { lost: s.hurtFrom - s.hull, hull: s.hull, by: burnt > strained ? 'heat' : press > pulls / 2 ? 'depth' : 'strain' });
+      s.hurtFrom = s.hull;
+    }
   }
 
-  /**
-   * The safeties: vent fuel to dump heat, and survive. Flight hears 'tripped' and throws the ship clear.
-   * Never the loss of the ship, so the hull always keeps something.
-   */
-  trip(why) {
-    const s = this.state, t = tuning.ship;
-    if (s.grace) return;
-    s.grace = t.graceSeconds;
-    s.fuel *= t.fuelKeptOnTrip;
-    if (s.fuel < 0.1) s.fuel = 0; // too little to be any use: this ends in a tow, not in being stranded
-    s.core = Math.min(s.core, 0.6);
-    s.frame = Math.min(s.frame, 0.6);
-    s.hull = Math.max(t.hullFloor, s.hull - t.tripDamage);
-    s.charge = 0;
-    s.scorched = true;
-    this.#events.emit('tripped', { why });
-    this.#events.emit('scorched', { by: 'trip' });
+  /** The end of her: `why` is 'heat', 'hull' or 'surface'. Flight hears it. Everything aboard goes dead until refit(). */
+  destroy(why) {
+    const s = this.state;
+    if (s.destroyed) return;
+    Object.assign(s, { destroyed: why, hull: 0, battery: 0, bus: 0, charge: 0, fuelFlow: 0, stress: 1, shake: 1 });
+    Object.assign(this.controls, { throttle: 0, brake: 0, charge: false });
+    this.#read();
+    this.#events.emit('destroyed', { why });
   }
 
   /** How rough a jump would be if the lever were pulled now, 0..1. */
@@ -179,14 +177,15 @@ export class Ship {
     this.controls.throttle = 0; // the drive takes the engine's power, and nobody should come out at a star flat out
     s.frame += t.jumpHeat * (1 + 2 * rough);
     s.battery = clamp(s.battery - 0.1);
-    s.hull = Math.max(t.hullFloor, s.hull - t.jumpDamage * rough ** 2);
+    s.hull *= 1 - t.jumpDamage * rough ** 2;
+    s.hurtFrom = Math.min(s.hurtFrom, s.hull);
     this.#read();
   }
 
-  /** Flight: home. Fuelled, mended and cool. */
+  /** Flight: home. Fuelled, mended and cool, with every part still fitted. */
   refit() {
     Object.assign(this.state, structuredClone(NEW), { time: this.state.time });
-    this.controls.charge = false;
+    Object.assign(this.controls, { throttle: 0, brake: 0, charge: false });
     this.#read();
   }
 

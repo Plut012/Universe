@@ -45,7 +45,10 @@ export class Sound {
     // A limiter and no more: the quiet far out and the roar at the bottom are meant to be far apart.
     const soften = c.createDynamicsCompressor();
     Object.assign(soften.threshold, { value: -9 }); Object.assign(soften.knee, { value: 8 }); Object.assign(soften.ratio, { value: 10 }); Object.assign(soften.attack, { value: 0.004 }); Object.assign(soften.release, { value: 0.3 });
-    this.master.connect(soften).connect(c.destination);
+    // Headroom: the loudest she ever is, with every fitting rattling at once, stays well under full level.
+    const room = c.createGain();
+    room.gain.value = 0.85;
+    this.master.connect(room).connect(soften).connect(c.destination);
     for (const v of this.voices) v.build();
   }
 

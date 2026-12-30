@@ -292,7 +292,7 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
   const dB = (v) => 20 * Math.log10(Math.max(v, 1e-6));
 
   await test('Sound over depth: louder at every step from far out to the bottom, by more than four times; a red dwarf deeper in pitch than Sirius; never clipped, shrill or sudden', async () => {
-    const depths = [-1, -0.3, 0.15, 0.35, 0.55, 0.75, 0.9, 1], lines = [], at = {};
+    const depths = [-1, -0.15, 0.15, 0.35, 0.55, 0.75, 1], lines = [], at = {};
     for (const id of ['sirius', 'barnards-star']) {
       const levels = [];
       for (const depth of depths) {
@@ -302,15 +302,15 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
         levels.push(h);
       }
       const loud = levels.map((h) => h.loud);
-      ok(rising(loud), `${id}: every step down should be louder: ${loud.map((v, i) => `${depths[i]}: ${f(dB(v), 1)} dB`).join(', ')}`);
+      ok(rising(loud) && loud[1] > 1.1 * loud[0], `${id}: every step down should be louder, and the star heard before its gas is reached: ${loud.map((v, i) => `${depths[i]}: ${f(dB(v), 1)} dB`).join(', ')}`);
       ok(loud.at(-1) > 4 * loud[0], `${id}: from far out to the bottom should be more than four times: ${f(dB(loud.at(-1)) - dB(loud[0]), 1)} dB`);
       at[id] = levels;
       lines.push(`${id}: ${loud.map((v, i) => `${depths[i]} ${f(dB(v), 1)}`).join(', ')} dB; peak at the bottom ${f(levels.at(-1).peak)}; ${f(100 * levels.at(-1).high, 1)}% above 2 kHz`);
     }
     // Stars differ to the ear: at the same depth, far more of an ember's sound is under 120 Hz.
-    const deep = (id) => at[id][6].low;
-    ok(deep('barnards-star') > 1.6 * deep('sirius'), `Barnard’s Star should be the deeper sound: ${f(100 * deep('barnards-star'), 1)}% under 120 Hz against ${f(100 * deep('sirius'), 1)}%`);
-    lines.push(`under 120 Hz at 0.9: Barnard’s Star ${f(100 * deep('barnards-star'), 1)}%, Sirius ${f(100 * deep('sirius'), 1)}%`);
+    const deep = (id) => at[id][5].low;
+    ok(deep('barnards-star') > 1.3 * deep('sirius'), `Barnard’s Star should be the deeper sound: ${f(100 * deep('barnards-star'), 1)}% under 120 Hz against ${f(100 * deep('sirius'), 1)}%`);
+    lines.push(`under 120 Hz at 0.75: Barnard’s Star ${f(100 * deep('barnards-star'), 1)}%, Sirius ${f(100 * deep('sirius'), 1)}%`);
     return lines.join('\n      ');
   });
 

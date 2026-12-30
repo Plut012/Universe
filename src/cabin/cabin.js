@@ -123,7 +123,8 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     d.y = Math.max(d.y, -0.4); d.z = Math.min(d.z, -0.3); d.normalize();
     // A star takes over from the cabin's own lamp when it is fierce, or when it fills the glass: then
     // the cabin is seen against it, in its colour, and only the lamps are still the ship's own.
-    const dome = tuning.cabin.domeLight * power * (0.72 + 0.28 * lamp.flicker) * lamp.dome, t = // the lamp overhead only dips: a whole cabin going dark and light is hard on the eyes Math.max(clamp((strength - 0.3) / 0.6), fills * open), share = t * t * (3 - 2 * t);
+    // The lamp overhead only dips when the others flicker: a whole cabin going dark and light is hard on the eyes.
+    const dome = tuning.cabin.domeLight * power * (0.72 + 0.28 * lamp.flicker) * lamp.dome, t = Math.max(clamp((strength - 0.3) / 0.6), fills * open), share = t * t * (3 - 2 * t);
     // A glaring star's light stands in the sky all round it, so it comes down through the canopy
     // as well, and the ribs throw their shadows across the desk.
     d.x *= 1 + 0.6 * glare; d.y += 2 * glare * share; d.z += 0.35 * glare * share; d.normalize();

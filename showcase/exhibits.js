@@ -11,8 +11,8 @@ export const exhibits = [
   { id: 'star-sight', title: 'Star Sight', make: starSight, notice: 'Notice: does lining up a star by hand feel like skill?' },
   { id: 'prism', title: 'Prism', make: prism, notice: 'Notice: does a lamp lighting as you cross a line feel like a discovery?' },
   { id: 'space', title: 'Space', make: spaceBench, notice: 'Notice: could you ever mistake Barnard’s Star for Sirius? Scrub the distance, set off a flare, jump.' },
-  { id: 'cabin', title: 'The cabin', make: cabinExhibit, notice: 'Notice: glancing forward, can you tell where you can go and whether the ship is all right? Q and E look left and right.' },
-  { id: 'chart', title: 'The chart', make: chartExhibit, notice: 'Notice: is it plain which stars you can reach, at 5 light-years and at 16?' },
+  { id: 'cabin', title: 'The cabin', make: cabinExhibit, notice: 'Notice: is it mostly window? Glancing down, can you tell fuel, heat and hull without reading a word? Q and E look left and right.' },
+  { id: 'chart', title: 'The tablet', make: chartExhibit, notice: 'Notice: is it faint enough to forget and plain enough to read? Which stars can you reach, at 5 light-years and at 16?' },
   { id: 'ship', title: 'The ship outside', make: shipExhibit, notice: 'Notice: the cabin with the painted outside behind the glass. Does the star light the cabin from where it truly is?' },
   { id: 'fly', title: 'Flying', make: flyExhibit, notice: 'Notice: is the fall long enough to choose in? Keep the nose a ring’s width off the star’s edge: does she swing round it like something heavy?' },
 ];

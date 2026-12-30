@@ -1,4 +1,4 @@
-// The cabin and the chart, as exhibits. Each brings its own small strip of buttons, which is
+// The cabin and the tablet, as exhibits. Each brings its own small strip of buttons, which is
 // plainly not part of the ship, and takes it away again when you leave.
 import { makeCabin } from '../src/cabin/cabin.js';
 import { seatView } from '../src/cabin/seat.js';
@@ -6,6 +6,7 @@ import { plainSpace } from '../src/cabin/plain-space.js';
 import { makeSpace } from '../src/space/space.js';
 import { Flight } from '../src/world/flight.js';
 import { Ship } from '../src/ship/ship.js';
+import { Guide } from '../src/guide.js';
 import { tuning } from '../src/tuning.js';
 import { STATES } from './cabin-states.js';
 
@@ -23,13 +24,13 @@ const button = (text, onclick, title = '') => Object.assign(document.createEleme
 const words = (text) => Object.assign(document.createElement('p'), { textContent: text });
 
 /** Seats a cabin on a simulation and keeps both running. `sim` is { ship, flight, step, log }. */
-function seat(stage, sim, tidy = () => {}, real = false) {
+function seat(stage, sim, tidy = () => {}, real = false, guide = null) {
   // `real` puts the painted outside of src/space/ behind the glass, and lets it light the cabin.
   const sky = real ? makeSpace(stage.renderer, stage.stars) : plainSpace(stage.stars);
-  const cabin = makeCabin(stage, { ship: sim.ship, flight: sim.flight, sky, log: sim.log, light: real ? () => sky.light : null });
+  const cabin = makeCabin(stage, { ship: sim.ship, flight: sim.flight, sky, log: sim.log, light: real ? () => sky.light : null, guide });
   const update = cabin.update, dispose = cabin.dispose;
   cabin.update = (dt, t) => { sim.step(dt); sky.calm = stage.calm.matches; sky.update(dt, seatView(sim.flight.view)); return update(dt, t); };
-  cabin.dispose = () => { tidy(); dispose(); };
+  cabin.dispose = () => { tidy(); guide?.dispose(); dispose(); };
   cabin.sim = sim;
   return cabin;
 }
@@ -41,7 +42,7 @@ export function cabinExhibit(stage, options = {}) {
   const real = !!options.real, again = (change) => { Object.assign(remembered, change); stage.enter((s) => cabinExhibit(s, { real })); };
   const bar = options.bare ? null : strip(
     ...STATES.map((s) => { const b = button(s.title, () => again({ state: s.id })); if (s === state) b.style.boxShadow = 'inset 0 -3px #23201c'; return b; }),
-    words(sim.live ? 'Live: click a lit star, steer with W A S D, charge, pull the lever.' : `A real flight, recorded: ${sim.seconds.toFixed(0)} s, looping.`),
+    words(sim.live ? 'Live: press the brass lens for the chart, then a lit star; steer with W A S D; charge, pull the lever.' : `A real flight, recorded: ${sim.seconds.toFixed(0)} s, looping.`),
     button('◀ Left', () => turn(1), 'Q'), button('Forward', () => turn(0)), button('Right ▶', () => turn(-1), 'E'));
   const cabin = seat(stage, sim, () => { bar?.remove(); off.forEach((f) => f()); }, real);
   const turn = (way) => { const now = { left: 1, forward: 0, right: -1 }[cabin.looking], to = way === 0 ? 0 : Math.max(-1, Math.min(1, now + way)); remembered.gaze = ['right', 'forward', 'left'][to + 1]; cabin.gaze(remembered.gaze); };
@@ -61,21 +62,20 @@ export function cabinExhibit(stage, options = {}) {
 /** `#ship`: the same cabin and the same five states, with the real outside behind the glass. */
 export const shipExhibit = (stage, options = {}) => cabinExhibit(stage, { ...options, real: true });
 
-/** `#chart`: lean in on the glass and slide the ship's range from 5 to 16 light-years. */
+/** `#chart`: the tablet, raised, with its hints as a newcomer gets them; slide the ship's range from 5 to 16 light-years. */
 export function chartExhibit(stage, options = {}) {
   const flight = new Flight({ ship: new Ship({ seed: 7 }), stars: stage.stars, seed: 7 }), original = tuning.ship.maxJumpLy;
   const range = Object.assign(document.createElement('input'), { type: 'range', min: 5, max: 16, step: 0.1, value: options.range ?? original });
   range.style.cssText = 'width:240px;accent-color:#23201c';
   const said = words('');
-  const set = () => { tuning.ship.maxJumpLy = Number(range.value); said.textContent = `Range ${Number(range.value).toFixed(1)} light-years. Lit means in reach: amber can go and return, red must refuel there.`; };
+  const set = () => { tuning.ship.maxJumpLy = Number(range.value); said.textContent = `Range ${Number(range.value).toFixed(1)} light-years. Press a lit star to set her course; the lens raises it again.`; };
   range.oninput = set;
   set();
   const bar = options.bare ? null : strip(words('How far she jumps'), range, said);
-  const cabin = seat(stage, { ship: flight.ship, flight, step: (dt) => flight.step(dt), log: undefined }, () => { bar?.remove(); tuning.ship.maxJumpLy = original; });
-  // Lean in on the glass once seated (the stage sits you back as you enter).
-  const update = cabin.update;
-  let leant = options.lean === false;
-  cabin.update = (dt, t) => { if (!leant) { leant = true; stage.lean({ body: cabin.forward.chart.glass, distance: 4.3 }); } return update(dt, t); };
+  const lower = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Raise or lower', onclick: () => cabin.tablet.toggle() });
+  bar?.append(lower);
+  const cabin = seat(stage, { ship: flight.ship, flight, step: (dt) => flight.step(dt), log: undefined }, () => { bar?.remove(); tuning.ship.maxJumpLy = original; }, false, new Guide({ ship: flight.ship, flight, touch: matchMedia('(pointer: coarse)').matches }));
+  if (options.raised !== false) cabin.tablet.raise(true);
   cabin.range = (ly) => { range.value = ly; set(); };
   return cabin;
 }

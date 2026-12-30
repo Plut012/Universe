@@ -40,7 +40,7 @@ flight.phase         // 'cruise' | 'jumping' | 'towed' | 'destroyed'   (the last
 flight.phaseT        // 0..1 through a jump, a tow or the end
 flight.system        // where we are: { id, name, ly, facts, companions }
 flight.target        // the chosen system, or null
-flight.choose(id)    // false if out of reach
+flight.choose(id)    // false if out of reach. 'sun' can be chosen when home is in reach (the tablet does, since 08); null clears
 flight.reach()       // every system in range: [{ id, name, ly, there: 'return' | 'skim' }]
 flight.pullLever()   // jumps if chosen, lined up and charged; otherwise returns the reason as a short id
 flight.goHome()      // same, for the one long jump home

@@ -36,7 +36,7 @@ void main() {
   float lines = .84 + .16 * sin(gl_FragCoord.y * 2.1);
   float edge = smoothstep(.014, 0., uReveal - vUv.y) * step(uReveal, .995);
   float rim = smoothstep(.03, 0., min(vUv.x, 1. - vUv.x));
-  vec3 light = ink.rgb * ink.a * lines + vec3(.3, .92, .84) * (.035 + .05 * rim + .5 * edge);
+  vec3 light = ink.rgb * ink.a * lines * 1.15 + vec3(.3, .92, .84) * (.03 + .05 * rim + .5 * edge);
   gl_FragColor = vec4(light * uLevel, 1.);
 }`;
 
@@ -77,7 +77,7 @@ export function buildTablet({ look, P, stage, flight, ship, guide }) {
   look.mesh(S.turned([[0.34, 0], [0.34, 0.07], [0.27, 0.15], [0.2, 0.17], [0.2, 0.1]], 32), P.brass, { on: base });
   const glassPaint = look.paint('#12333a', { glowColour: '#9af2e4', gloss: 1 });
   const lens = look.mesh(S.turned([[0.2, 0.09], [0.15, 0.14], [0, 0.16]], 24), glassPaint, { on: base, cast: false });
-  const glow = new Lamp(look, { mesh: lens, colour: '#7fd6cc', reach: 3.4, strength: 0.75, halo: 0.42, warm: 0.1, fade: 0.25, dark: 0.12 });
+  const glow = new Lamp(look, { mesh: lens, colour: '#7fd6cc', reach: 2.6, strength: 0.4, halo: 0.36, warm: 0.1, fade: 0.25, dark: 0.1 });
 
   // --- The sheet of light ---------------------------------------------------------------------------------------
   const root = new THREE.Group();
@@ -88,7 +88,7 @@ export function buildTablet({ look, P, stage, flight, ship, guide }) {
   const rim = () => Math.max(tuning.cabin.chartLy, tuning.ship.maxJumpLy + 1); // light-years at the chart's edge
   const map = printed(W, H, draw, { density: 170 });
   look.print.add(map);
-  const backing = new THREE.Mesh(new THREE.PlaneGeometry(W, H).translate(0, H / 2, 0), new THREE.MeshBasicMaterial({ color: '#04151a', transparent: true, opacity: 0.4, depthTest: false, depthWrite: false }));
+  const backing = new THREE.Mesh(new THREE.PlaneGeometry(W, H).translate(0, H / 2, 0), new THREE.MeshBasicMaterial({ color: '#04151a', transparent: true, opacity: 0.5, depthTest: false, depthWrite: false }));
   const light = new THREE.ShaderMaterial({ uniforms: { uMap: { value: map }, uReveal: { value: 0 }, uLevel: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: SHEET, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending });
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(W, H).translate(0, H / 2, 0), light);
@@ -145,9 +145,9 @@ export function buildTablet({ look, P, stage, flight, ship, guide }) {
       const x = m.x, y = -m.y, colour = LAMP[m.lamp];
       if (!colour) { pen.globalAlpha = 0.55; pen.disc(x, y, m.home ? 0.034 : 0.018, LIGHT); pen.globalAlpha = 1; }
       else {
-        pen.globalAlpha = 0.22; pen.disc(x, y, 0.1 * big, colour);
-        pen.globalAlpha = 0.45; pen.disc(x, y, 0.066 * big, colour);
-        pen.globalAlpha = 1; pen.disc(x, y, 0.04 * Math.sqrt(big), colour); pen.disc(x - 0.008, y - 0.008, 0.015 * big, '#fff6dc');
+        pen.globalAlpha = 0.3; pen.disc(x, y, 0.115 * big, colour);
+        pen.globalAlpha = 0.6; pen.disc(x, y, 0.078 * big, colour);
+        pen.globalAlpha = 1; pen.disc(x, y, 0.05 * Math.sqrt(big), colour); pen.disc(x - 0.008, y - 0.008, 0.016 * big, '#fff6dc');
       }
       if (m.home) { // a little house: the way back
         pen.beginPath(); pen.moveTo(x - 0.06, y - 0.004); pen.lineTo(x, y - 0.064); pen.lineTo(x + 0.06, y - 0.004);
@@ -207,7 +207,7 @@ export function buildTablet({ look, P, stage, flight, ship, guide }) {
       if (on === up || (on && flight.phase !== 'cruise')) return;
       up = on; shown = '';
       Object.assign(cursor, { x: 0, y: 0, moved: false }); picked = null;
-      if (up && stage.short) { stage.lean({ body: face, distance: 5.1 * root.scale.y }); leant = true; } else if (leant) { stage.lean(null); leant = false; }
+      if (up && stage.short) { stage.lean({ body: face, distance: 5.5 * root.scale.y }); leant = true; } else if (leant) { stage.lean(null); leant = false; }
     },
     toggle() { tablet.raise(!up); },
     /** The hand moves the mark: `dx`, `dy` in pixels of mouse, right and down. */
@@ -274,10 +274,10 @@ export function buildTablet({ look, P, stage, flight, ship, guide }) {
       // A soft flicker as it comes, and a breath of one always: it is light, not paper.
       const flicker = s.calm ? 1 : (1 - 0.55 * spark * (0.5 + 0.5 * Math.sin(t * 61) * Math.sin(t * 23))) * (0.95 + 0.05 * wander(t * 7, 5, 3));
       light.uniforms.uReveal.value = show;
-      light.uniforms.uLevel.value = (up ? 0.92 : 0.7) * flicker * (0.35 + 0.65 * s.power);
+      light.uniforms.uLevel.value = (up ? 1.05 : 0.9) * flicker * (0.35 + 0.65 * s.power);
       root.visible = show > 0.004;
       backing.scale.y = hit.scale.y = Math.max(0.001, show);
-      backing.material.opacity = 0.4 * Math.min(1, show * 6);
+      backing.material.opacity = (up ? 0.5 : 0.62) * Math.min(1, show * 6);
       if (root.scale.x !== scale) root.scale.setScalar(scale);
       root.updateMatrixWorld(true);
 
@@ -292,7 +292,7 @@ export function buildTablet({ look, P, stage, flight, ship, guide }) {
       if (picked) { hoop.position.set(picked.x, picked.y, 0); hoop.scale.setScalar(1 + 0.08 * Math.sin(t * 7)); }
       for (const m of [ring, mark, hoop]) m.material.opacity = light.uniforms.uLevel.value;
 
-      glow.update(dt, (0.25 + 0.75 * show + (offer ? 0.2 : 0)) * flicker * s.power);
+      glow.update(dt, (0.12 + 0.88 * show + (offer ? 0.15 : 0)) * flicker * s.power);
       control.lens.hint = hint?.offer && hint.light === 'tablet' && !up ? 1 : 0;
       return moving || (up && !reach.settled);
     },

@@ -11,7 +11,7 @@ Read `conventions.md` with every task.
 
 Second stretch, from the owner's playtest (`docs/inspiration/notes.md`, 2026-12-30):
 - [x] **07 The real dive.** Momentum, a long fall, a star that can destroy you, and a joystick to fly it with. Depends on: 06.
-- [ ] **08 A window to look through.** A slim cockpit without words, and the hologram tablet. Depends on: 07.
+- [x] **08 A window to look through.** A slim cockpit without words, and the hologram tablet. Depends on: 07.
 - [ ] **09 The star's power.** Fuel pouring in, roar, rattle, damage. Depends on: 08.
 
 **Found while building 07, for 08 and 09**
@@ -19,6 +19,14 @@ Second stretch, from the owner's playtest (`docs/inspiration/notes.md`, 2026-12-
 - Hooks: `readings.fuelFlow` (1 at the depth that kills), `flight.skim` and `view.depth`, `view.closing`, `view.felt` (what presses on whoever is aboard), `readings.skin` and `core`; ship events `hurt` (every 4% of hull, and what did it), `full`, `destroyed`. The end is drawn by `fall` in `src/game.js`.
 - A hint has one thing to teach at a star: keep a ring's width of dark between the ring and the star, throttle about half. A script that does only that lives, and fills up, everywhere.
 - The winged dot on the glass is where she is truly going. Without it, drift looks like a fault.
+
+**Found while building 08, for 09**
+- Hooks on the dash: `cabin.forward.readouts` holds the fuel glass (`fuel.tube`, `fuel.column`, `fuel.liquid`, `fuel.level`; the column's width is the tank and nothing else), and every lamp (`warn`, `locks`: `{ level, paint }`) for whatever flickers or bursts them. `FORWARD_PANES` in `src/cabin/shell.js` is the forward glass as the seat sees it, for a crack. `cabin.shell.hang` is the medal on its chain.
+- The glass now runs down to a lip 14° under the seat's line, 24° under the nose. Flown as the tablet says (nose 12° off the edge) the star's edge is in the glass about nine tenths of the time or more at every star. The scripted good pilot holds depth by pitching, to 40° and more over the edge at Sirius and Alpha Centauri, where the gas is deep; there the edge shows for only a fifth to a quarter of the rich gas. Gas streaming past (09) has all of the window under the nose to do it in.
+- The tablet's hint is the only teaching. `guide.step()` says `offer` when a hint is new to the player or she is stuck; `tablet.offered` is what shows unasked. A burst lamp or a crack must never need words: if 09 wants one, it is a hint.
+- The sheet is drawn over everything, in `look.halo`, and is hard to read against Sirius without its dark backing. Smoke or glare in the cabin should go under it or it will vanish.
+- Lamps go amber and red and nothing is ever green: no part of the cabin says all is well.
+- Not done: the right bay has only its porthole, so from the forward seat its wall is a sixth of a wide screen. Half the whole picture is glass; three quarters of its height in the middle.
 
 **GATE 1B: the dive again.** It works when you can see out, you fly by feel, you know without being told that the star will kill you, and you go in anyway.
 

@@ -30,7 +30,7 @@ export function buildForward(env) {
 
   // --- The middle: is she all right? ----------------------------------------------------------------------
   const PW = 7.1, PH = 1.36, TUBE = 3.2, TY = 0.04;
-  const middle = plate(look, desk, { w: PW, h: PH, at: [0, 0, 0], colour: C.cream, seed: 14, worn: 0.4, screws: P.brass, density: 220, art: (pen, w, h) => {
+  const middle = plate(look, desk, { w: PW, h: PH, at: [0, 0, 0], colour: C.cream, seed: 14, worn: 0.15, screws: P.brass, density: 220, art: (pen, w, h) => {
     const cx = w / 2, cy = h / 2;
     engraved(pen, 'FUEL', cx, cy + 0.555);
     engraved(pen, 'E', cx - TUBE / 2 + 0.02, cy + 0.55, { ...NUM, size: 0.17 }); engraved(pen, 'F', cx + TUBE / 2 - 0.02, cy + 0.55, { ...NUM, size: 0.17 });
@@ -70,12 +70,12 @@ export function buildForward(env) {
   const dashLight = look.lamp(look.group({ on: desk, at: [0, 0.1, 1.3] }), C.amber, 5.4);
 
   // --- Left hand: the throttle, a T-handle in a slot ----------------------------------------------------------
-  const TX = -4.4, RUN = 0.98;
-  const quadrant = plate(look, desk, { w: 1.1, h: PH, at: [TX, 0, 0], colour: C.cream, seed: 11, worn: 0.5, density: 220, art: (pen, w, h) => {
+  const TX = -4.4, RUN = 0.94;
+  const quadrant = plate(look, desk, { w: 1.1, h: PH, at: [TX, 0, 0], colour: C.cream, seed: 11, worn: 0.15, density: 220, art: (pen, w, h) => {
     for (let i = 0; i <= 4; i++) for (const x of [0.2, w - 0.2]) pen.line([[x - 0.06, h / 2 + RUN / 2 - (i / 4) * RUN], [x + 0.06, h / 2 + RUN / 2 - (i / 4) * RUN]], 0.016, C.ink);
   } });
   look.mesh(S.cut(holed(S.roundedRect(0.3, RUN + 0.26, 0.1), S.roundedHole(0.12, RUN + 0.08, 0.05)), 0.06, 0.02), P.soot, { on: quadrant, at: [0, 0, top] });
-  const throat = look.group({ on: quadrant }), handle = look.group({ on: throat, at: [0, -RUN / 2, top] }), head = look.group({ on: handle, at: [0, 0, 0.42] });
+  const throat = look.group({ on: quadrant, at: [0, 0.05, 0] }), handle = look.group({ on: throat, at: [0, -RUN / 2, top] }), head = look.group({ on: handle, at: [0, 0, 0.42] });
   const reach = new THREE.Mesh(new THREE.BoxGeometry(0.8, RUN + 0.36, 0.1)); // all of the slot can be pressed, and a little to either side
   reach.visible = false; reach.position.set(0, 0, top + 0.05);
   throat.add(reach);
@@ -85,7 +85,7 @@ export function buildForward(env) {
     pose: (v) => { handle.position.y = -RUN / 2 + v * RUN; }, onMove: (v) => { ship.controls.throttle = v; } }));
 
   // --- Right hand: the drive. A switch to charge it, a glass that fills, three lamps, and the lever. -----------
-  const DX = 4.25, drive = plate(look, desk, { w: 1.7, h: PH, at: [DX, 0, 0], colour: C.cream, seed: 9, worn: 0.5, density: 220 });
+  const DX = 4.25, drive = plate(look, desk, { w: 1.7, h: PH, at: [DX, 0, 0], colour: C.cream, seed: 9, worn: 0.15, density: 220 });
   look.mesh(S.cut(holed(S.roundedRect(0.3, 0.66, 0.08), S.roundedHole(0.17, 0.53, 0.04)), 0.07, 0.02), P.brass, { on: drive, at: [-0.52, 0.27, top] });
   look.mesh(S.face(0.17, 0.53), look.paint(C.glass), { on: drive, at: [-0.52, 0.27, top + 0.004], cast: false });
   const charged = look.paint('#ffb545', { flat: 1 });

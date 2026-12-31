@@ -18,7 +18,7 @@ from serve import Handler, open_server
 WINDOWS_CHROME = "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"
 FLAGS = ["--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio",
          "--enable-unsafe-swiftshader", "--window-size=1000,800"]
-TIMEOUT = 180
+TIMEOUT = 300
 
 # (what goes wrong, file, text, replacement, words from the test that must fail)
 SABOTAGE = [
@@ -212,9 +212,9 @@ SABOTAGE = [
     ("her fire is in the recorder's picture", "src/space/space.js", "      const hid = gust.hide();", "      const hid = () => {};", "Ice breaks"),
     ("no light for fuel coming in", "src/cabin/forward.js", "lampTo(scoop, dt, flow > 0.01 ?", "lampTo(scoop, dt, false ?", "The marks are"),
     # The hand, the pointer and the harbour.
-    ("the nose snaps to the mark", "src/world/flight.js", "    this.turning = this.turning.map((w, i) => w + (wanted[i] - w) * ease[i]);", "    this.turning = this.turning.map((w, i) => w + (wanted[i] - w) * (follows ? 1 : ease[i]));", "She follows the hand"),
-    ("she runs past the mark", "src/world/flight.js", "(1 - 2 * follow) *", "(1 - 0.8 * follow) *", "She follows the hand"),
-    ("she is as quick full as empty", "src/world/flight.js", "heavy = t.turnSeconds * ship.mass;", "heavy = t.turnSeconds;", "She follows the hand"),
+    ("the nose snaps to the mark", "src/world/flight.js", "    return own.map((w, i) => w + this.twist[i] * dt);", "    return together ? wanted : own.map((w, i) => w + this.twist[i] * dt);", "She follows the hand"),
+    ("she runs past the mark", "src/tuning.json", '"brakeAt": 0.7', '"brakeAt": 3', "She follows the hand"),
+    ("she is as quick full as empty", "src/ship/ship.js", "/ 180 / this.mass);", "/ 180);", "She follows the hand"),
     ("the mark leads without end", "src/pilot.js", "lead = Math.min(wide, t.markLead) * RAD", "lead = wide * RAD", "She follows the hand"),
     ("the mark goes the wrong way up", "src/pilot.js", "(this.habits.flipMouse ? -by.y : by.y)", "(this.habits.flipMouse ? by.y : -by.y)", "She follows the hand"),
     ("the mark never goes", "src/pilot.js", "(this.quiet > 0.12 && this.#caught())", "false", "She follows the hand"),
@@ -223,7 +223,7 @@ SABOTAGE = [
     ("the mark holds her steady in the gas", "src/world/flight.js", "    if (follows && loose) c.mark = ", "    if (false) c.mark = ", "The mark steadies nothing"),
     ("the help drags her off the mark", "src/world/flight.js", "a.away = wide > near ||", "a.away = false && wide > near ||", "The help with a target never fights"),
     ("the help pulls while the hand leads", "src/world/flight.js", "a.away = wide > near || wide > a.nearest + (a.from - a.nearest > 1 ? near : 0.2);", "a.away = false;", "The help with a target never fights"),
-    ("she comes round to the mark like a barge", "src/tuning.json", '"follow": 3.4', '"follow": 1', "The same faulty hand"),
+    ("she comes round to the mark like a barge", "src/tuning.json", '"follow": 3.8', '"follow": 1', "The same faulty hand"),
     ("the pointer does not follow the mouse", "src/pilot.js", "} else if (this.stage.freed) this.stage.brass.by(x, y);", "}", "Tab frees the hand"),
     ("she goes on turning when the hand is freed", "src/pilot.js", "free(at = null) { this.steady(); this.stage.free(true, at); }", "free(at = null) { this.stage.free(true, at); }\n  get follows() { return true; }", "Tab frees the hand"),
     ("the hand coming back twitches her", "src/pilot.js", "HOLD = 0.35, BACK = 0.3", "HOLD = 0.35, BACK = 0", "Tab frees the hand"),
@@ -253,7 +253,7 @@ SABOTAGE = [
     ("home from far off its equator, Earth is out of sight", "src/world/flight.js", "    if (trip.gaze) {", "    if (false) {", "Leaving is point"),
     ("her thrusters hold her anywhere", "src/tuning.json", '"thrusters": 0.02', '"thrusters": 0.2', "High over a world"),
     ("she has no thrusters", "src/tuning.json", '"thrusters": 0.02', '"thrusters": 0.0001', "High over a world"),
-    ("her thrusters change a pass", "src/world/flight.js", "|| pace > t.still || ship.throttle > 0.02 || ship.brake > 0.02) return [0, 0, 0];", "|| ship.brake > 0.02) return [0, 0, 0];\n    pace = 0;", "High over a world"),
+    ("her thrusters change a pass", "src/world/flight.js", "|| pace > t.still || Math.max(ship.throttle, ship.burn) > 0.02 || ship.brake > 0.02) return [0, 0, 0];", "|| ship.brake > 0.02) return [0, 0, 0];\n    pace = 0;", "High over a world"),
     ("nobody is told she is falling", "src/cabin/forward.js", " || (cruising && flight.sinking < 14)", "", "In the cabin LOW"),
     ("she starts for a planet through Earth", "src/tuning.json", '"block": 10', '"block": 4', "In the cabin LOW"),
     ("the crossing switch cannot be pressed by the pointer", "src/controls/hands.js", "if (e.button || !at) return;", "if (e.button || !at || at === this.pointer) return;", "With the mouse and Tab"),
@@ -277,6 +277,28 @@ SABOTAGE = [
     ("brought to Earth, but what she recorded is not", "src/world/flight.js", "{ port: false, away: true, visit", "{ port: true, away: true, visit", "A game saved before the stars"),
     ("a companion found since has no place", "src/world/flight.js", "at: list[i] ?? b.at", "at: list[i]", "A game saved before the stars"),
     ("a star's new name is not known", "src/world/systems.js", "'gl-661a': 'gl-661', ", "", "A game saved before the stars"),
+    ("nothing limits how hard she is pushed", "src/world/flight.js", "this.twist = asked.map((a, i) => a / Math.max(1, over[i]));", "this.twist = asked;", "No turn is pushed"),
+    ("a full ship is pushed round like an empty one", "src/ship/ship.js", "/ 180 / this.mass);", "/ 180);", "No turn is pushed"),
+    ("she is stopped as hard as anybody likes", "src/world/flight.js", "(a * own[i] < 0 ? checkPush : 1)", "(a * own[i] < 0 ? 9 : 1)", "No turn is pushed"),
+    ("she brakes too late", "src/world/flight.js", "Math.sqrt(brake * (2 * far - near))", "k * far", "A quarter turn takes longer"),
+    ("a quarter turn as quick as it was", "src/tuning.json", '"yawPush": 30', '"yawPush": 90', "A quarter turn takes longer"),
+    ("every correction bangs", "src/tuning.json", '"jetsFrom": 9', '"jetsFrom": 1', "Jets: one thump"),
+    ("no thump as she is stopped", "src/world/flight.js", "if (jets.owed && slows && spin < jets.peak * 0.7) tell(true, jets.peak);\n    else if", "if", "Jets: one thump"),
+    ("every slackening of the hand bangs", "src/world/flight.js", "spin < jets.peak * 0.7) tell(true", "spin < jets.peak * 0.999) tell(true", "Jets: one thump"),
+    ("the gyros whine at rest", "src/ship-sound.js", "turn > 0.015 ? 0.026 * turn ** 0.7", "true ? 0.026 * (0.2 + turn)", "The gyros whine"),
+    ("the head leans with the push and not against it", "src/cabin/weight.js", "clamp(-v * k, most)", "clamp(v * k, most)", "The gyros whine"),
+    ("a rate needle goes the wrong way", "src/cabin/forward.js", "'yawRate', 1]", "'yawRate', -1]", "The gyros whine"),
+    ("the wrong jet is seen", "src/cabin/weight.js", "[0, 0, 0.8], ([, yaw]) => yaw]", "[0, 0, 0.8], ([, yaw]) => -yaw]", "The gyros whine"),
+    ("the head leans for somebody who asked it not to", "src/cabin/weight.js", "l = calm ? 0 : 1", "l = 1", "The gyros whine"),
+    ("the seat follows the lever", "src/cabin/weight.js", "give(SEAT.back, back) * pushFelt", "0.25 * flight.ship.controls.throttle", "The seat goes by"),
+    ("the engine is there at once", "src/tuning.json", '"engineUp": 0.4', '"engineUp": 0.001', "The engine lights"),
+    ("the engine burns in a jump", "src/ship/ship.js", "around.adrift ? 0 : this.throttle", "this.throttle", "The engine lights"),
+    ("an old game wakes with its engine cold", "src/ship/ship.js", "if (state.burn === undefined)", "if (false)", "The engine lights"),
+    ("a turn put away is forgotten", "src/world/flight.js", "jets: { ...COLD, ...d.jets }", "jets: { ...COLD, wait: 9 }", "The engine lights"),
+    ("coming round is not felt", "src/world/flight.js", "inShip(plus(push, bent), this.heading)", "inShip(push, this.heading)", "While her course"),
+    ("the side jets hiss for ever", "src/ship-sound.js", "flown && !flight.crossing && flight.bending > 0.01 ? 0.15 * flight.bending ** 0.8 * open : 0", "flown ? 0.1 : 0", "While her course"),
+    ("her weight drowns a star", "src/ship-sound.js", "const k = tuning.cabin.turnFelt *", "const k = 6 * tuning.cabin.turnFelt *", "Sound of her weight"),
+    ("the exhibit leaves her light", "showcase/weight-exhibit.js", "put(off.get(id)); off.delete(id);", "off.delete(id);", "The exhibit of her weight"),
     ("head turns the wrong way", "src/cabin/cabin.js", "const WAYS = { left: 1, forward: 0, right: -1 };", "const WAYS = { left: -1, forward: 0, right: 1 };", "head turns"),
 ]
 

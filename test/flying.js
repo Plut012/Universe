@@ -47,12 +47,13 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     for (const [id, share] of [['sirius', 0.15], ['barnards-star', 0.7], ['sun', 0.6], ['uv-ceti', 0.65], ['alpha-centauri', 0.15]]) {
       let ticks = 0, limbs = 0, coming = 0, seen = 0;
       const wide = [];
-      dive(at(id), { ...GOOD, watch: (t, flight) => {
+      // Three times over, because a flare can cut a dive short.
+      for (const seed of [7, 8, 9]) dive(at(id, {}, seed), { ...GOOD, watch: (t, flight) => {
         if (flight.phase !== 'cruise') return;
         if (flight.ship.readings.fuelFlow > 0.1) { ticks++; limbs += inGlass(flight).limb; }
-        else if (t > 3 && t < 23) { coming++; const g = inGlass(flight); seen += g.limb; if (coming % 150 === 1) wide.push(2 * Math.asin(1 / flight.view.star.distance) / RAD); }
+        else if (t > 3 && t < 23) { coming++; const g = inGlass(flight); seen += g.limb; if (seed === 7 && coming % 150 === 1) wide.push(2 * Math.asin(1 / flight.view.star.distance) / RAD); }
       } });
-      lines.push(`${id}: coming in, seen ${f((100 * seen) / coming, 0)}% of the time and ${wide.map((v) => f(v, 0)).join(', ')} degrees wide every five seconds; edge in the glass for ${f((100 * limbs) / ticks, 0)}% of ${f(ticks / 30, 0)} s of rich gas`);
+      lines.push(`${id}: coming in, seen ${f((100 * seen) / coming, 0)}% of the time and ${wide.map((v) => f(v, 0)).join(', ')} degrees wide every five seconds; edge in the glass for ${f((100 * limbs) / ticks, 0)}% of ${f(ticks / 90, 0)} s of rich gas a dive`);
       ok(seen / coming > 0.7 && wide.every((v, i) => !i || v > wide[i - 1]) && wide.at(-1) > 2.5 * wide[0], lines.at(-1));
       ok(limbs / ticks > share, lines.at(-1));
     }
@@ -221,7 +222,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       const landed = begin(stars, flying, 99); pass(landed.flight, () => landed.flight.phase === 'cruise', () => {}, 20);
       ok(landed.resumed && landed.flight.system.id === 'sirius' && landed.flight.view.star.distance > 24, `saved in a jump before the real dive, she came out ${landed.flight.view.star.distance} radii off`);
       console.warn = (m) => warned.push(m);
-      for (const spoil of [(d) => delete d.flight.at, (d) => (d.flight.system = 'nowhere'), (d) => (d.flight.heading = [null, 0, 0, 1]), (d) => (d.flight.phase = 'jumping'), (d) => (d.ship = {})]) {
+      for (const spoil of [(d) => delete d.flight.at, (d) => (d.flight.system = 'nowhere'), (d) => (d.flight.heading = [null, 0, 0, 1]), (d) => (d.flight.phase = 'jumping'), (d) => (d.ship = {}), (d) => delete d.ship.controls]) {
         const bad = recall(); spoil(bad);
         const fresh = begin(stars, bad, 3);
         ok(!fresh.resumed && fresh.flight.system.id === 'sun' && fresh.ship.readings.fuel === 1, `a spoiled save gave ${fresh.flight.system.id}`);
@@ -231,7 +232,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       forget();
       ok(recall() === null, 'forgotten');
     } finally { console.warn = warn; if (was === null) localStorage.removeItem('space-console.game'); else localStorage.setItem('space-console.game', was); }
-    ok(warned.length === 5, `each spoiled save should be mentioned in the console: ${warned.length}`);
+    ok(warned.length === 6, `each spoiled save should be mentioned in the console: ${warned.length}`);
   });
 
   // --- The card -------------------------------------------------------------------------------------------

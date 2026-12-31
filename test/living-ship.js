@@ -73,14 +73,15 @@ export async function livingShip({ test, ok, near, stars }) {
     const lines = [], say = (name, who, d) => `${name.padEnd(16)}${who.padEnd(9)}gas after ${f(d.firstGas ?? 0, 0)} s, ${f(d.inGas, 0).padStart(2)} s in it, deepest ${f(d.deepest)}, closest ${f(d.closest)} radii, fuel ${f(d.from)} to ${f(d.fuelMost)}, hull ${f(d.hull)}, core ${f(d.peak)} at most${d.destroyed ? `, DESTROYED by ${d.destroyed} at ${f(d.seconds, 0)} s, ${f(d.beyond, 1)} s below the line` : ''}`;
     let hurt = 0;
     for (const id of REACHED) {
-      const [timid, good, greedy] = [TIMID, GOOD, GREEDY].map((pilot) => dive(arrivedAt(id), pilot)), name = gatherSystems(stars).get(id).name;
+      const [timid, good, greedy] = [TIMID, GOOD, GREEDY].map((pilot) => dive(arrivedAt(id), pilot)), again = [8, 9, 10, 11].map((seed) => dive(arrivedAt(id, seed), GOOD)), name = gatherSystems(stars).get(id).name;
       for (const [who, d] of [['timid', timid], ['good', good], ['greedy', greedy]]) lines.push(say(name, who, d));
       ok(!timid.destroyed && timid.hull > 0.95 && timid.fuelMost - timid.from < 0.3, lines.at(-3));
-      ok(!good.destroyed && good.fuelMost > 0.95 && good.hull > 0.25 && good.deepest < 1, lines.at(-2));
+      // A flare can catch the best of them, so the good pilot goes down five times: always back, and full at least four times of the five.
+      const all = [good, ...again]; ok(all.every((d) => !d.destroyed) && good.hull > 0.25 && good.deepest < 1 && all.filter((d) => d.fuelMost > 0.95).length >= 4, `${lines.at(-2)}; and again: ${again.map((d) => `fuel ${f(d.fuelMost)}, hull ${f(d.hull)}, deepest ${f(d.deepest)}${d.destroyed ? ', DESTROYED' : ''}`).join('; ')}`);
       ok(good.fuelMost - good.from > 2 * (timid.fuelMost - timid.from), `good at ${name} should bring much more than timid`);
       ok(greedy.destroyed && greedy.to === 0, lines.at(-1));
       for (const d of [timid, good, greedy]) ok(d.firstGas > 20 && d.firstGas < 40, `the fall at ${name} took ${f(d.firstGas, 0)} s`);
-      hurt += good.hull < 0.99;
+      hurt += all.reduce((sum, d) => sum + d.hull, 0) / all.length < 0.99; // as a rule, over the five
     }
     ok(hurt >= 5, `only ${hurt} of the good pilots had a scratch on them`);
     return lines.join('\n      ');
@@ -357,7 +358,7 @@ export async function livingShip({ test, ok, near, stars }) {
     for (const [control, axis] of [['pitch', new THREE.Vector3(0, 1, 0)], ['yaw', new THREE.Vector3(1, 0, 0)]]) {
       const flight = fresh(), before = new THREE.Quaternion(...flight.heading);
       flight.ship.controls[control] = 1;
-      pass(flight, (t) => t > 0.8);
+      pass(flight, (t) => t > 1); // a turn builds: there is little to see of it sooner
       const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...flight.heading)).applyQuaternion(before.invert());
       ok(nose.dot(axis) > 0.15, `${control}: the nose went to ${nose.toArray().map((v) => f(v))}`);
     }

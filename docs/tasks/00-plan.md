@@ -60,7 +60,19 @@ Fourth stretch, from the owner's playtest of 2026-12-31:
 - `facts.distance` of any star has the light-years, the error and who measured it, for a survey page.
 - New stars have catalogue names nobody loves (LSR J1835+3259, WISE J1540-5101). A star's name for the dials is in `FAMILIAR` in `src/sky/catalogue.js`.
 
-- [ ] **17 Weight you can feel.** Turns are heard, seen and felt, build up instead of snapping, and the seat pushes only when she truly speeds up. Depends on: 16.
+- [x] **17 Weight you can feel.** Turns are heard, seen and felt, build up instead of snapping, and the seat pushes only when she truly speeds up. Depends on: 16. **Waits for the owner's hand and ears** (`./run.sh --showcase`, Her weight).
+
+**Found while building 17**
+- Nobody has heard it or flown it. The questions to settle by feel: heavy, or only slow? Do the thumps carry weight, or clutter? Does the seat letting go at top speed read as arriving, or as the engine failing?
+- Three numbers say how heavy she is: `ship.pitchPush`, `yawPush` and `rollPush`, in degrees a second squared for a ship of mass 1, and `checkPush` for stopping. They are read through `ship.number`, so a part can multiply them, and a ship can bring its own. How fast she can turn at most (`flight.pitchRate`, `yawRate`, `rollRate`) is still the same for every ship and will have to move too.
+- A heavier ship needs a longer `flight.markLead`, or the hand cannot keep her turning; that is what cost passes, not the push itself. For the Surveyor try it first. Numbers in `docs/research/flight-controls.md`.
+- A quarter turn is 4.3 s full and 3.9 empty. There is room to the 4.6 the owner agreed to. More weight in the hand is `yawPush` lower; more in the ear is `cabin.turnFelt`.
+- The jets are told from the gyros by how big a change of rate is asked for (`flight.jetsFrom`): under about 2.5 degrees of turning there is no thump. One turn made in several strokes of the hand is one start and one check as long as she does not lose three tenths of her rate between them; a beginner's half turn has about four.
+- `flight.felt` now has the side jets' push in it (`bending`), so the medal, the pencil, smoke and the seat all go by it. Anything else that should lag or lean can too.
+- The engine has a state of its own, `ship.burn`: cold it takes most of a second to come up, lit it follows the throttle closely. Heat, fuel and push go by it. Only the lamp on the plan at the left and the engine's sound show it.
+- What gas does to her nose is as strong as it was, though she turns less hard herself: `THROWN` in `flight.js`.
+- Banking into a turn (`cabin.bankDegrees`) was left alone. The review would try 0.
+- The scripted pilots of the passes now begin to check a turn a quarter of a second early, as anybody would in something heavy. Flown so, 85 of 480 passes of Saturn are lost where it was 93: fewer of the bold ones (39 for 61 of 120), but more of one kind, 0.4 radii up (17 for 5). The dive at UV Ceti is as it was too (139 of 150 fill the tank, and 142 before), but one flare decides one dive, so that test now flies five.
 
 - [x] **18 The hologram.** A zoomable chart from the worlds beside you to the galaxy, lit by your own travels. First version in the showcase, for the owner to play with. Depends on: 16; true once 12 is in.
 

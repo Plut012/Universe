@@ -45,10 +45,11 @@ export const STILL = {
   turn: 0, // 0..1, how hard the ship is turning
   jolt: 0, // 0..1, being shaken by a jump
   homeLy: 0, // light-years to home
+  adrift: false, // in a jump or under tow, when the engine has no part in it
 };
 
 const NEW = { feed: { engine: 1, cooling: 0, film: 0 }, skin: 0.04, frame: 0.06, core: 0.08, fuel: 1, battery: 1, bus: 1, charge: 0, hull: 1, stress: 0, shake: 0, finGlow: 0, fuelFlow: 0,
-  time: 0, creakIn: 0, hurtFrom: 1, destroyed: null, scorched: false, scoop: false, worn: 0, soot: 0, sagging: false, warnings: { heat: 'ok', power: 'ok', fuel: 'ok', hull: 'ok' } };
+  time: 0, creakIn: 0, hurtFrom: 1, destroyed: null, scorched: false, scoop: false, worn: 0, soot: 0, burn: 0, warm: 0, lit: false, sagging: false, warnings: { heat: 'ok', power: 'ok', fuel: 'ok', hull: 'ok' } };
 
 export class Ship {
   #events = new Events();
@@ -77,8 +78,14 @@ export class Ship {
   get mass() { return tuning.ship.dryMass + tuning.ship.fuelMass * this.state.fuel; }
   /** How much of the engine's push she has: all of it while it is fed. */
   get push() { return 1 - tuning.ship.unfedEngine * (1 - this.state.feed.engine); }
+  /** How hard her jets and gyros can turn her, about each axis (pitch, yaw, roll), in radians a second squared: the more she weighs, the less. */
+  get turnPush() { return ['pitchPush', 'yawPush', 'rollPush'].map((k) => (this.number(k) * Math.PI) / 180 / this.mass); }
+  /** How much harder they can stop a turn than start one. */
+  get checkPush() { return this.number('checkPush'); }
   get steadiness() { return this.controls.stabiliser ? clamp(this.state.bus * this.number('steadying')) : 0; }
   get throttle() { return this.state.fuel > 0 ? clamp(this.controls.throttle) : 0; }
+  /** How hard the engine is truly burning, 0 to 1. Lit, it follows the throttle closely; from cold it takes a moment to come up. */
+  get burn() { return this.state.fuel > 0 ? this.state.burn * this.state.warm : 0; }
   get brake() { return this.state.fuel > 0 ? clamp(this.controls.brake) : 0; }
   get fuelPerLy() { return tuning.ship.fuelForFullJump / this.number('maxJumpLy'); }
   get fuelPerLyHome() { return this.fuelPerLy * tuning.ship.homewardShare; }
@@ -88,6 +95,7 @@ export class Ship {
     if (s.destroyed) return;
     s.time += dt;
 
+    this.#light(dt, around.adrift ? 0 : this.throttle);
     for (const k of FEEDS) s.feed[k] = towards(s.feed[k], c.feed === k ? 1 : 0, dt, t.feedSeconds);
 
     // Power. What is drawn is what is switched on; what is delivered falls with the bus.
@@ -97,7 +105,7 @@ export class Ship {
     s.bus = towards(s.bus, clamp(0.2 + 0.8 * Math.sqrt(s.battery) - demand * (0.08 + 0.3 * (1 - s.battery))), dt, 0.25);
 
     // Heat.
-    const throttle = Math.max(this.throttle, this.brake), rush = 0.4 + 0.6 * around.speed;
+    const throttle = Math.max(this.burn, this.brake), rush = 0.4 + 0.6 * around.speed;
     const arriving = around.light + around.gas * rush * t.gasHeat + around.flare * t.flareHeat + throttle ** 2 * t.engineHeat;
     s.skin = towards(s.skin, arriving, dt, t.skinSeconds);
     const charging = c.charge && s.charge < 1;
@@ -131,6 +139,15 @@ export class Ship {
     if (s.hull <= 0) return this.destroy('hull');
     this.#warn(around);
     this.#read();
+  }
+
+  /** The engine lights and dies, and says so: 'engine' { on, hard }, `hard` being how much it was giving as it died. */
+  #light(dt, asked) {
+    const s = this.state, t = tuning.ship, on = asked > 0;
+    if (on !== s.lit) { s.lit = on; this.#events.emit('engine', { on, hard: on ? 0 : s.burn * s.warm }); }
+    s.burn = towards(s.burn, asked, dt, t.engineFollow);
+    if (!on && s.burn < 1e-3) s.burn = 0;
+    s.warm = on ? towards(s.warm, 1, dt, t.engineUp) : s.burn && s.warm; // out, it is cold again
   }
 
   #demand() {
@@ -187,7 +204,7 @@ export class Ship {
   destroy(why) {
     const s = this.state;
     if (s.destroyed) return;
-    Object.assign(s, { destroyed: why, hull: 0, battery: 0, bus: 0, charge: 0, fuelFlow: 0, stress: 1, shake: 1, scoop: false });
+    Object.assign(s, { destroyed: why, hull: 0, battery: 0, bus: 0, charge: 0, fuelFlow: 0, stress: 1, shake: 1, scoop: false, burn: 0, warm: 0, lit: false });
     Object.assign(this.controls, { throttle: 0, brake: 0, charge: false });
     this.#read();
     this.#events.emit('destroyed', { why });
@@ -216,6 +233,7 @@ export class Ship {
     s.charge = 0;
     this.controls.charge = false;
     this.controls.throttle = 0; // the drive takes the engine's power, and nobody should come out at a star flat out
+    Object.assign(s, { burn: 0, warm: 0, lit: false });
     s.frame += t.jumpHeat * (1 + 2 * rough);
     s.battery = clamp(s.battery - 0.1);
     s.hull *= 1 - t.jumpDamage * rough ** 2;
@@ -286,6 +304,7 @@ export class Ship {
     ship.dice.state = dice;
     Object.assign(ship.state, state);
     Object.assign(ship.controls, controls);
+    if (state.burn === undefined) Object.assign(ship.state, { burn: ship.throttle, warm: 1, lit: ship.throttle > 0 }); // saved before the engine took its time: it was burning as it was asked to
     ship.#read();
     return ship;
   }

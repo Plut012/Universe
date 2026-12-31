@@ -55,6 +55,8 @@ export const RING = 35786 / 6371;
 const AHEAD = [0, 0, -1], DEG = 180 / Math.PI;
 /** How far to the right of the nose Earth hangs in the berth, in radians. */
 const BESIDE = 15 / DEG;
+/** How fast the thickest gas would throw her round, in radians a second for a `buffet` of 1: pitch, yaw, roll. */
+const THROWN = [0.75, 0.55, 1.1];
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
 const smooth = (t) => t * t * (3 - 2 * t);
 /** Turns vector v into the ship's own frame. */
@@ -66,6 +68,8 @@ const about = (axis, angle) => [...times(axis, Math.sin(angle / 2)), Math.cos(an
 const IDLE = { from: null, nearest: null, away: false };
 /** How she lies to the nearest star: `height` over its face in radii of the main star, `depth` in its gas (0 above it, 1 where it kills, more below) and `closing`, radii a second towards it. */
 const CLEAR = { height: Infinity, depth: 0, closing: 0 };
+/** Her jets at rest: `firing` 'start', 'check' or null; whether a turn is `owed` its check, and how fast it got (`peak`); how much is `asked` and `since` when; and the seconds before they can be heard again. */
+export const COLD = { firing: null, owed: false, peak: 0, asked: 0, since: 0, wait: 0 };
 /** How many frames there are on the recorders' film. */
 export const FRAMES = 16;
 /** A fresh film: `frames` are { patch, good }, one for each patch of ground she has been over, in the order she came to them; `good` is 0 to 1. `taking` is how well it is going now, and `low` whether she has been near enough to count. `resting`: she has been in port, and has not yet been clear of it. */
@@ -99,6 +103,9 @@ export class Flight {
     this.felt = [0, 0, 0];
     this.aiming = { ...IDLE };
     this.tossed = [0, 0, 0]; // as much of `turning` as the gas did
+    this.twist = [0, 0, 0]; // how hard her own jets and gyros are turning her or stopping her
+    this.jets = { ...COLD }; // see #fire
+    this.bending = 0; // how hard her side jets are bringing her course round after her nose, 0 to 1
     this.heading = [0, 0, 0, 1];
     this.gears = null; // the range of the throttle while she crosses: { of, slow, fast }
     this.holding = 0; // how hard her thrusters are at it, 0 to 1
@@ -343,9 +350,9 @@ export class Flight {
     const here = this.beside ? conditionsNear(this.beside, this.at) : conditions(this.bodies, this.at), follows = !!c.mark, heavy = t.turnSeconds * ship.mass;
     const steer = [...(follows ? this.#follow(c.mark, heavy) : [c.pitch, c.yaw]), c.roll].map((v) => clamp(v, -1, 1));
 
-    // Turning is heavy: the stick asks for a rate and the ship comes round to it. Rough gas asks as well.
+    // The stick asks for a rate, and she is pushed round to it. Rough gas throws her about besides, however fast she can turn herself.
     const loose = here.gas * (1 - ship.steadiness * 0.85) * t.buffet, rates = [t.pitchRate, t.yawRate, t.rollRate];
-    const thrown = rates.map((_, i) => loose * wander(this.#time, this.seed, 5 + i)), wanted = steer.map((v, i) => v * rates[i] + thrown[i]);
+    const thrown = THROWN.map((v, i) => v * loose * wander(this.#time, this.seed, 5 + i)), wanted = steer.map((v, i) => v * rates[i]);
     const idle = steer.map((v, i) => (follows && i < 2 ? 0 : clamp(1 - Math.abs(v) * 8)));
     // Crossing, the same kindness holds her on a world, until it is near enough to be flown at by eye.
     const world = this.crossing === 'on' && !this.target ? this.heeded : null, far = world && this.toWorld(world);
@@ -357,14 +364,17 @@ export class Flight {
       [y, x].forEach((to, i) => { wanted[i] += to * pull * (steer[i] * to < 0 ? clamp(1 - Math.abs(steer[i]) * 50) : idle[i]); });
     }
     // Let go and she steadies sooner than she turned: heavy to start, not a chore to stop.
-    const ease = idle.map((v) => 1 - Math.exp(-dt / (heavy * (1 - 0.45 * v)))), turnBy = (w) => [w[0] * dt * 0.5, -w[1] * dt * 0.5, -w[2] * dt * 0.5, 1];
-    this.turning = this.turning.map((w, i) => w + (wanted[i] - w) * ease[i]);
-    this.tossed = this.tossed.map((w, i) => w + (thrown[i] - w) * ease[i]);
+    const slow = idle.map((v) => heavy * (1 - 0.7 * v)), turnBy = (w) => [w[0] * dt * 0.5, -w[1] * dt * 0.5, -w[2] * dt * 0.5, 1];
+    const own = this.#push(wanted, slow.map((v, i) => (follows && i < 2 ? heavy / (2 * t.follow) : v)), follows, dt);
+    this.tossed = this.tossed.map((w, i) => w + (thrown[i] - w) * (1 - Math.exp(-dt / (heavy * (1 - 0.45 * idle[i])))));
+    this.turning = own.map((w, i) => w + this.tossed[i]);
+    this.#fire(own, wanted, dt);
     if (follows && loose) c.mark = unit(turned(turned(inShip(c.mark, this.heading), unitQuaternion(turnBy(this.tossed))), this.heading));
     this.heading = unitQuaternion(spun(this.heading, turnBy(this.turning)));
 
     const turn = clamp(size(this.turning.map((w, i) => w / rates[i])));
     this.#heed();
+    this.bending = 0;
     if (this.crossing) {
       this.#crossOver(dt);
       this.skim = this.beside || this.phase !== 'cruise' ? { ...CLEAR } : { height: size(this.at) - 1, depth: 0, closing: 0 };
@@ -374,19 +384,24 @@ export class Flight {
     }
 
     // Everything that pushes her: engine, brakes, gravity, gusts.
-    const pace = size(this.velocity), grip = ((t.thrust * ship.push) / ship.mass) * Math.min(1, ship.throttle / t.gripFrom);
-    let push = plus(times(turned(AHEAD, this.heading), grip * Math.max(ship.throttle, t.gripFrom)), this.velocity, -grip / t.topSpeed);
-    // Bent, not braked: the same speed, another way.
+    const pace = size(this.velocity), grip = ((t.thrust * ship.push) / ship.mass) * Math.min(1, ship.burn / t.gripFrom);
+    let push = plus(times(turned(AHEAD, this.heading), grip * Math.max(ship.burn, t.gripFrom)), this.velocity, -grip / t.topSpeed), bent = [0, 0, 0];
+    // Bent, not braked: the same speed, another way. It is her side jets that do it, and it is felt as any push is.
     // Not on the fall towards a star, which is flown by her weight from the moment a jump lets go.
     const open = this.beside ? clear : clamp((here.height - t.openHeight) / 4);
-    if (pace > 0.02 && ship.throttle > 0 && open > 0) {
+    if (pace > 0.02 && ship.burn > 0 && open > 0) {
       const nose = turned(AHEAD, this.heading), way = times(this.velocity, 1 / pace), off = angle(way, nose);
-      const most = t.sideGrip * grip * Math.max(ship.throttle, t.gripFrom) * open * dt / Math.max(pace, 0.3) * Math.sin(Math.min(off, Math.PI / 2));
-      if (off > 1e-4 && off < 3.1) this.velocity = times(turned(way, about(unit(cross(way, nose)), Math.min(off, most))), pace);
+      const most = t.sideGrip * grip * Math.max(ship.burn, t.gripFrom) * open * dt / Math.max(pace, 0.3) * Math.sin(Math.min(off, Math.PI / 2));
+      if (off > 1e-4 && off < 3.1) {
+        const was = this.velocity;
+        this.velocity = times(turned(way, about(unit(cross(way, nose)), Math.min(off, most))), pace);
+        bent = times(plus(this.velocity, was, -1), t.sidePush / dt);
+        this.bending = clamp(size(bent) / (t.sideGrip * t.thrust));
+      }
     }
     if (pace > 0) push = plus(push, this.velocity, -Math.min((t.brakes * ship.brake) / ship.mass, pace / dt) / pace);
     push = plus(push, [2, 3, 4].map((k) => wander(this.#time * 1.4, this.seed, k)), loose * t.gusts);
-    this.felt = inShip(push, this.heading);
+    this.felt = inShip(plus(push, bent), this.heading);
     push = plus(push, here.pull); // falling is not felt
     push = plus(push, this.#hold(here, pace));
     this.velocity = plus(this.velocity, push, dt);
@@ -414,7 +429,7 @@ export class Flight {
   #hold({ gravity, pull }, pace) {
     const t = tuning.world, { ship } = this;
     this.holding = 0;
-    if (!this.beside || pace > t.still || ship.throttle > 0.02 || ship.brake > 0.02) return [0, 0, 0];
+    if (!this.beside || pace > t.still || Math.max(ship.throttle, ship.burn) > 0.02 || ship.brake > 0.02) return [0, 0, 0];
     // They give way over a stretch of height and of speed, not all at once.
     const able = clamp((1 - gravity / t.thrusters) / 0.4) * clamp((1 - pace / t.still) / 0.4), want = plus(times(pull, -1), this.velocity, -0.5), most = Math.min(1, t.thrusters / (size(want) || 1));
     this.holding = clamp((size(want) * most * smooth(able)) / t.thrusters);
@@ -427,7 +442,7 @@ export class Flight {
   /** Seconds until she falls into the air of the world she is beside, or on to its ground, if she is left alone as she is: slow, and with the engine shut. Infinity if she is not falling. */
   get sinking() {
     const { under } = this;
-    if (!under || !this.beside || this.port || this.ship.throttle > 0.02 || size(this.velocity) > 2 * tuning.world.still || this.tug < 0.6 || under.closing <= 0) return Infinity;
+    if (!under || !this.beside || this.port || this.ship.burn > 0.02 || size(this.velocity) > 2 * tuning.world.still || this.tug < 0.6 || under.closing <= 0) return Infinity;
     const pull = this.tug * tuning.world.thrusters, left = Math.max(0, under.height - under.top);
     return (Math.sqrt(under.closing ** 2 + 2 * pull * left) - under.closing) / pull;
   }
@@ -469,13 +484,52 @@ export class Flight {
     this.#enter(this.systems.get(HOME), [0, 0, -1], 0, null, { towed: false, destroyed: true });
   }
 
-  /** The stick that brings the nose to the mark: [pitch, yaw], together never more than all the way over. */
+  /**
+   * The stick that brings the nose to the mark, [pitch, yaw]: as fast as she can turn that way, but never faster than she could still stop from
+   * (`brakeAt` of what her jets can do, so that there is something in hand), and over the last few degrees gently on to it. A full ship is
+   * slower at it than an empty one, and has to begin to stop sooner.
+   */
   #follow(mark, heavy) {
-    const { follow, pitchRate, yawRate } = tuning.flight, [x, y, z] = inShip(mark, this.heading), flat = Math.hypot(x, y), far = Math.atan2(flat, -z), k = flat > 1e-9 ? far / flat : 0;
-    // A spring with just enough drag to stop dead on it. Dividing by `heavy` makes a full ship slower at it than an empty one.
-    const stick = [[y * k, 0, pitchRate], [x * k, 1, yawRate]].map(([left, i, rate]) => ((follow ** 2 / heavy) * left + (1 - 2 * follow) * (this.turning[i] - this.tossed[i])) / rate);
-    const over = Math.max(1, Math.hypot(...stick));
-    return stick.map((v) => v / over);
+    const { follow, brakeAt, pitchRate, yawRate } = tuning.flight, { turnPush: push, checkPush } = this.ship, [x, y, z] = inShip(mark, this.heading), flat = Math.hypot(x, y);
+    if (flat < 1e-9 && z < 0) return [0, 0];
+    const far = Math.atan2(flat, -z), way = flat < 1e-9 ? [0, 1] : [y / flat, x / flat], along = (a, b) => 1 / Math.hypot(way[0] / a, way[1] / b);
+    const brake = brakeAt * checkPush * along(push[0], push[1]), k = follow / (2 * heavy), near = brake / k ** 2;
+    const rate = Math.min(along(pitchRate, yawRate), far < near ? k * far : Math.sqrt(brake * (2 * far - near)));
+    return [(rate * way[0]) / pitchRate, (rate * way[1]) / yawRate];
+  }
+
+  /**
+   * One step of her own turning towards the rates `wanted`: as if in `slow` seconds, but no harder than her jets and gyros can push so much ship
+   * (`ship.turnPush`), and `checkPush` times that to stop her. So a turn builds, and has to be paid back. `together`: pitch and yaw give way
+   * in step, so that she comes round in a straight line. `twist` is what the push came to, in radians a second squared.
+   */
+  #push(wanted, slow, together, dt) {
+    const own = this.turning.map((w, i) => w - this.tossed[i]), { turnPush, checkPush } = this.ship;
+    const asked = own.map((w, i) => ((wanted[i] - w) * (1 - Math.exp(-dt / slow[i]))) / dt), over = asked.map((a, i) => Math.abs(a) / (turnPush[i] * (a * own[i] < 0 ? checkPush : 1)));
+    if (together) over[0] = over[1] = Math.hypot(over[0], over[1]);
+    this.twist = asked.map((a, i) => a / Math.max(1, over[i]));
+    return own.map((w, i) => w + this.twist[i] * dt);
+  }
+
+  /**
+   * What does the turning. Small changes of rate are the gyros' and nobody hears of them. A change of more than `jetsFrom` (for a ship of mass 1; less
+   * for a heavy one) is the jets', and 'jets' says when they fire: once as a turn starts, and once more, with `check`, as it is stopped. A hand
+   * moves in strokes, so a start is told a tenth of a second into it, when it is plain how much is being asked, and a turn that only slackens
+   * between two of them is still the same turn. `hard` is 0 to 1, by how much they have to change, and `twist` says which way round they push.
+   */
+  #fire(own, wanted, dt) {
+    const t = tuning.flight, { jets, twist, ship } = this, from = t.jetsFrom / DEG / ship.mass, top = Math.hypot(t.pitchRate, t.yawRate) / 1.4;
+    // A tilt is quicker than the other two, and is not heard as a harder turn for that.
+    const share = [1, 1, t.yawRate / t.rollRate], [w, a] = [own, twist].map((v) => v.map((x, i) => x * share[i])), more = size(wanted.map((v, i) => (v - own[i]) * share[i]));
+    const spin = size(w), slows = dot(w, a) < 0, tell = (check, hard) => { Object.assign(jets, { firing: check ? 'check' : 'start', owed: !check, peak: spin, asked: 0, since: 0, wait: 0.25 }); this.#events.emit('jets', { check, hard: clamp(hard / top), twist: [...twist] }); };
+    jets.wait = Math.max(0, jets.wait - dt);
+    if (jets.firing === 'start' ? slows || more < from / 2 : !slows || spin < from / 4) jets.firing = null;
+    if (jets.owed) jets.peak = Math.max(jets.peak, spin);
+    const asks = !slows && more > from * (jets.owed ? 2.2 : 1) * (jets.since ? 0.6 : 1);
+    jets.since = asks ? jets.since + dt : 0; jets.asked = asks ? Math.max(jets.asked, more) : 0;
+    if (jets.wait) return;
+    if (jets.owed && slows && spin < jets.peak * 0.7) tell(true, jets.peak);
+    else if (jets.since > 0.1 && !jets.firing) tell(false, jets.asked);
   }
 
   /** Keeps `aiming` up to date with the hand, and returns the degrees off the target, or null without one. */
@@ -518,6 +572,9 @@ export class Flight {
     }
   }
 
+  /** Nothing turns her and nothing bends her course. */
+  #quiet() { this.twist = [0, 0, 0]; this.jets = { ...COLD }; this.bending = 0; }
+
   #leave(phase, to, seconds, rough) {
     const past = this.beside;
     this.#toStar();
@@ -540,13 +597,14 @@ export class Flight {
     if (trip.gaze) { const last = (1 - this.phaseT) * trip.seconds < 1.4; this.heading = this.#swung(last ? trip.gaze : facing(trip.way, trip.gazeUp), dt, last ? 0.3 : 0.8); } else
     this.heading = this.#eased(trip.way, dt, this.phase === 'towed' ? 1.5 : 0.35);
     this.turning = [0, 0, 0];
+    this.#quiet();
     this.skim = { ...CLEAR };
     this.air = 0;
     this.felt = [0, 0, 0];
     const strain = Math.sin(Math.PI * Math.min(1, this.phaseT * 1.15)) ** 0.7 || 0;
     this.speed = this.phase === 'jumping' ? 1 : 0.35;
     ship.controls.charge = false;
-    ship.step(dt, { jolt: this.phase === 'jumping' ? strain * (0.25 + 0.75 * trip.rough) : 0.05, homeLy: trip.to.ly });
+    ship.step(dt, { adrift: true, jolt: this.phase === 'jumping' ? strain * (0.25 + 0.75 * trip.rough) : 0.05, homeLy: trip.to.ly });
     if (this.phaseT >= 0.5 && !trip.bodies) {
       // Far enough across to see what is ahead.
       const distance = tuning.flight.arriveDistance - 5 * trip.rough;
@@ -582,6 +640,8 @@ export class Flight {
     this.velocity = times(way, t.arriveSpeed * (1 + 0.4 * rough)); // still going as she came out, and straight at it
     this.turning = [this.dice.between(-0.5, 0.5) * rough, this.dice.between(-1, 1) * rough, 0]; // a rough jump leaves it tumbling
     this.tossed = [0, 0, 0];
+    this.#quiet();
+    if (size(this.turning) > t.jetsFrom / DEG) Object.assign(this.jets, { owed: true, peak: size(this.turning) }); // tumbling, she has it to pay back
     this.speed = 0;
     this.flare = 0;
     this.nextFlare = this.dice.between(20, 34) + t.flareWarningSeconds;
@@ -639,7 +699,7 @@ export class Flight {
   save() {
     const where = (list) => list?.map((b) => b.at) ?? null, t = this.trip;
     return structuredClone({ version: 4, day: this.day, port: this.port, away: this.away, done: this.done, calling: this.calling, bound: this.bound?.id ?? null, gears: this.gears, crossing: this.crossing, beside: this.beside?.id ?? null, dropTo: this.dropTo?.id ?? null, pass: this.pass && { ...this.pass, height: Math.min(this.pass.height, 1e9) }, seed: this.seed, dice: this.dice.state, left: this.#left, time: this.#time, phase: this.phase, phaseT: this.phaseT,
-      system: this.system.id, target: this.target?.id ?? null, bodies: where(this.bodies), at: this.at, velocity: this.velocity, heading: this.heading, turning: this.turning, tossed: this.tossed,
+      system: this.system.id, target: this.target?.id ?? null, bodies: where(this.bodies), at: this.at, velocity: this.velocity, heading: this.heading, turning: this.turning, tossed: this.tossed, twist: this.twist, jets: this.jets, bending: this.bending,
       speed: this.speed, flare: this.flare, nextFlare: this.nextFlare, visit: this.visit, aiming: this.aiming, skim: { ...this.skim, height: Math.min(this.skim.height, 1e9) }, felt: this.felt,
       trip: t && { from: t.from.id, to: t.to.id, way: t.way, leftFrom: t.leftFrom, past: t.past?.id ?? null, seconds: t.seconds, rough: t.rough, bodies: where(t.bodies), arriveAt: t.arriveAt ?? null, gaze: t.gaze ?? null, gazeUp: t.gazeUp ?? null } });
   }
@@ -666,6 +726,7 @@ export class Flight {
     }
     flight.aiming = { ...IDLE, ...d.aiming }; // games saved before there was one simply have none
     flight.tossed = d.tossed ?? [0, 0, 0];
+    Object.assign(flight, { twist: d.twist ?? [0, 0, 0], jets: { ...COLD, ...d.jets }, bending: d.bending ?? 0 });
     flight.skim = { ...CLEAR, ...d.skim };
     flight.felt = d.felt ?? [0, 0, 0];
     flight.system = place(d.system);
@@ -711,7 +772,7 @@ export class Flight {
    * `flow` is the gas going into the scoop (0 while it is shut, 1 at the depth that kills). `air` is how deep she is in the air of the world she is beside, as `depth` is for a star: 0 above it or where there is none, 1 where it kills.
    * Beside a world `depth` is 0: that one is the star's.
    * `course` is the way she is truly going, a unit vector, or null when she is all but still; `depth` and `closing` are those of `skim`. `felt` is what presses on whoever is aboard, in her own
-   * frame, [right, up, back] in radii a second squared: engine, brakes and gusts, but not gravity.
+   * frame, [right, up, back] in radii a second squared: engine, brakes, side jets and gusts, but not gravity.
    * `worlds` are the planets, with distances in their own radii, and `far` in the star's; `beside`, the id of the one she is manoeuvring by. `crossing` is 0, or how
    * hard the crossing drive is running, up to 1. `at` is where she is and `pace` how fast, in whatever lengths she is flying by.
    */

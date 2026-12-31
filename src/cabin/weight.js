@@ -19,9 +19,9 @@ export function buildWeight({ look, flight }) {
   const spring = (speed, ratio) => new Spring(0, { speed, ratio });
   const seat = { back: spring(5, 0.45), aside: spring(4, 0.6), up: spring(4, 0.6) }, lean = { aside: spring(6, 0.5), up: spring(6, 0.5), tilt: spring(6, 0.5) };
 
-  // The jets: one either side of the bow, just past the corners of the forward glass, which push the nose the other way; and one at the wing tip,
+  // The jets: one either side of the bow, blowing up past the corners of the forward glass, which push the nose the other way; and one at the wing tip,
   // up or down, for a tilt. Those that raise the nose are under her, where no window looks.
-  const plumes = [[[-6.1, -3.15, -13.2], [0, 0, 1.15], ([, yaw]) => yaw], [[6.1, -3.15, -13.2], [0, 0, -1.15], ([, yaw]) => -yaw], [null, [0, 0, 0], ([, , roll]) => -roll], [null, [Math.PI, 0, 0], ([, , roll]) => roll]].map(([at, turn, push]) => {
+  const plumes = [[[-4.3, -3.75, -12.9], [0, 0, 0.8], ([, yaw]) => yaw], [[4.3, -3.75, -12.9], [0, 0, -0.8], ([, yaw]) => -yaw], [null, [0, 0, 0], ([, , roll]) => -roll], [null, [Math.PI, 0, 0], ([, , roll]) => roll]].map(([at, turn, push]) => {
     const paint = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uLevel: { value: 0 }, uTime: { value: 0 } },
       vertexShader: 'varying vec2 vAt; void main(){ vAt = vec2(position.x, position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       // Flat, like everything here: a pale core and a greyer edge, ragged, thinning as it goes.
@@ -29,14 +29,14 @@ export function buildWeight({ look, flight }) {
         float hash(vec2 p){ return fract(sin(dot(p, vec2(12.99, 78.23))) * 4375.5); }
         float soft(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1.)), f.x), f.y); }
         void main(){
-          float n = soft(vec2(vAt.x * 5., vAt.y * 3. - uTime * 26.)), wide = (.06 + .34 * vAt.y) * (.7 + .6 * n), far = vAt.y / (.45 + .55 * uLevel);
+          float n = soft(vec2(vAt.x * 7., vAt.y * 5. - uTime * 26.)) * .65 + .35 * soft(vec2(vAt.x * 19. + 7., vAt.y * 14. - uTime * 40.)), wide = (.04 + .36 * vAt.y) * (.45 + .95 * n), far = vAt.y / (.45 + .55 * uLevel);
           if (abs(vAt.x) > wide || far + .35 * n > 1.) discard;
           float core = step(abs(vAt.x), wide * .5) * step(far + .3 * n, .62);
           gl_FragColor = vec4(mix(vec3(.66, .74, .77), vec3(.95, .97, .94), core), (.3 + .4 * core) * min(1., uLevel * 1.6));
         }` });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), paint), holder = look.group({ on: look.glass, turn: [0, at ? 0 : BAY, 0] });
     mesh.position.set(...(at ?? [4.75, 0.95, -30.2])); // the wing tip, where its red light is
-    mesh.rotation.set(...turn); mesh.scale.setScalar(at ? 2.6 : 4); mesh.visible = false; mesh.renderOrder = -1;
+    mesh.rotation.set(...turn); mesh.scale.setScalar(at ? 3 : 4); mesh.visible = false; mesh.renderOrder = -1;
     holder.add(mesh);
     return { mesh, push, level: 0 };
   });

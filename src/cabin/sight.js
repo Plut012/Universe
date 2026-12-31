@@ -105,7 +105,8 @@ export function buildSight({ look, stage, flight, pilot }) {
   const shown = { ring: 0, course: 0, film: 0, mark: 0, dim: 1 };
   /** The last place towards `to`, a way in the cabin, that the forward glass still shows. */
   const onGlass = (dir, to) => {
-    const way = (k) => { const v = dir.map((d, i) => d + (to[i] - d) * k), n = Math.hypot(...v); return v.map((c) => c / n); }, clear = (v) => glassShows(v) && v[1] < Math.sin(EDGE * RAD);
+    // Not at the very edge, where a post would stand in front of half of it.
+    const IN = 1.09, way = (k) => { const v = dir.map((d, i) => d + (to[i] - d) * k), n = Math.hypot(...v); return v.map((c) => c / n); }, clear = (v) => glassShows(dir.map((d, i) => d + (v[i] - d) * IN)) && v[1] < Math.sin(EDGE * RAD);
     if (clear(to)) return to;
     let low = 0, high = 1;
     for (let i = 0; i < 9; i++) { const k = (low + high) / 2; if (clear(way(k))) low = k; else high = k; }

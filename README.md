@@ -4,7 +4,7 @@ A small ship with an analog console for exploring real space.
 
     ./run.sh              serve on localhost and open the game in your browser
     ./run.sh --showcase   the same, opening the showcase
-    ./test.sh             prove the claims that can be proven, in headless Chrome, three pages at a time (about two minutes)
+    ./test.sh             prove the claims that can be proven, in headless Chrome, three pages at a time (three minutes or so)
     ./test.sh --prove     also break the code on purpose, to check the tests notice
 
 ## Flying

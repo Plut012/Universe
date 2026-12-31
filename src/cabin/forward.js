@@ -97,12 +97,16 @@ export function buildForward(env) {
   for (const s of [-1, 1]) look.mesh(S.slab(0.15, 0.03, 0.02, 0.01), mark, { on: ballAt, at: [s * 0.17, 0, 0.3], cast: false });
   look.mesh(S.slab(0.04, 0.04, 0.02, 0.015), mark, { on: ballAt, at: [0, 0, 0.3], cast: false });
   // The rate needles, as on Apollo's ball. Full over is as fast as she can turn herself.
-  const RATE = 0.62, fine = look.paint('#ff9a3c', { flat: 0.9 }), tick = look.paint(C.bone, { flat: 0.55 });
+  const RATE = 0.62, decal = (w, h, draw) => look.paint('#ffffff', { flat: 0.9, decal: true, print: printed(w, h, draw, { density: 420 }) });
+  // Printed, and not cut out of metal: at this size the ink round a solid part would be all there was of it.
+  const taper = (pen, y, from, to, thick) => { pen.beginPath(); pen.moveTo(from, y - thick); pen.lineTo(to, y); pen.lineTo(from, y + thick); pen.closePath(); pen.fill(); };
+  const fine = decal(0.24, 0.1, (pen, w, h) => { pen.fillStyle = C.soot; taper(pen, h / 2, w - 0.005, 0, 0.042); pen.fillStyle = '#ff9a3c'; taper(pen, h / 2, w - 0.018, 0.05, 0.024); });
+  const tick = decal(0.08, 0.04, (pen, w, h) => { pen.fillStyle = C.soot; pen.fillRect(0, 0, w, h); pen.fillStyle = C.bone; pen.fillRect(0.01, 0.012, w - 0.02, h - 0.024); });
   const rates = [[0, 'pitchRate', 1], [-Math.PI / 2, 'yawRate', 1], [Math.PI / 2, 'rollRate', -1]].map(([middle, key, way], i) => {
     const arm = look.group({ on: ballAt, at: [0, 0, 0.2] });
-    look.mesh(S.slab(0.13, 0.017, 0.012, 0.004), fine, { on: arm, at: [BIG - 0.105, 0, 0.012], cast: false });
+    look.mesh(new THREE.PlaneGeometry(0.24, 0.1), fine, { on: arm, at: [BIG - 0.13, 0, 0.012], cast: false });
     const zero = look.group({ on: ballAt, at: [0, 0, 0.196], turn: [0, 0, middle] });
-    look.mesh(S.slab(0.045, 0.012, 0.008, 0.003), tick, { on: zero, at: [BIG - 0.05, 0, 0], cast: false });
+    look.mesh(new THREE.PlaneGeometry(0.08, 0.04), tick, { on: zero, at: [BIG - 0.04, 0, 0], cast: false });
     return Object.assign(new Needle({ body: arm, from: middle - way * RATE, to: middle + way * RATE, value: 0.5, speed: 16 }), { arm, zero, of: (turning) => 0.5 + turning[i] / tuning.flight[key] / 2,
       /** Where it truly stands, as a share of full over: up for the one at the right, right for the others. */
       stands: () => (i ? Math.cos(arm.rotation.z) : Math.sin(arm.rotation.z)) / Math.sin(RATE) });
@@ -241,7 +245,7 @@ export function buildForward(env) {
         if (ball.quaternion.angleTo(lies) > 0.002) moving = true;
       }
       for (const n of rates) { n.update(dt, n.of(flight.turning)); n.arm.visible = n.zero.visible = tuning.cabin.turnFelt > 0; }
-      fine.uniforms.uFlat.value = 0.2 + 0.7 * s.power;
+      fine.uniforms.uFlat.value = tick.uniforms.uFlat.value = 0.2 + 0.7 * s.power;
       flag.visible = !down;
       ballPaint.uniforms.uFlat.value += ((down ? 0.25 + 0.45 * s.power : 0) - ballPaint.uniforms.uFlat.value) * Math.min(1, dt * 5);
       ballPaint.uniforms.uColour.value.setScalar(down ? 1 : 0.45);

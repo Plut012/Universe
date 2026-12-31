@@ -268,7 +268,7 @@ SABOTAGE = [
     ("the gyros whine at rest", "src/ship-sound.js", "turn > 0.015 ? 0.026 * turn ** 0.7", "true ? 0.026 * (0.2 + turn)", "The gyros whine"),
     ("the head leans with the push and not against it", "src/cabin/weight.js", "clamp(-v * k, most)", "clamp(v * k, most)", "The gyros whine"),
     ("a rate needle goes the wrong way", "src/cabin/forward.js", "'yawRate', 1]", "'yawRate', -1]", "The gyros whine"),
-    ("the wrong jet is seen", "src/cabin/weight.js", "[0, 0, 1.15], ([, yaw]) => yaw]", "[0, 0, 1.15], ([, yaw]) => -yaw]", "The gyros whine"),
+    ("the wrong jet is seen", "src/cabin/weight.js", "[0, 0, 0.8], ([, yaw]) => yaw]", "[0, 0, 0.8], ([, yaw]) => -yaw]", "The gyros whine"),
     ("the head leans for somebody who asked it not to", "src/cabin/weight.js", "l = calm ? 0 : 1", "l = 1", "The gyros whine"),
     ("the seat follows the lever", "src/cabin/weight.js", "give(SEAT.back, back) * pushFelt", "0.25 * flight.ship.controls.throttle", "The seat goes by"),
     ("the engine is there at once", "src/tuning.json", '"engineUp": 0.4', '"engineUp": 0.001', "The engine lights"),

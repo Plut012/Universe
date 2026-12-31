@@ -17,7 +17,8 @@
 //
 // What a star does to her is shown here and decided nowhere here: `cabin.harm` (harm.js) draws flicker, the burst lamp, smoke,
 // the arcing cable, the crack and the soot from `ship.readings`; the shake and its slow heave come from `readings.shake` and
-// `flight.view.depth`; the light from under the nose from `light().fire` and the fuel going in. `cabin.state().harm` says what shows.
+// `flight.view.depth`; the light from under the nose from `light().fire` and the fuel going in.
+// What her weight does to whoever is aboard is `cabin.weight` (weight.js). `cabin.state().harm` says what shows.
 import * as THREE from 'three';
 import { Look } from '../look/look.js';
 import { Spring } from '../controls/motion.js';
@@ -36,6 +37,7 @@ import { buildTablet } from './tablet.js';
 import { buildLeft } from './left.js';
 import { buildRight } from './right.js';
 import { buildHarm } from './harm.js';
+import { buildWeight } from './weight.js';
 
 const DOME = new THREE.Vector3(0.06, 0.58, 0.81).normalize(); // the cabin's own lamp, above and behind the head
 const DOME_TINT = new THREE.Color('#ffe9c6'), SHADE = new THREE.Color('#565a7a');
@@ -89,7 +91,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     o.renderOrder = 1 + Math.round(middle.copy(ball.center).applyMatrix4(o.matrixWorld).length() * 3 + ball.radius * 2);
   });
 
-  const harm = buildHarm(env, { left }), pencilY = shell.pencil.position.y;
+  const harm = buildHarm(env, { left }), weight = buildWeight(env), pencilY = shell.pencil.position.y;
   // The fire on her bow lights her from under the nose, and the gas going into the scoop glows amber there.
   const underNose = paint.lamp(paint.group({ at: [0, -3.4, -11.2] }), '#ffffff', 7), fireTint = paint.lamps.at(-1).tint, AMBER = new THREE.Color('#ffb545');
   const off = [
@@ -110,7 +112,6 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
   ];
 
   const gaze = new Spring(0, { speed: 6.5, ratio: 0.86 });
-  const pressed = new Spring(0, { speed: 5, ratio: 0.45 });
   const sway = { x: new Spring(0, { speed: 3.4, ratio: 0.07 }), y: new Spring(0, { speed: 3.4, ratio: 0.07 }) };
   const sense = { dt: 0, t: 0, r: ship.readings, w: ship.warnings, view: seatView(flight.view), nose: flight.view.heading, reach: [], power: 1, pulse: 0, aligned: false, calm: false, swing: { x: 0, y: 0 }, tremble: () => 0 };
   const hung = { x: new Spring(0, { speed: 2.6, ratio: 0.3 }), y: new Spring(0, { speed: 2.6, ratio: 0.3 }) };
@@ -157,7 +158,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
   }
 
   const cabin = {
-    sky, forward, left, right, shell, log, tablet, harm,
+    sky, forward, left, right, shell, log, tablet, harm, weight,
     look: paint, sight,
     parts: { ...forward.parts, ...left.parts, ...right.parts, ...signs.parts, tablet: tablet.control.lens, stick },
     /** The one long jump home, or why not: 'fuel', 'home', 'busy', or null when she goes. */
@@ -181,9 +182,12 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       view.pitch += (wander(t * 3.4, 3, 7) * 0.011 + wander(t * 14, 3, 8) * 0.003) * slow - kick * 0.004 * Math.sin(t * 34) * k;
       view.yaw += wander(t * 2.6, 3, 9) * 0.008 * slow;
       view.roll = (wander(t * 1.9, 3, 10) * 0.016 + wander(t * 12, 3, 11) * 0.004) * slow;
-      // Pushed back in the seat as she goes, and thrown forward as she stops.
-      pressed.target = flight.phase === 'jumping' ? 0.9 : flight.crossing ? clamp(0.1 - 0.9 * flight.felt[2], -0.6, 0.6) : Math.min(0.35, ship.controls.throttle * 0.25) - 0.2 * (ship.controls.brake ?? 0);
-      view.at[2] = -0.5 * side + pressed.value * k + wander(t * 3.7, 3, 12) * slow * 0.08;
+      // Pressed back as she gathers speed, thrown forward as she stops, pulled aside in a turn: the same way in the ship whichever way the head is turned.
+      const { aside, up, back, tilt } = weight.at, c = Math.cos(view.yaw), d = Math.sin(view.yaw);
+      view.at[0] += aside * c - back * d;
+      view.at[1] += up;
+      view.at[2] = -0.5 * side + aside * d + back * c + wander(t * 3.7, 3, 12) * slow * 0.08;
+      view.roll += tilt * c;
       return view;
     },
     update(dt, t) {
@@ -227,7 +231,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       if (s.calm) gaze.set(gaze.target);
       const turning = !gaze.settled;
       gaze.update(dt);
-      pressed.update(dt);
+      weight.update(dt, s.calm);
       let moving = forward.update(dt, s);
       moving = left.update(dt, s) || moving;
       moving = right.update(dt, s) || moving;

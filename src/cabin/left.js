@@ -192,7 +192,7 @@ export function buildLeft({ look, P, stage, ship, flight }, on) {
       // The plan. White is a thing at work, amber and red a thing in trouble.
       const spot = (l, level, colour) => { l.level += (level * power - l.level) * Math.min(1, dt * 8); l.paint.uniforms.uGlow.value = Math.min(1, l.level); if (level > 0.02) l.paint.uniforms.uGlowColour.value.set(colour); };
       const hurt = 1 - r.hull, hotFins = Math.min(1, r.finGlow * 1.4), work = '#ffe2a8';
-      spot(spots.engine, Math.max(c.throttle, c.brake ?? 0) * (0.5 + 0.5 * (at?.engine ?? 1)), work);
+      spot(spots.engine, Math.max(ship.burn, c.brake ?? 0) * (0.5 + 0.5 * (at?.engine ?? 1)), work);
       spot(spots.film, flight.pass?.taking ?? 0, work);
       spot(spots.hull, hurt > 0.4 ? 0.5 + 0.5 * s.pulse : hurt > 0.04 ? 0.8 : 0, hurt > 0.4 ? BAD : WATCH);
       for (const side of [spots.left, spots.right]) spot(side, hotFins, hotFins > 0.75 ? BAD : hotFins > 0.45 ? WATCH : work);

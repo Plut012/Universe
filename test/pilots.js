@@ -9,12 +9,15 @@ import { Ship } from '../src/ship/ship.js';
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 const TICK = 1 / 30, RAD = Math.PI / 180;
 
-/** Points the nose at a direction in the sky, as a hand on the stick would. */
-export function steer(flight, way) {
+/**
+ * Points the nose at a direction in the sky, as a hand on the stick would that knows her weight: it begins to check a turn before the nose is there,
+ * allowing for `early` seconds of the way she is still turning.
+ */
+export function steer(flight, way, early = 0.15) {
   const [x, y, z, w] = flight.view.heading, local = turned(way, [-x, -y, -z, w]);
-  const c = flight.ship.controls;
-  c.yaw = local[2] > 0 ? Math.sign(local[0] || 1) : clamp(local[0] * 3, -1, 1);
-  c.pitch = local[2] > 0 && Math.abs(local[1]) > 0.5 ? Math.sign(local[1]) : clamp(local[1] * 3, -1, 1);
+  const c = flight.ship.controls, [up, right] = flight.turning.map((w) => w * early);
+  c.yaw = local[2] > 0 ? Math.sign(local[0] || 1) : clamp((local[0] - right) * 3, -1, 1);
+  c.pitch = local[2] > 0 && Math.abs(local[1]) > 0.5 ? Math.sign(local[1]) : clamp((local[1] - up) * 3, -1, 1);
 }
 
 /** Lets time pass until `done`, calling `each` 30 times a second. Returns the seconds taken. */
@@ -230,7 +233,7 @@ export function flyBy(flight, { height = 0.5, throttle = 0.5, ahead = 1.6, clear
     const bend = low ? plus(times(plus(want, flight.velocity, -1), 1.6), up, -(pace * pace) / far + conditionsNear(flight.beside, flight.at).gravity) : times(plus(want, flight.velocity, -1), 1.5);
     // Far out her course comes round after her nose, so they point where they want to go. Low down it does not, and they fly her by her weight.
     const nose = p.height > tuning.flight.helpHeight + 1 ? times(unit(plus(unit(want), unit(flight.velocity), -0.35)), grip * 0.6) : plus(bend, flight.velocity, grip / tuning.flight.topSpeed);
-    steer(flight, unit(nose));
+    steer(flight, unit(nose), 0.25);
     const [qx, qy, qz, qw] = flight.heading, below = turned(down, [-qx, -qy, -qz, qw]);
     ship.controls.roll = clamp(-Math.atan2(below[0], -below[1]), -1, 1) * clamp(6 * (below[0] ** 2 + below[1] ** 2), 0, 1); // the world stays under them, where the glass shows it
     watch(flight);

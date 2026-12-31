@@ -3,7 +3,11 @@
 //
 //   hum      the power bus: it sinks in pitch as the bus sags, and is there whenever she is alive
 //   drive    a rising strain while the drive charges, dragged flat by a weak bus
-//   engine   the throttle
+//   engine   how hard it truly burns: it lights and dies with a thud, and takes a moment to come up
+//   jets     a dull thump through the hull as a real turn starts, and a softer one as she is stopped again; louder for harder. A
+//            small correction is the gyros', and makes none
+//   gyros    a faint whine that rises with how fast she turns herself. At rest there is nothing of it
+//   side     the jets that bring her course round after her nose: a hiss, for as long as they are at it
 //   thrust   her small thrusters, holding her high over a world: a breath, that comes harder the more the pull takes of them, and
 //            stops when it has beaten them
 //   crossing the crossing drive: a wind that climbs with her speed; and the recorders' small clicks, one a frame
@@ -40,6 +44,8 @@ export class ShipSound {
     this.under = sound.voice({ kind: 'sine', pitch: 38, parts: [1, 1.01] });
     this.drive = sound.voice({ kind: 'triangle', pitch: 80, parts: [1, 1.498, 2.01], tremble: [5.2, 9], filter: ['lowpass', 620, 0.5] });
     this.engine = sound.voice({ kind: 'hiss', filter: ['lowpass', 90, 0.5] });
+    this.gyros = sound.voice({ kind: 'triangle', pitch: 180, parts: [1, 2.01], tremble: [3.1, 5], filter: ['lowpass', 700, 0.5] });
+    this.side = sound.voice({ kind: 'hiss', filter: ['bandpass', 560, 0.9] });
     this.thrust = sound.voice({ kind: 'hiss', filter: ['bandpass', 420, 0.7] });
     this.rumble = sound.voice({ kind: 'hiss', filter: ['lowpass', 60, 1.4] });
     this.weight = sound.voice({ kind: 'triangle', pitch: 43, parts: [1, 1.5, 2.02, 3.01], tremble: [0.37, 22], filter: ['lowpass', 210, 0.6] });
@@ -51,7 +57,7 @@ export class ShipSound {
     this.rush = sound.voice({ kind: 'hiss', filter: ['lowpass', 150, 0.9] });
     this.frames = 0;
     this.hush = 0; // 1 just after a jump: everything drops away, then comes back
-    this.wait = { gong: 0, tick: 0, crackle: 0, rattle: 0, spit: 0 };
+    this.wait = { gong: 0, tick: 0, crackle: 0, rattle: 0, spit: 0, thud: 0 };
     this.deepest = 0; this.arced = 0; this.split = ship.readings.worn;
     this.skin = ship.readings.skin;
     this.was = this.#positions();
@@ -66,6 +72,19 @@ export class ShipSound {
       ship.on('sag', () => hit({ pitch: 66, fall: 0.5, decay: 0.7, loud: 0.28, noise: 0.2, cut: 220 })),
       ship.on('warning', ({ level }) => { if (this.wait.gong > 0) return; this.wait.gong = 5; hit({ pitch: level === 'bad' ? 233 : 311, decay: 1.8, loud: level === 'bad' ? 0.2 : 0.12, parts: [1, 2.0, 2.76] }); }),
       ship.on('destroyed', () => { hit({ pitch: 150, fall: 0.3, decay: 0.09, loud: 0.5, noise: 0.7, cut: 650 }); this.hush = 1; }), // one crack, and then nothing at all
+      ship.on('engine', ({ on, hard }) => {
+        const k = tuning.cabin.pushFelt * (1 - 0.6 * this.hush);
+        if (flight.phase !== 'cruise' || this.wait.thud > 0 || k <= 0) return; // a jump takes the engine out with a blow of its own
+        this.wait.thud = 0.3;
+        if (on) { hit({ pitch: 56, fall: 0.5, decay: 0.42, loud: 0.3 * k, noise: 0.35, cut: 210 }); hit({ pitch: 38, fall: 1.25, decay: 0.7, loud: 0.1 * k, kind: 'triangle', after: 0.06 }); }
+        else hit({ pitch: 47, fall: 0.6, decay: 0.3, loud: (0.1 + 0.16 * hard) * k, noise: 0.3, cut: 170 });
+      }),
+      flight.on('jets', ({ check, hard }) => {
+        const k = tuning.cabin.turnFelt * (1 - 0.6 * this.hush), loud = (0.09 + 0.2 * hard) * (check ? 0.55 : 1) * k;
+        if (k <= 0) return;
+        hit({ pitch: check ? 48 : 58, fall: 0.55, decay: check ? 0.34 : 0.26, loud, noise: 0.35, cut: check ? 190 : 250 });
+        if (!check) hit({ pitch: 124, fall: 0.6, decay: 0.05, loud: loud * 0.3, noise: 0.5, cut: 520 }); // the valve
+      }),
       ship.on('scoop', ({ open }) => {
         if (!open) return hit({ pitch: 72, fall: 0.6, decay: 0.13, loud: 0.22, noise: 0.4, cut: 420 });
         hit({ pitch: 86, fall: 0.5, decay: 0.17, loud: 0.4, noise: 0.4, cut: 520 });
@@ -147,9 +166,15 @@ export class ShipSound {
     this.under.set(0.04 * open, { pitch: 38 * sag });
     const charging = c.charge ? 1 : 0;
     this.drive.set(Math.max(clamp(r.charge * 1.4) * (0.035 + 0.05 * charging), over0(flight) * 0.05) * open, { pitch: (78 + 118 * Math.max(r.charge ** 1.3, 0.9 * over0(flight))) * sag, cut: 260 + 420 * r.charge });
-    const push = Math.max(ship.throttle, ship.brake);
+    const push = Math.max(ship.burn, ship.brake);
     this.engine.set(push * 0.34 * open, { cut: 70 + 190 * push });
     this.thrust.set(flight.phase === 'cruise' && !flight.crossing ? 0.16 * flight.holding ** 1.5 * open : 0, { cut: 380 + 260 * flight.holding });
+
+    // Her own turning, and not what the gas does to her; and the jets that bend her course.
+    const flown = flight.phase === 'cruise', { turning, tossed } = flight, { pitchRate, yawRate, rollRate } = tuning.flight;
+    const turn = flown ? clamp(Math.hypot(...[pitchRate, yawRate, rollRate].map((most, i) => (turning[i] - tossed[i]) / most))) : 0;
+    this.gyros.set(turn > 0.015 ? 0.026 * turn ** 0.7 * tuning.cabin.turnFelt * (0.3 + 0.7 * bus) * open : 0, { pitch: 180 + 240 * turn });
+    this.side.set(flown && !flight.crossing && flight.bending > 0.01 ? 0.15 * flight.bending ** 0.8 * open : 0, { cut: 430 + 260 * flight.bending });
 
     // The star. `near` is its presence before there is any gas: nothing a few radii out, and all of it at the surface.
     // Beside a world it is the world's air and not the star: a wind, with no rumble of a star under it. Crossing, or where there is no air, nothing.

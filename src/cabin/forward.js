@@ -6,7 +6,8 @@
 //     SPEED    thick needle: how fast she is going. Thin: what the throttle asks. While she crosses to a planet the
 //              card changes to seconds until she is there; the pale band is a good distance to keep it at.
 //     the ball which way is down, and how her nose lies to it: pale is sky, brown is what is below. With nothing
-//              near, it is dark and shows its flag.
+//              near, it is dark and shows its flag. Three fine needles inside its rim say how fast she is turning, each the way she goes:
+//              at the right the nose up and down, at the foot left and right, at the top a tilt. In the middle, she is not turning.
 //     HEIGHT   over whatever is nearest, in its radii, on a scale that opens out low down. Thin needle: where she
 //              will be in three seconds. The amber mark is where its gas begins and the red one where it kills.
 //     HEAT     thick needle: inside her, which is what kills. Thin: her skin, which gets there first.
@@ -95,6 +96,15 @@ export function buildForward(env) {
   const mark = look.paint(C.amber, { flat: 0.85 });
   for (const s of [-1, 1]) look.mesh(S.slab(0.15, 0.03, 0.02, 0.01), mark, { on: ballAt, at: [s * 0.17, 0, 0.3], cast: false });
   look.mesh(S.slab(0.04, 0.04, 0.02, 0.015), mark, { on: ballAt, at: [0, 0, 0.3], cast: false });
+  // The rate needles, as on Apollo's ball. Full over is as fast as she can turn herself.
+  const RATE = 0.62, fine = look.paint('#ff9a3c', { flat: 0.9 }), tick = look.paint(C.bone, { flat: 0.55 });
+  const rates = [[0, 'pitchRate', 1], [-Math.PI / 2, 'yawRate', 1], [Math.PI / 2, 'rollRate', -1]].map(([middle, key, way], i) => {
+    const arm = look.group({ on: ballAt, at: [0, 0, 0.2] });
+    look.mesh(S.slab(0.13, 0.017, 0.012, 0.004), fine, { on: arm, at: [BIG - 0.105, 0, 0.012], cast: false });
+    const zero = look.group({ on: ballAt, at: [0, 0, 0.196], turn: [0, 0, middle] });
+    look.mesh(S.slab(0.045, 0.012, 0.008, 0.003), tick, { on: zero, at: [BIG - 0.05, 0, 0], cast: false });
+    return Object.assign(new Needle({ body: arm, from: middle - way * RATE, to: middle + way * RATE, value: 0.5, speed: 16 }), { arm, zero, of: (turning) => 0.5 + turning[i] / tuning.flight[key] / 2 });
+  });
   const flag = look.mesh(S.slab(0.3, 0.12, 0.015, 0.02), P.red, { on: ballAt, at: [0, -0.17, 0.29], cast: false });
   const lies = new THREE.Quaternion(), up = new THREE.Vector3(), POLE = new THREE.Vector3(0, 1, 0);
 
@@ -179,12 +189,12 @@ export function buildForward(env) {
   return {
     parts, desk,
     /** The instruments themselves, for whatever comes to burst a lamp or crack a glass. */
-    readouts: { heat, hull, fuel, power, speed, height, ball: { globe: ball, flag }, warn, lights, locks, scoop },
+    readouts: { heat, hull, fuel, power, speed, height, ball: { globe: ball, flag, rates }, warn, lights, locks, scoop },
     /** The one long jump home, or why not: the same answer the lever gives. */
     home: () => refuse(flight.goHome()),
     /** What the instruments are showing, for tools and tests. */
     read: () => ({ skin: heat.needles[0].spring.value, core: heat.needles[1].spring.value, fuel: fuel.needles[0].spring.value, hull: hull.needles[0].spring.value, bus: power.needles[0].spring.value,
-      speed: speed.needles[1].spring.value, asked: speed.needles[0].spring.value, seconds: shown.seconds, height: height.needles[1].spring.value, soon: height.needles[0].spring.value, over: shown.height, down: shown.down, sky: up.set(0, 1, 0).applyQuaternion(ball.quaternion).toArray(),
+      speed: speed.needles[1].spring.value, asked: speed.needles[0].spring.value, seconds: shown.seconds, height: height.needles[1].spring.value, soon: height.needles[0].spring.value, over: shown.height, down: shown.down, rates: rates.map((n) => n.spring.value * 2 - 1), sky: up.set(0, 1, 0).applyQuaternion(ball.quaternion).toArray(),
       lamps: Object.fromEntries(Object.values(lights).map((l) => [l.name, l.level])), scoop: scoop.level, locks: locks.map((l) => l.level), refused: flash.map((f) => f > 0), crossing: { state: crossing.state, lamp: switches[0].lamp.level, refused: refused > 0 },
       lit: heat.face.uniforms.uFlat.value, lever: lever.state, homeBug: homeBug.spring.value }),
     update(dt, s) {
@@ -228,6 +238,8 @@ export function buildForward(env) {
         ball.quaternion.slerp(lies, 1 - Math.exp(-dt / 0.09));
         if (ball.quaternion.angleTo(lies) > 0.002) moving = true;
       }
+      for (const n of rates) { n.update(dt, n.of(flight.turning)); n.arm.visible = n.zero.visible = tuning.cabin.turnFelt > 0; }
+      fine.uniforms.uFlat.value = 0.2 + 0.7 * s.power;
       flag.visible = !down;
       ballPaint.uniforms.uFlat.value += ((down ? 0.25 + 0.45 * s.power : 0) - ballPaint.uniforms.uFlat.value) * Math.min(1, dt * 5);
       ballPaint.uniforms.uColour.value.setScalar(down ? 1 : 0.45);

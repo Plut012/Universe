@@ -71,6 +71,13 @@ The real game held at whatever depth you drag it to, at Sirius, Barnard's Star, 
 - **Tune:** "Cabin shake", and under the ship's numbers the four harms at which things break.
 - **Honesty:** the fire, the streams of gas and every sound are invented. Only where she is and what the ship says of herself are true.
 
+## The hologram (`#hologram`)
+The real game with the hologram where the tablet's chart is: one model of everything round her, from the worlds beside her to the galaxy, lit by what has been flown. A first version, to be played with and changed. The game itself still has the chart.
+- **Do:** T or the brass lens lights it. Point at a star, press to set her course. Drag it round; let go and it swings back. Wheel to lean back as far as the galaxy and in as far as the planets. Its rim is a ring: twist it to do the same, stretch it to pull the whole thing larger until it stands all round the seat, push it in to put it out. Keys with the hand on it: left and right from star to star, up and down, `[` and `]` for size, Shift with an arrow to turn, Enter to set, Home. On the strip: drag from the first day to fifty trips (a scripted pilot flies them by the real rules, off to one side, in about a minute), choose which star she is at, and how far she jumps. Hold the mouse and fly with it up: it keeps to the sky as she turns.
+- **Notice:** would you raise it for no reason? After fifty trips, does it feel like yours? Which way is home, what can you reach, where are you: at a glance? Leaning back, do you keep hold of where you are? Turned in the hand, can you see how deep it is? Pulled all round the seat at the far scales, the names stand on the real stars in the window: is that worth having?
+- **Tune:** the lines that begin "Hologram". Two looks, Lantern and Scope, on the strip.
+- **Honesty:** every place and length is from the data, at every scale. Dotted means estimated: an arm of the galaxy past its last measured place, the bar, the orbit of a world round another star (its size is known, how it lies is not, so its ring faces whoever looks). Stars with no measured distance are left out. The light, the glass and the hum are invented.
+
 ## The page
 - One quiet strip switches between the three, gives the one line to notice, and offers restart. It stays out of the way, can be hidden, and is plainly not part of the ship.
 - Each exhibit has its own link (`#long-wave`, `#star-sight`, `#prism`) and is one entry in a list.

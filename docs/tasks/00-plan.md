@@ -53,7 +53,22 @@ Fourth stretch, from the owner's playtest of 2026-12-31:
 
 - [ ] **17 Weight you can feel.** Turns are heard, seen and felt, build up instead of snapping, and the seat pushes only when she truly speeds up. Depends on: 16.
 
-- [ ] **18 The hologram.** A zoomable chart from the worlds beside you to the galaxy, lit by your own travels. First version in the showcase, for the owner to play with. Depends on: 16; true once 12 is in.
+- [x] **18 The hologram.** A zoomable chart from the worlds beside you to the galaxy, lit by your own travels. First version in the showcase, for the owner to play with. Depends on: 16; true once 12 is in.
+
+**Found while building 18: what the game needs before it can take the hologram over**
+- **Built, in the showcase only** (`./run.sh --showcase`, The hologram): `src/holo/`, `src/world/journal.js`, and a scripted pilot's fifty trips (`showcase/career.js`). **Waits for the owner's hand.** The game still has the tablet's chart.
+- **The trail.** `Journal` listens to the flight as the ledger does, and has `save()` and `load()`. The game must make one in `begin()`, put it in `packed()`, and dispose of it. Nothing else has to be kept: visited stars and threads are in it, beads are the ledger's, reach is `flight.reach()`.
+- **To put it in the cabin:** `buildHologram({ look, stage, flight, ship, ledger, journal, lens })` after the cabin is made, `holo.update(dt)` after the cabin's update, and `cabin.tablet = holo` so that T, the pilot's hand and the lens go to it (the exhibit does exactly this, in a dozen lines). It answers the pilot as the tablet does; `up` means the hand is on it, and it stays alight when the hand goes back to flying. `src/pilot.js` passes it keys (one line); the cabin's `Look` has two more lamps for it.
+- **The tablet's other work has nowhere to go yet:** the hint at its foot, the job, and "bound for". Either the sheet stays for those and loses its chart, or the hints move. The owner's call.
+- **Lowering it for a jump** is not done: it stays up through one, and she is seen to move along her new thread. Whether that is wanted in a rough jump, or with the bus sagging (it dims with the power already), is for the playtest.
+- **A press on a world** does nothing yet: the flight has no way to be told "that one" (the nose chooses). When it has, the bead or ring is already something that can be pointed at.
+- **Recordings not yet ashore** look the same as those that are. A bead for one still aboard could be drawn at risk.
+- **Other stars' worlds** have no places: the catalogues give a size for each orbit and seldom how it lies. They are dotted rings that face whoever looks. When task 12's kind of work is done for planets (or the game gives them places), `atlas.worldsOf` is the one function to change.
+- **Task 12's dark stars** (`stars.dark`) are not drawn. They could be the faintest embers on it; `atlas.js` is where they would be gathered.
+- **Stars with no measured distance** are left out of it altogether; beyond a few hundred light-years the catalogue's distances are rough, and it does not say how rough. If the data ever carries that, far stars could be drawn as the smear they are.
+- **All round the seat** it is sparse at the near scales (a window shows a fourteenth of the sky, so two or three systems), and best at a few hundred light-years, where names stand on the real stars. It may want its own way of choosing what to name.
+- **The mouse rocking it** (`holo.peek`) is off: it moved stars out from under the pointer. Depth is told by stalks to the floor, by size, by dragging, and by the head's own movement.
+- The first frame of the game after a cold start compiles every shader, about 20 s in a fresh headless Chrome on this machine with or without the hologram; not new, but it was measured here.
 
 **Found while building 15**
 - The spare power (`FEEDS` in `src/ship/ship.js`): an unfed engine has 55% of its push. FILM fed is worth about 1.4 times the film, for slightly more ships lost on a bold pass of Saturn (11 of 24 against 9). COOL fed, a good pilot leaves Sirius with 81% of the hull instead of 29%, five seconds later and with a little less fuel; at Barnard's Star the weak engine cannot hold her in the gas and the tank stays half empty. ENGINE is exactly how she flew before. The numbers: `ship.unfedEngine`, `ship.fedCooling`, `world.fedFilm`.

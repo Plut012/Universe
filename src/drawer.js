@@ -50,6 +50,17 @@ export const CABIN_SLIDERS = [
   ['cabin.needleTremble', 'Needle tremble', 0, 0.2, 0.005],
   ['cabin.chartLy', 'Chart rim (light-years)', 10, 20, 1],
 ];
+// The hologram (src/holo/).
+export const HOLO_SLIDERS = [
+  ['holo.small', 'Hologram: how big it comes up', 0.8, 2.4, 0.05],
+  ['holo.wheel', 'Hologram: how far one notch of the wheel leans back (tens)', 0.05, 0.5, 0.01],
+  ['holo.swingSeconds', 'Hologram: how long it takes to swing back into line (seconds)', 0.5, 4, 0.1],
+  ['holo.peek', 'Hologram: how far it rocks under a resting pointer (degrees)', 0, 15, 0.5],
+  ['holo.depth', 'Hologram: how much larger the near side is drawn', 0, 5, 0.1],
+  ['holo.dim', 'Hologram: how far the cabin dims for it', 0, 0.9, 0.05],
+  ['holo.grain', 'Hologram: grain in its light', 0, 0.8, 0.02],
+  ['holo.warmSeconds', 'Hologram: how long it takes to come up (seconds)', 0.3, 3, 0.05],
+];
 // How she flies and how the seat sits.
 export const HANDLING_SLIDERS = [
   ['flight.follow', 'Following the mark: how promptly she comes round', 1, 5, 0.1],
@@ -87,7 +98,7 @@ const read = (key) => { const [at, last] = place(key); return at[last]; };
 const write = (key, value) => { const [at, last] = place(key); at[last] = value; };
 const original = structuredClone(tuning);
 
-export function fillDrawer(drawer, sliders = [...SLIDERS, ...HANDLING_SLIDERS, ...SHIP_SLIDERS, ...SPACE_SLIDERS, ...CABIN_SLIDERS]) {
+export function fillDrawer(drawer, sliders = [...SLIDERS, ...HOLO_SLIDERS, ...HANDLING_SLIDERS, ...SHIP_SLIDERS, ...SPACE_SLIDERS, ...CABIN_SLIDERS]) {
   const inputs = sliders.map(([key, title, min, max, step]) => {
     const label = document.createElement('label'), value = document.createElement('output');
     const input = Object.assign(document.createElement('input'), { type: 'range', min, max, step, value: read(key) });

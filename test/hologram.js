@@ -38,6 +38,8 @@ export async function hologramTests({ test, ok, near, stars, stage, run }) {
     // Perseus, straight out from the Sun: ln(R / 8.87) = (40° in radians) x tan 10.3°, worked here by hand.
     const perseus = ARMS.find((a) => a.name === 'Perseus'), r = 8.87 * Math.exp((40 * Math.PI / 180) * Math.tan(10.3 * Math.PI / 180)); near(armRadius(perseus, 0), r, 1e-9, 'Perseus at the Sun’s side'); near(r, 10.07, 0.01, 'by hand');
     near(far(inPlane(r, 0)), (r - 8.15) * 3261.56, 0.5, 'and that is so far beyond the Sun');
+    // A quarter of the way round from the Sun, the way the galaxy turns, is on Cygnus's side of the line to the middle: the near end of the bar is on that side too.
+    const side = (at) => dot(minus(at, middle().centre), direction(318.0, 48.33).toArray()); ok(side(inPlane(5, 90)) > 4.9 * 3261.56 && side(middle().bar[0]) > 0 && side(middle().bar[1]) < 0, 'the galaxy is drawn the right way round');
     return `Perseus passes ${f((r - 8.15) * 3.26156, 2)} thousand light-years outside the Sun`;
   });
 

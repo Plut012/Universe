@@ -43,6 +43,7 @@ One click steps aboard: full screen, the mouse held, sound on. Esc lets go and p
 - `src/controls/`: knob, lever, switch, key, needle, lamp and counter, with their physics. `hands.js` joins them to mouse, touch and keyboard, and `pointer.js` is the ship's own pointer.
 - `src/look/`: flat paint, ink outlines, shapes and lettering.
 - `src/cabin/`: the room you sit in. `shell.js` is the canopy and where the dash's lip is, `forward.js` the dash, `tablet.js` the tablet and its chart, `seat.js` how the seat lies to the nose, `sight.js` the ring on the glass, `harm.js` everything a star breaks or marks, drawn from the ship's own readings.
+- `src/holo/`: the hologram, so far only in the showcase (`showcase/#hologram`). `atlas.js` gathers what there is to show from the other modules, `galaxy.js` is the galaxy's measured shape, `plan.js` what shows at each scale and where names go, `draw.js` the light it is drawn with, `hologram.js` the thing itself and the hand on it. `src/world/journal.js` keeps where she has been.
 - `src/space/`: everything outside the windows. `gas.js` is the fuel going into the scoop and the fire on her bow.
 - `src/tuning.json`: every feel number. The Tune drawer copies out a whole replacement for it.
 
@@ -51,6 +52,7 @@ There is no build step. Any static file server will do.
 ## Data and code from others
 - Stars: HYG 4.4 by David Nash, CC BY-SA 4.0, https://codeberg.org/astronexus/hyg. `data/` is a packed subset made by `tools/bake_sky.py`, under the same licence.
 - Planets and moons: Open Exoplanet Catalogue, MIT, in `data/sources/oec/` with its licence. `data/worlds.json` is made from it by `tools/worlds.py`.
+- The galaxy on the hologram (`src/holo/galaxy.js`): the spiral arms, the Sun's distance from the centre (8.15 kpc) and its height over the plane are the fitted numbers of Reid et al. 2019, ApJ 885, 131 (arXiv:1910.03357), Table 2; the bar's length and angle are from Wegg, Gerhard & Portail 2015, MNRAS 450, 4050 (arXiv:1504.01401). Only numbers were taken, typed into the file with their source; no picture or data file of anyone's is used. An arm is drawn plain only between its first and last measured maser, and dotted, fading, for 70 degrees beyond: that part is an estimate, and so is the bar.
 - three.js 0.188.0, MIT, in `vendor/three/`.
 - The planets' shapes, air, rings and moons' brightness: NASA's planetary fact sheets, and how they turn: the IAU's reports, both cited in `src/world/world-facts.js`.
 - The faces in `data/faces/`, made by `tools/bake_faces.py`: Earth from Natural Earth 5, public domain; Mars from NASA's Viking colour map, free and without copyright, github.com/nasa/NASA-3D-Resources; Mercury and Pluto drawn from the places in the IAU/USGS Gazetteer of Planetary Nomenclature (`data/sources/craters.json`), public domain.

@@ -327,7 +327,7 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
     }
     // Names: none over another, and none over a star that matters.
     const m = middleOnPage(), bounds = inside ? { left: box.left + 8, top: box.top + 8, right: box.right - 8, bottom: box.bottom - 8 } : { left: Math.max(box.left + 4, m.x - m.r * 1.5), top: Math.max(box.top + 4, m.y - m.r * 1.25), right: Math.min(box.right - 4, m.x + m.r * 1.5), bottom: Math.min(box.bottom - 4, m.y + m.r * 1.25) };
-    const put = level > 0.2 ? placeNames(wants, { bounds, most: inside ? 16 : 11, before, blocks }) : [];
+    const put = level > 0.2 && (show > 0.8 || !raised) ? placeNames(wants, { bounds, most: inside ? 16 : 11, before, blocks }) : [];
     before.clear();
     const k = stage.canvas.width / box.width;
     labels = put.map((p) => { before.set(p.id, p.side); const wnt = wants.find((x) => x.id === p.id); return { ...p, text: wnt.text, tint: wnt.tint, px: wnt.px, glow: wnt.glow, mx: wnt.x, my: wnt.y }; });

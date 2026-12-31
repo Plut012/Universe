@@ -173,6 +173,32 @@
     "verdict": "confirmed"
    }
   ],
+  "GJ 3323": [
+   {
+    "name": "GJ 3323 b",
+    "massEarth": 2.02,
+    "days": 5.3636,
+    "axisAU": 0.03282,
+    "eccentricity": 0.23,
+    "massIsLeast": true,
+    "host": "GJ 3323",
+    "found": 2017,
+    "source": "nasa",
+    "verdict": "confirmed"
+   },
+   {
+    "name": "GJ 3323 c",
+    "massEarth": 2.31,
+    "days": 40.54,
+    "axisAU": 0.1264,
+    "eccentricity": 0.17,
+    "massIsLeast": true,
+    "host": "GJ 3323",
+    "found": 2017,
+    "source": "nasa",
+    "verdict": "confirmed"
+   }
+  ],
   "Gl 229": [
    {
     "name": "GJ 229 A c",
@@ -279,20 +305,6 @@
      "year": 2020,
      "arxiv": "2002.01772"
     }
-   }
-  ],
-  "Gl 555": [
-   {
-    "name": "HN Lib b",
-    "massEarth": 5.46,
-    "days": 36.116,
-    "axisAU": 0.1417,
-    "eccentricity": 0.079,
-    "massIsLeast": true,
-    "host": "Gl 555",
-    "found": 2023,
-    "source": "nasa",
-    "verdict": "confirmed"
    }
   ],
   "Gl 674": [
@@ -1208,6 +1220,44 @@
       "longitude": 147.848
      }
     ],
+    "verdict": "confirmed"
+   }
+  ],
+  "Teegarden's Star": [
+   {
+    "name": "Teegarden's Star b",
+    "massEarth": 1.16,
+    "days": 4.90634,
+    "axisAU": 0.0259,
+    "eccentricity": 0.03,
+    "massIsLeast": true,
+    "host": "Teegarden's Star",
+    "found": 2019,
+    "source": "nasa",
+    "verdict": "confirmed"
+   },
+   {
+    "name": "Teegarden's Star c",
+    "massEarth": 1.05,
+    "days": 11.416,
+    "axisAU": 0.0455,
+    "eccentricity": 0.04,
+    "massIsLeast": true,
+    "host": "Teegarden's Star",
+    "found": 2019,
+    "source": "nasa",
+    "verdict": "confirmed"
+   },
+   {
+    "name": "Teegarden's Star d",
+    "massEarth": 0.82,
+    "days": 26.13,
+    "axisAU": 0.0791,
+    "eccentricity": 0.07,
+    "massIsLeast": true,
+    "host": "Teegarden's Star",
+    "found": 2024,
+    "source": "nasa",
     "verdict": "confirmed"
    }
   ],

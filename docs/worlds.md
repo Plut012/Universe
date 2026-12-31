@@ -49,10 +49,9 @@ How they fly follows from the facts by rule, and nothing is set by hand for one 
 **Known limits.** Places are within about a degree, seen from the Sun: Uranus is 1.0° out, Neptune 0.7°, Earth 0.4°, the rest under a third, checked against astropy. Pluto could not be checked that way. The planets stand still while you fly. Of the moons only ours is where it truly is; the small tilts of the others' orbits are left out, all but Triton's, which goes round backwards.
 
 ## Adding more kinds of real things
-Each is a new source and a few lines in `read_sources`, then the same line: dust discs and belts, brown dwarfs missing from our star list, comets, spacecraft such as Voyager. If no catalogue lists it, it is not in the game.
+Each is a new source and a few lines in `read_sources`, then the same line: dust discs and belts, comets, spacecraft such as Voyager. If no catalogue lists it, it is not in the game.
 
 ## Known gaps
-- **Our star list has holes and errors**, and a planet needs a star. Teegarden's Star (three planets, 12.5 light-years) and GJ 3323 are missing, and so are the brown dwarfs. `worlds.py check` lists the planets with nowhere to go. See task 12.
-- **No distance is taken from one catalogue alone.** NASA's table has Lalande 21185 at 18.5 light-years and Luyten's Star at 19.3; our list and the Open Exoplanet Catalogue agree on 8.3 and 12.4. For GJ 1061 it is ours that stands alone: 14.0, against 12.0 in both others. Only planets are taken from NASA, never a star's place.
+- **A planet needs a star**, and since task 12 every planet nearer than 20 light-years has one: `docs/stars.md`. `worlds.py check` lists any with nowhere to go. No distance is taken from a list of planets: NASA's table has Lalande 21185 at 18.5 light-years and Luyten's Star at 19.3, and they are 8.3 and 12.3.
 - NASA's sizes for these planets are nearly all worked out from mass, so they are left out here and will be estimated in code.
 - A review ages. `reviewed` says when; look again after a year or so.

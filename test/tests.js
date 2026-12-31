@@ -22,6 +22,7 @@ import { starPower } from './star-power.js';
 import { saturnTests } from './saturn.js';
 import { planetTests } from './planets.js';
 import { mouseHand } from './mouse-hand.js';
+import { realStars } from './real-stars.js';
 
 const results = [];
 const rad = (d) => (d * Math.PI) / 180;
@@ -303,6 +304,7 @@ const GROUPS = {
   planetTests: () => planetTests({ test, ok, near, stars, stage, run }),
   starPower: () => starPower({ test, ok, near, stars, stage, run }),
   mouseHand: () => mouseHand({ test, ok, near, stars, stage, run }),
+  realStars: () => realStars({ test, ok, near, stars }),
 };
 skipping = false;
 if (group && group !== 'own' && !GROUPS[group]) results.push({ name: `The group of tests called ${group}`, passed: false, note: 'there is no such group' });

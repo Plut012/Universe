@@ -44,7 +44,7 @@ export async function livingShip({ test, ok, near, stars }) {
 
   await test('Every star within 20 light-years is there, however faint, under its catalogue name', () => {
     const near20 = [...stars.named.values()].filter((s) => s.ly && s.ly < 20);
-    near(near20.length, 108, 0, 'stars'); // counted from the source file separately
+    near(near20.length, 105, 0, 'stars'); // counted from the sources separately: 108 before task 12, less 11 that are farther off or were never near, and 8 that were missing
     for (const [name, mag] of [['Gl 752B', 17.52], ['UV Ceti', 12.7], ['Gl 234B', 14.6]]) near(stars.get(name).mag, mag, 1e-9, `${name}, magnitude`);
   });
 

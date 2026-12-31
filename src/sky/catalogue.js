@@ -9,14 +9,15 @@ const FAMILIAR = { 'Rigil Kentaurus': 'Alpha Centauri', Toliman: 'Alpha Centauri
 const familiar = (name) => FAMILIAR[name] ?? name;
 
 export async function loadCatalogue(base = new URL('../../data/', import.meta.url)) {
-  const [bin, json] = await Promise.all([
+  const [bin, json, dark] = await Promise.all([
     fetch(new URL('sky.bin', base)).then((r) => r.arrayBuffer()),
     fetch(new URL('stars.json', base)).then((r) => r.json()),
+    fetch(new URL('dark.json', base)).then((r) => r.json()),
   ]);
-  return unpack(bin, json);
+  return unpack(bin, json, dark);
 }
 
-export function unpack(buffer, named) {
+export function unpack(buffer, named, dark = []) {
   const count = buffer.byteLength / 8, view = new DataView(buffer);
   const stars = {
     count,
@@ -24,6 +25,7 @@ export function unpack(buffer, named) {
     absolute: new Float32Array(count),
     colour: new Float32Array(count), // B-V
     named: new Map(),
+    dark: new Map(), // the brown dwarfs near the Sun, by name: real, and with no light to see them by, so they are neither in `named` nor in the sky
   };
   const put = (i, ra, dec, ly, mag, bv) => {
     direction(ra, dec).multiplyScalar(ly).toArray(stars.position, i * 3);
@@ -39,9 +41,10 @@ export function unpack(buffer, named) {
   for (const s of named) {
     const name = familiar(s.name);
     if (s.ly) put(s.index, s.ra, s.dec, s.ly, s.mag, s.ci);
-    stars.named.set(name, { ...s, name, system: s.system && familiar(s.system), direction: direction(s.ra, s.dec),
+    stars.named.set(name, { ...s, name, system: s.system && familiar(s.system), distanceOf: s.distanceOf && familiar(s.distanceOf), direction: direction(s.ra, s.dec),
       absolute: s.ly ? absoluteMagnitude(s.mag, s.ly) : null });
   }
+  for (const s of dark) stars.dark.set(s.name, { ...s, system: s.system && familiar(s.system), distanceOf: s.distanceOf && familiar(s.distanceOf), dark: true, direction: direction(s.ra, s.dec) });
   stars.get = (name) => {
     const star = stars.named.get(name);
     if (!star) throw new Error(`No star called ${name} in the catalogue`);

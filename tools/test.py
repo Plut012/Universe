@@ -257,6 +257,17 @@ SABOTAGE = [
     ("nobody is told she is falling", "src/cabin/forward.js", " || (cruising && flight.sinking < 14)", "", "In the cabin LOW"),
     ("she starts for a planet through Earth", "src/tuning.json", '"block": 10', '"block": 4', "In the cabin LOW"),
     ("the crossing switch cannot be pressed by the pointer", "src/controls/hands.js", "if (e.button || !at) return;", "if (e.button || !at || at === this.pointer) return;", "With the mouse and Tab"),
+    # Real stars.
+    ("a star two light-years out of place", "data/stars.json", '"ly": 11.98,', '"ly": 14.0,', "Every near star is"),
+    ("a companion does not say whose distance it has", "src/world/star-facts.js", "...(of && { of }), ", "", "Every near star is"),
+    ("Teegarden's Star is not in the game", "data/stars.json", '"system": "Teegarden\'s Star"', '"system": ""', "None that belongs"),
+    ("a brown dwarf taken for a star", "src/world/star-facts.js", "  if (star.dark) return { name, dark: true, estimated: false, distance, source: star.measured };\n", "", "A brown dwarf is"),
+    ("a guess at brightness passed off as measured", "data/stars.json", '"magEstimated": true', '"magEstimated": false', "A brown dwarf is"),
+    ("the neighbourhood spread out by a tenth", "src/world/systems.js", "position: [x * lead.ly, y * lead.ly, z * lead.ly]", "position: [x * lead.ly * 1.1, y * lead.ly * 1.1, z * lead.ly * 1.1]", "From the Sun: six"),
+    ("a game saved at a star that has gone is lost", "src/world/flight.js", "return flight.#ashore(d);", "throw new Error('gone');", "A game saved before the stars"),
+    ("brought to Earth, but what she recorded is not", "src/world/flight.js", "{ port: false, away: true, visit", "{ port: true, away: true, visit", "A game saved before the stars"),
+    ("a companion found since has no place", "src/world/flight.js", "at: list[i] ?? b.at", "at: list[i]", "A game saved before the stars"),
+    ("a star's new name is not known", "src/world/systems.js", "'gl-661a': 'gl-661', ", "", "A game saved before the stars"),
     ("head turns the wrong way", "src/cabin/cabin.js", "const WAYS = { left: 1, forward: 0, right: -1 };", "const WAYS = { left: -1, forward: 0, right: 1 };", "head turns"),
 ]
 

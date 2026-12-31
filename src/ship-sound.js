@@ -53,7 +53,7 @@ export class ShipSound {
       ship.on('charged', () => { hit({ pitch: 120, fall: 0.5, decay: 0.2, loud: 0.34, noise: 0.35, cut: 500 }); hit({ pitch: 294, decay: 1.4, loud: 0.1, parts: [1, 1.5, 2.01], after: 0.1 }); }),
       ship.on('sag', () => hit({ pitch: 66, fall: 0.5, decay: 0.7, loud: 0.28, noise: 0.2, cut: 220 })),
       ship.on('warning', ({ level }) => { if (this.wait.gong > 0) return; this.wait.gong = 5; hit({ pitch: level === 'bad' ? 233 : 311, decay: 1.8, loud: level === 'bad' ? 0.2 : 0.12, parts: [1, 2.0, 2.76] }); }),
-      ship.on('destroyed', () => { hit({ pitch: 150, fall: 0.3, decay: 0.09, loud: 0.5, noise: 0.85, cut: 1100 }); this.hush = 1; }), // one crack, and then nothing at all
+      ship.on('destroyed', () => { hit({ pitch: 150, fall: 0.3, decay: 0.09, loud: 0.5, noise: 0.7, cut: 650 }); this.hush = 1; }), // one crack, and then nothing at all
       ship.on('scoop', ({ open }) => {
         if (!open) return hit({ pitch: 72, fall: 0.6, decay: 0.13, loud: 0.22, noise: 0.4, cut: 420 });
         hit({ pitch: 86, fall: 0.5, decay: 0.17, loud: 0.4, noise: 0.4, cut: 520 });
@@ -68,9 +68,9 @@ export class ShipSound {
       ship.on('hurt', ({ lost }) => hit({ pitch: 50 + Math.random() * 8, fall: 0.7, decay: 1.1, loud: Math.min(0.34, 0.2 + lost * 2), noise: 0.3, kind: 'sawtooth', parts: [1, 1.51], cut: 190 })),
       ship.on('broke', ({ what }) => {
         if (what === 'lamp') {
-          hit({ pitch: 300, decay: 0.06, loud: 0.4, noise: 1, cut: 1700 });
+          hit({ pitch: 300, decay: 0.06, loud: 0.5, noise: 1, cut: 1150 });
           hit({ pitch: 118, fall: 0.5, decay: 0.12, loud: 0.24 });
-          for (let i = 0; i < 5; i++) hit({ pitch: 1400 + Math.random() * 900, decay: 0.07 + Math.random() * 0.14, loud: 0.045, kind: 'triangle', after: 0.12 + Math.random() * 0.7 });
+          for (let i = 0; i < 5; i++) hit({ pitch: 1050 + Math.random() * 650, decay: 0.07 + Math.random() * 0.14, loud: 0.045, kind: 'triangle', after: 0.12 + Math.random() * 0.7 });
         } else if (what === 'smoke') hit({ pitch: 200, decay: 0.6, loud: 0.2, noise: 1, cut: 650 });
         else if (what === 'glass') this.#crack(0.42);
       }),
@@ -105,9 +105,9 @@ export class ShipSound {
 
   /** Glass letting go: a hard snap, and the splinters of it. */
   #crack(loud) {
-    this.sound.hit({ pitch: 300, decay: 0.035, loud, noise: 1, cut: 1500 });
+    this.sound.hit({ pitch: 300, decay: 0.035, loud: loud * 1.2, noise: 1, cut: 1150 });
     this.sound.hit({ pitch: 880, fall: 0.5, decay: 0.12, loud: loud * 0.35, kind: 'triangle' });
-    for (let i = 0; i < 3; i++) this.sound.hit({ pitch: 1300 + Math.random() * 700, decay: 0.03, loud: loud * 0.25, noise: 0.7, cut: 1600, after: 0.05 + Math.random() * 0.3 });
+    for (let i = 0; i < 3; i++) this.sound.hit({ pitch: 1000 + Math.random() * 500, decay: 0.03, loud: loud * 0.25, noise: 0.7, cut: 1150, after: 0.05 + Math.random() * 0.3 });
   }
 
   #relay(loud = 0.22, after = 0) { this.sound.hit({ pitch: 210 + Math.random() * 60, fall: 0.6, decay: 0.045, loud, noise: 0.6, cut: 1500, after }); }
@@ -140,7 +140,7 @@ export class ShipSound {
     const ember = 1 - star.fierce, out = open * 0.7; // all of the star together, set so that the limiter is only reached at the very bottom
     this.rumble.set((2.2 * near ** 1.3 + 1.1 * deep ** 1.4) * (0.8 + 0.5 * ember) * out, { cut: 46 + 22 * star.fierce + 14 * deep });
     this.weight.set((0.07 * near ** 1.6 + 0.12 * deep ** 1.6) * (0.75 + 0.5 * ember) * out, { pitch: (36 + 12 * star.fierce + 7 * deep) * (1 + 0.03 * r.stress) });
-    this.roar.set(0.95 * deep ** 2 * (1 + 0.5 * clamp(depth - 1, 0, 0.3) / 0.3) * pace * (0.75 + 0.4 * star.fierce) * out, { cut: 140 + (170 + 250 * star.fierce) * deep });
+    this.roar.set(0.95 * deep ** 2 * (1 + 0.5 * clamp(depth - 1, 0, 0.3) / 0.3) * pace * (0.75 + 0.4 * star.fierce) * out, { cut: 140 + (170 + 190 * star.fierce) * deep });
     // The scoop: what is coming in. Shut, there is nothing of it at all.
     const flow = r.scoop && cruising ? clamp(r.fuelFlow) : 0;
     this.gas.set(Math.sqrt(flow) * 1.9 * out, { cut: 210 + 480 * flow });
@@ -165,7 +165,7 @@ export class ShipSound {
     if (r.shake > 0.12 && wait.rattle <= 0) {
       const k = clamp(r.shake);
       wait.rattle = (0.03 + Math.random() * 0.22) / (0.25 + k);
-      this.sound.hit({ pitch: 240 + Math.random() * 500, fall: 0.8, decay: 0.018 + Math.random() * 0.03, loud: 0.025 + 0.08 * k * Math.random(), noise: 0.75, cut: 500 + Math.random() * 800 });
+      this.sound.hit({ pitch: 240 + Math.random() * 500, fall: 0.8, decay: 0.018 + Math.random() * 0.03, loud: 0.02 + 0.06 * k * Math.random(), noise: 0.7, cut: 450 + Math.random() * 650 });
     }
     if (star.flares && deep > 0.15 && wait.spit <= 0) {
       wait.spit = (0.05 + Math.random() * 0.5) / (0.3 + deep);
@@ -173,7 +173,7 @@ export class ShipSound {
     }
     // The cable arcing, and the crack running on across the glass.
     const arcing = this.parts.harm?.arcing ?? 0;
-    if (arcing > 0.5 && this.arced <= 0.5) for (let i = 0; i < 3; i++) this.sound.hit({ pitch: 300, decay: 0.012 + Math.random() * 0.025, loud: 0.12 + Math.random() * 0.12, noise: 1, cut: 1300 + Math.random() * 600, after: i * 0.035 * Math.random() });
+    if (arcing > 0.5 && this.arced <= 0.5) for (let i = 0; i < 3; i++) this.sound.hit({ pitch: 300, decay: 0.012 + Math.random() * 0.025, loud: 0.12 + Math.random() * 0.12, noise: 1, cut: 850 + Math.random() * 330, after: i * 0.035 * Math.random() });
     this.arced = arcing;
     const from = tuning.ship.glassCracks;
     if (r.worn > from && Math.floor(((r.worn - from) / (1 - from)) * 16) > Math.floor(((Math.max(from, this.split) - from) / (1 - from)) * 16)) this.#crack(0.2);

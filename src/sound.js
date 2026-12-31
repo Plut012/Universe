@@ -134,7 +134,7 @@ export class Sound {
     });
     if (noise > 0) {
       const s = c.createBufferSource(), f = c.createBiquadFilter();
-      s.buffer = this.hiss;
+      s.buffer = cut < 1200 ? this.dull : this.hiss; // a low knock has no hiss in it
       f.type = 'bandpass';
       f.frequency.value = cut;
       f.Q.value = 0.8;

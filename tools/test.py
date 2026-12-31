@@ -156,7 +156,7 @@ SABOTAGE = [
     ("the roar is a hiss", "src/sound.js", "(-2 * Math.PI * 500) / c.sampleRate", "(-2 * Math.PI * 9000) / c.sampleRate", "Sound over depth"),
     ("the scoop is heard though it is shut", "src/ship-sound.js", "const flow = r.scoop && cruising ? clamp(r.fuelFlow) : 0;", "const flow = cruising ? clamp(r.fuelFlow) : 0;", "Sound of the scoop"),
     ("no hush after a dive", "src/ship-sound.js", "if (cruising) this.hush = Math.max(this.hush, Math.min(1, this.deepest * 1.15));", "", "Sound of the scoop"),
-    ("the end is a long boom", "src/ship-sound.js", "hit({ pitch: 150, fall: 0.3, decay: 0.09, loud: 0.5, noise: 0.85, cut: 1100 }); this.hush = 1; }),", "hit({ pitch: 150, fall: 0.3, decay: 2.5, loud: 0.5, noise: 0.85, cut: 1100 }); }),", "Sound of the scoop"),
+    ("the end is a long boom", "src/ship-sound.js", "hit({ pitch: 150, fall: 0.3, decay: 0.09, loud: 0.5, noise: 0.7, cut: 650 }); this.hush = 1; }),", "hit({ pitch: 150, fall: 0.3, decay: 2.5, loud: 0.5, noise: 0.85, cut: 1100 }); }),", "Sound of the scoop"),
     ("the crack on the glass is never freed", "src/cabin/harm.js", "  look.print.add(crack);\n", "", "Ten jumps"),
     ("head turns the wrong way", "src/cabin/cabin.js", "const WAYS = { left: 1, forward: 0, right: -1 };", "const WAYS = { left: -1, forward: 0, right: 1 };", "head turns"),
 ]

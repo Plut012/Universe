@@ -15,7 +15,7 @@ Searched on 2026-12-30, for task 07. No maker publishes its defaults plainly, so
 - **A pointer that stays.** X4, and War Thunder's mouse joystick: leave it off the middle and she goes on turning.
 - **The game flies, you point.** War Thunder's mouse aim. Easy, and not flying: its makers keep it out of simulator mode.
 
-**What we took**
+**What we took** (tasks 07 and 13; the mouse has changed since, see below)
 - Mouse sideways turns, Q and E tilt. Four of the five put roll on keys, and a newcomer expects sideways to turn. A switch gives Elite's roll on the mouse, with A and D to yaw.
 - Down is nose up, for mouse, arrows and touch, because the owner asked for a stick. Each way round has its switch.
 - Pitch is quicker than yaw, and tilt quicker than both, so tilting and pulling is the best way round a star, as in Elite (*recalled*).
@@ -33,6 +33,29 @@ Searched on 2026-12-30, for task 07. No maker publishes its defaults plainly, so
 Past a second or two it costs almost nothing, and hands off means she steadies. It is a script's hand, not a person's: "Seconds for the stick to ease back" is in the Tune drawer.
 
 - **How far the hand moves.** The owner flew it at 260 pixels for full stick with 4% slack and found it too quick to feel heavy (2026-12-30). Now 420 pixels and a 6% dead spot: a small movement turns her less than half as fast, and full stick is as strong as before.
+
+**The third try: she follows the hand (task 16, 2026-12-31)**
+
+The owner found the staying stick "hard to manage with a mouse". A mouse has no middle to feel, and a stick has to be brought back to its middle. So the mouse now says *where*, not *how fast*: War Thunder's idea, with our weight. She is flown to the mark through the same stick a pilot has, no harder than it can be pushed, by somebody who never overshoots.
+
+A simulated hand (`test/hand.js`: 0.2 s late, strokes a seventh long or short, trembling, 900 pixels of desk and then lifted) did the same things with each habit. *New* does not allow for her weight; *used* does, and knows the button that steadies her. Each figure is the middle of its tries (24 turns, 9 passes, 6 skims), on a screen 1080 high; the test prints a smaller set afresh.
+
+| Hand | Habit | 30° | 90° | 180° | Worst run past | Hand's way, 90° | Off Saturn's edge as it goes by | Off its mark, skimming a star |
+|---|---|---|---|---|---|---|---|---|
+| New | **mark** | 1.9 s | 4.4 s | 8.0 s | 0.4° | 1,630 px | 9.6° | 0.8° |
+| New | stick that stays | 6.7 s | 8.1 s | 11.8 s | 25° | 2,390 px | 4.1° | 2.5° |
+| New | stick that springs back | 4.7 s | 11.1 s | 18.9 s | 0.3° | 5,990 px | 28° | 21° |
+| Used | **mark** | 1.9 s | 4.4 s | 8.0 s | 0.4° | 1,630 px | 5.1° | 0.7° |
+| Used | stick that stays | 3.2 s | 5.2 s | 8.0 s | 4.5° | 1,250 px | 3.3° | 2.2° |
+| Used | stick that springs back | 7.2 s | 13.7 s | 21.1 s | 0° | 6,380 px | 30° | 27° |
+
+- **For somebody new, the mark is best at turning and at skimming a star.** The staying stick runs 11° to 18° past as a rule.
+- **It is not best at everything.** Keeping the nose on Saturn's edge as it goes by, the staying stick is closer: a stick can hold a turn, a mark has to be moved along. Practice narrows it, and does not close it. For somebody practised the stick is also as quick through half a turn, with less than half the movement.
+- **The two numbers that mattered.** How far the mark may lead: under 15° long turns take many strokes, over 25° she is still turning a second and a half after the hand stops. 20° is between. How promptly she follows (`follow`): lower feels heavier and is slower to stop; 3.4 stops her as soon as her own weight allows without running past.
+- **She is still about a second after the hand:** 0.6 s after a small movement, 1.0 s after 10°, up to 1.4 s from as far as the mark can lead.
+- **A trembling hand** moves nothing, because the mark is drawn along on a string of 3 pixels.
+- **What the gas does to her nose it does to the mark,** or following would have made the star dive easy.
+- **Down is still up.** The owner asked for that for a stick. A mark that goes up as the hand comes down may feel odd to somebody who thinks of it as a pointer; the switch is in the menu.
 
 **The browser.** Ask for the mouse before the screen: asking for full screen uses up the click. Right after Esc a request for the mouse fails, so ask again for a few seconds.
 

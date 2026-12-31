@@ -35,6 +35,15 @@ main canvas { display: block; width: 100%; height: 100%; user-select: none; -web
 /* The game's page: nothing but the cabin, and one quiet button that is plainly not part of the ship. */
 /* While the parts load. It is the only word ever shown outside the cabin. */
 .warming { position: fixed; inset: 0; margin: 0; display: grid; place-items: center; color: #ffb545; font-size: 17px; letter-spacing: .08em; }
+/* The ship's own pointer (src/controls/pointer.js). Its eye lights over whatever can be worked, and it dips as it presses. */
+.pointer { position: absolute; left: 0; top: 0; width: clamp(38px, 5.2vh, 80px); height: clamp(38px, 5.2vh, 80px); pointer-events: none; will-change: transform; }
+.pointer[hidden] { display: none; }
+.pointer svg { display: block; position: relative; left: -5%; top: -5%; width: 100%; height: 100%; transform-origin: 5% 5%; transition: transform .09s ease-out, filter .16s; filter: drop-shadow(1px 3px 2px rgba(10, 6, 4, .5)); }
+.pointer .eye { transition: fill .16s; }
+.pointer.over .eye { fill: #ffb545; }
+.pointer.over svg { filter: drop-shadow(1px 3px 2px rgba(10, 6, 4, .5)) drop-shadow(0 0 5px rgba(255, 181, 69, .55)); }
+.pointer.down svg { transform: scale(.9); }
+.pointer.down .eye { fill: #fff0c0; }
 /* What the end looks like, over the cabin. */
 .veil { position: absolute; inset: 0; pointer-events: none; }
 /* The game has the mouse: nothing here could be pressed, so nothing is shown. */
@@ -52,6 +61,10 @@ main canvas { display: block; width: 100%; height: 100%; user-select: none; -web
 .game .drawer dd { margin: 0; color: var(--quiet); }
 .game .drawer label.tick { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
 .game .drawer label.tick input { width: auto; }
+.game .drawer fieldset { border: 0; margin: 0 0 10px; padding: 0; }
+.game .drawer legend { font-weight: 700; padding: 0; }
+.game .drawer fieldset label.tick { align-items: baseline; margin: 6px 0; }
+.game .drawer label.tick:has(input:disabled) { opacity: .5; }
 .game .drawer summary { cursor: pointer; margin: 14px 0 12px; font-weight: 700; }
 
 @media (max-height: 500px) {

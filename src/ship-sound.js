@@ -4,6 +4,8 @@
 //   hum      the power bus: it sinks in pitch as the bus sags, and is there whenever she is alive
 //   drive    a rising strain while the drive charges, dragged flat by a weak bus
 //   engine   the throttle
+//   thrust   her small thrusters, holding her high over a world: a breath, that comes harder the more the pull takes of them, and
+//            stops when it has beaten them
 //   crossing the crossing drive: a wind that climbs with her speed; and the recorders' small clicks, one a frame
 //
 // A star is heard in layers, and so is the air of a world that has any, without the star's own rumble under it. Each layer comes in
@@ -38,6 +40,7 @@ export class ShipSound {
     this.under = sound.voice({ kind: 'sine', pitch: 38, parts: [1, 1.01] });
     this.drive = sound.voice({ kind: 'triangle', pitch: 80, parts: [1, 1.498, 2.01], tremble: [5.2, 9], filter: ['lowpass', 620, 0.5] });
     this.engine = sound.voice({ kind: 'hiss', filter: ['lowpass', 90, 0.5] });
+    this.thrust = sound.voice({ kind: 'hiss', filter: ['bandpass', 420, 0.7] });
     this.rumble = sound.voice({ kind: 'hiss', filter: ['lowpass', 60, 1.4] });
     this.weight = sound.voice({ kind: 'triangle', pitch: 43, parts: [1, 1.5, 2.02, 3.01], tremble: [0.37, 22], filter: ['lowpass', 210, 0.6] });
     this.roar = sound.voice({ kind: 'roar', filter: ['bandpass', 300, 0.8] });
@@ -146,6 +149,7 @@ export class ShipSound {
     this.drive.set(Math.max(clamp(r.charge * 1.4) * (0.035 + 0.05 * charging), over0(flight) * 0.05) * open, { pitch: (78 + 118 * Math.max(r.charge ** 1.3, 0.9 * over0(flight))) * sag, cut: 260 + 420 * r.charge });
     const push = Math.max(ship.throttle, ship.brake);
     this.engine.set(push * 0.34 * open, { cut: 70 + 190 * push });
+    this.thrust.set(flight.phase === 'cruise' && !flight.crossing ? 0.16 * flight.holding ** 1.5 * open : 0, { cut: 380 + 260 * flight.holding });
 
     // The star. `near` is its presence before there is any gas: nothing a few radii out, and all of it at the surface.
     // Beside a world it is the world's air and not the star: a wind, with no rumble of a star under it. Crossing, or where there is no air, nothing.
@@ -158,7 +162,7 @@ export class ShipSound {
     this.roar.set(0.95 * deep ** 2 * (1 + 0.5 * clamp(depth - 1, 0, 0.3) / 0.3) * pace * (0.75 + 0.4 * star.fierce) * out, { cut: 140 + (170 + 190 * star.fierce) * deep + (world ? 50 : 0) });
     // The scoop: what is coming in. Shut, there is nothing of it at all.
     const flow = r.scoop && cruising ? clamp(r.fuelFlow) : 0;
-    this.gas.set(Math.sqrt(flow) * 1.9 * out, { cut: 210 + 480 * flow });
+    this.gas.set(Math.sqrt(flow) * 1.9 * out, { cut: 210 + (world ? 390 : 480) * flow });
     this.gulp.set(flow ** 0.7 * 0.24 * out, { pitch: 50 + 34 * flow });
     this.groan.set(clamp((r.stress - 0.3) * 1.6) * 0.12 * out, { pitch: 38 + 9 * r.stress });
     this.howl.set(clamp((depth - 0.72) / 0.33) ** 2 * 0.24 * out, { pitch: 92 + 70 * clamp((depth - 0.72) / 0.5), cut: 380 + 280 * clamp((depth - 0.72) / 0.4) });

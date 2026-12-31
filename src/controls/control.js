@@ -19,6 +19,8 @@ export class Control {
     this.paints = [];
     body.traverse((o) => o.material?.uniforms?.uHot && this.paints.push(o.material));
   }
+  /** Whether there is nothing of it to be worked just now, so that the keyboard passes it by. */
+  get away() { return false; }
   /** Text for the value, e.g. "862 light-years". */
   describe() { return ''; }
   /** The hand is taken away without having meant anything by it, as when the game is paused. */
@@ -27,7 +29,7 @@ export class Control {
   move() { return false; }
   update(dt) {
     this.beat = this.hint ? this.beat + dt : 0;
-    const want = Math.max(this.focused ? 1 : this.pointed ? 0.6 : 0, this.hint * 0.7 * (0.5 - 0.5 * Math.cos(this.beat * 4)));
+    const want = Math.max(this.focused ? 1 : this.pointed ? 0.75 : 0, this.hint * 0.7 * (0.5 - 0.5 * Math.cos(this.beat * 4)));
     this.hot += (want - this.hot) * Math.min(1, dt * 14);
     for (const p of this.paints) p.uniforms.uHot.value = this.hot;
     return this.move(dt);

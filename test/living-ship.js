@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { direction, facing } from '../src/sky/coords.js';
 import { Ship } from '../src/ship/ship.js';
-import { Flight } from '../src/world/flight.js';
+import { Flight, RING } from '../src/world/flight.js';
 import { bands, conditions, dot, plus, size, times, unit } from '../src/world/near-star.js';
 import { factsFor, PUBLISHED } from '../src/world/star-facts.js';
 import { gatherSystems } from '../src/world/systems.js';
@@ -248,7 +248,7 @@ export async function livingShip({ test, ok, near, stars }) {
     // Nobody is woken up falling into Earth.
     pass(flight, (t) => t > 600, () => Object.assign(ship.controls, { throttle: 0, pitch: 0 }), 700);
     ok(flight.port && flight.beside.id === 'earth', 'in port, round Earth');
-    near(size(flight.at), 1 + tuning.port.berth, 0.2, 'radii from the middle of Earth after ten minutes with nobody at the stick');
+    near(size(flight.at), 1 + RING, 0.02, 'radii from the middle of Earth after ten minutes with nobody at the stick');
     return `${f(seconds, 1)} s from the end to waking`;
   });
 

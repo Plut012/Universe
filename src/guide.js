@@ -30,6 +30,8 @@ const DIVING = ['approach', 'skim', 'ease', 'leave', 'hot', 'full', 'out', 'cool
 const DARK = 5;
 /** Farther out than this and going no nearer, she is adrift. */
 const ADRIFT = 10;
+/** Seconds that Tab is explained for, in all, to somebody who has not used it: long enough to read twice. */
+const TAB = 8;
 /** At home and farther from the Sun than this, it is Earth that will fill her tank. */
 const SUNWARD = 40;
 
@@ -39,10 +41,12 @@ export class Guide {
     // Whether she has been down in this star's gas since arriving, and how many trips have come home.
     // `leaving`: why she was told to go ('heat', 'hull' or 'full'), until she has. `hurting`, `cooling`: told so, until it is over. `onward`: told she may go. `lost`: seconds left of telling what became of her.
     // `done`: the steps already done once, which are no longer offered.
-    this.state = { skimmed: false, trips: 0, lost: 0, struck: false, leaving: null, hurting: false, cooling: false, onward: false, ...state, done: { ...state?.done } };
+    this.state = { skimmed: false, trips: 0, lost: 0, struck: false, tab: 0, leaving: null, hurting: false, cooling: false, onward: false, ...state, done: { ...state?.done } };
     if (this.state.leaving === true) this.state.leaving = 'heat'; // a game saved when that was the only reason
     /** Whether the tablet is raised: asked, it says more. */
     this.raised = false;
+    /** What the mouse is doing, where the game holds one: 'flying' her, 'free' (Tab), or null. `state.tab` counts the seconds Tab has been explained for. */
+    this.hand = null;
     this.on = { id: null, t: 0 }; // the step it is on, and for how long without getting anywhere
     this.adrift = 0;
     this.off = [
@@ -75,12 +79,15 @@ export class Guide {
     s.hurting = phase === 'cruise' && r.stress > t.hurtAt - room - (s.hurting ? 0.12 : 0);
     if (phase === 'cruise' && skim.depth > 0 && r.fuelFlow > 0.05) s.skimmed = true;
     this.adrift = phase === 'cruise' && skim.height > ADRIFT && skim.closing < 0.02 ? this.adrift + dt : 0;
+    if (this.hand === 'free') s.tab = TAB; // found
+    this.tells = false;
     const [id, title, text, light = null, urgent = false] = this.#next(), on = this.on;
+    if (this.tells) s.tab += dt;
     if (id !== on.id) {
       if (AFTER[on.id]?.includes(id)) s.done[on.id] = true;
       Object.assign(on, { id, t: 0 });
     } else if (id !== 'approach' || skim.closing < 0.02) on.t += dt; // falling towards a star is getting somewhere
-    const offer = ALWAYS.has(id) || !s.done[id] || on.t > (STUCK[id] ?? Infinity);
+    const offer = ALWAYS.has(id) || this.tells || !s.done[id] || on.t > (STUCK[id] ?? Infinity);
     // It does not change its mind on the way out.
     if (id === 'full') s.leaving = 'full'; else if (id === 'hot' || id === 'leave') s.leaving = title === BREAKING ? 'hull' : 'heat';
     if (phase !== 'cruise' || skim.depth > 0) s.cooling = s.onward = false; else if (id === 'home') s.onward = true;
@@ -90,6 +97,13 @@ export class Guide {
 
   /** On a touch screen there are no keys to speak of. */
   #how(hand, key) { return this.touch ? hand : key; }
+
+  /** A switch is wanted, and a key would do. Once, to a hand that is flying her, this is the moment to say how else. */
+  #orBy(key, where) {
+    if (this.hand !== 'flying' || this.state.tab >= TAB) return key;
+    this.tells = true;
+    return `${key} Or by hand, ${where}: Tab frees the mouse, and Tab again flies.`;
+  }
 
   #next() {
     const { ship, flight, state } = this, r = ship.readings, w = ship.warnings, { skim, target, pass, beside } = flight, home = flight.system.id === 'sun';
@@ -114,7 +128,7 @@ export class Guide {
       if (ground?.kill === 0 && ground.closing * 2.5 > ground.height) return ['leave', 'TOO LOW', 'Nose up, engine on.', 'throttle', true];
       if (beside.id === PORT) {
         if (flight.port && (r.fuel < 0.98 || r.hull < 0.98)) return ['port', 'IN PORT', 'She fills and mends. What you recorded is safe ashore.'];
-        if (!flight.port && flight.away) return ['berth', 'INTO PORT', near < 2.5 ? 'Shut the throttle and brake. Slow, she settles by herself.' : 'Aim past Earth’s edge, throttle half. Shut it when you are close.', near < 2.5 ? 'throttle' : null];
+        if (!flight.port && flight.away) return ['berth', 'INTO PORT', near < tuning.port.reach ? 'Shut the throttle and brake. Slow, she settles by herself.' : 'Go in towards Earth, throttle half. Shut it when you are close.', near < tuning.port.reach ? 'throttle' : null];
       } else if (this.took && near > 3) return ['away', 'RECORDED', `Safe once it is ashore. Turn to Earth, then ${f('the switch by the throttle')}. Or go round again.`];
       else return ['slip', `PASS CLOSE TO ${name.toUpperCase()}`, near < 2.5 ? `Low and steady records best.${beside.facts.rings.some((x) => x.thick > 0.01) ? ' Keep out of the rings.' : ''}` : 'Aim past its edge, not at it. Throttle about half.'];
     }
@@ -140,7 +154,7 @@ export class Guide {
       if (r.charge >= 1 && flight.offTarget <= alignedDegrees) return ['pull', 'PULL THE LEVER', this.#how('The red one, all the way up.', 'Space.'), 'lever'];
       if (falling) return climb;
       if (flight.offTarget > alignedDegrees) return ['turn', `TURN TO ${name.toUpperCase()}`, 'Bring its diamond into the ring.'];
-      if (!ship.controls.charge) return ['charge', 'CHARGE THE DRIVE', this.#how('The switch by the red lever.', 'C.'), 'charge'];
+      if (!ship.controls.charge) return ['charge', 'CHARGE THE DRIVE', this.#how('The switch by the red lever.', this.#orBy('C.', 'the switch by the red lever')), 'charge'];
       return ['hold', 'HOLD HER THERE', 'The drive is charging.'];
     }
     if (low) {
@@ -150,7 +164,7 @@ export class Guide {
     }
     const chart = this.raised ? `Lit stars are in reach. ${this.#how('Press one.', 'Move the mouse to one and click.')}` : this.#how('Press here for the chart.', 'T raises the chart.');
     const ahead = home && flight.heeded !== beside ? flight.heeded : null;
-    if (ahead && dot(turned([0, 0, -1], flight.heading), flight.toWorld(ahead).direction) > 0.997 && skim.height > tuning.cross.clear) return ['ahead', `${ahead.name.toUpperCase()} IS AHEAD`, `${f('The switch by the throttle')} crosses to it.`];
+    if (ahead && dot(turned([0, 0, -1], flight.heading), flight.toWorld(ahead).direction) > 0.997 && skim.height > tuning.cross.clear) return ['ahead', `${ahead.name.toUpperCase()} IS AHEAD`, this.#how('The switch by the throttle crosses to it.', this.#orBy('F crosses to it.', 'the switch by the throttle'))];
     if (among && (!enough || r.hull < 0.6)) return ['earth', 'EARTH IS THE PORT', `Bring its name into the ring, then ${f('the switch by the throttle')}.`];
     if (home && enough) return ['pick', state.trips ? 'WHERE NEXT?' : 'PICK A STAR', state.trips && !this.raised ? this.#how('Press here for the chart, or turn to a planet.', 'T for the chart, or turn to a planet.') : chart, 'tablet'];
     // Heat first: going down hot only means being told to get out again. And heat still in the frame has yet to reach the core.

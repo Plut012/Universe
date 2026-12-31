@@ -38,7 +38,18 @@ Third stretch, from the new vision (2026-12-30):
 - [x] **15 The side views.** Left is engineering, right is survey, each a wide window over one working station; nothing in them stands for something that is not there. Depends on: 13, 14.
 
 Fourth stretch, from the owner's playtest of 2026-12-31:
-- [ ] **16 The hand, the pointer and the harbour.** The nose follows the mouse, Tab frees it for the controls, and Earth stands still when you start. Depends on: 14, 15.
+- [x] **16 The hand, the pointer and the harbour.** The nose follows the mouse, Tab frees it for the controls, and Earth stands still when you start. Depends on: 14, 15. **Waits for the owner's hand** (`./run.sh --showcase`, The hand).
+
+**Found while building 16**
+- The question to settle by feel: is it still a heavy ship, or does it feel like looking round? If too light, lower `flight.follow` (3.4); if too slow to stop, lower `flight.markLead` (20°). `docs/research/flight-controls.md` has the simulated hand's table.
+- The mark is `ship.controls.mark`, a way in the sky, or null. Flight brings the nose to it; the pilot (`src/pilot.js`) only puts it there and takes it away. Anything else that wants to point her can set it.
+- Keeping the nose on something that sweeps by is the mark's weak place, and the staying stick's strong one. If passes feel worked, try letting the mark ride along with what is below while she is low.
+- Whose the mouse is: `stage.held` (the game has it), `stage.flies` (it steers), `stage.freed` (the ship's pointer is out). Ask those and nothing else.
+- Port is anywhere within `port.reach` (9 radii) of Earth, slow and with the engine shut; she is brought to the height of the ring straight up or down, so Earth never slides about. Only new games, jumps, tows and waking put her in the true ring over the equator.
+- High over any world `world.thrusters` holds her when slow and shut down: to about 2 radii up at Earth and Saturn, lower at small worlds. `flight.sinking` says how long until it matters, and lights LOW.
+- The crossing drive is now refused with a world in the way within 10 radii (`cross.block`), not 4: from the ring, F with Earth dead ahead would have been the end of a new player.
+- The boxes that catch a press on the three switches by the throttle overlapped, so pointing at the handle of CROSS worked COOL. Mended.
+- Gone from a saved flight: `lying`. New: `tossed`, and `mark` among the controls. The version is 4.
 
 **Found while building 15**
 - The spare power (`FEEDS` in `src/ship/ship.js`): an unfed engine has 55% of its push. FILM fed is worth about 1.4 times the film, for slightly more ships lost on a bold pass of Saturn (11 of 24 against 9). COOL fed, a good pilot leaves Sirius with 81% of the hull instead of 29%, five seconds later and with a little less fuel; at Barnard's Star the weak engine cannot hold her in the gas and the tank stays half empty. ENGINE is exactly how she flew before. The numbers: `ship.unfedEngine`, `ship.fedCooling`, `world.fedFilm`.

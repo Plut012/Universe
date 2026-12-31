@@ -10,7 +10,8 @@ import { Ship } from './ship/ship.js';
 import { Flight } from './world/flight.js';
 import { Ledger } from './world/ledger.js';
 import { Guide } from './guide.js';
-import { HABITS, Pilot } from './pilot.js';
+import { HABITS, habitsFrom, Pilot } from './pilot.js';
+import { CURSORS } from './controls/pointer.js';
 import { Aboard } from './aboard.js';
 import { ShipSound } from './ship-sound.js';
 import { forget, recall, remember } from './keep.js';
@@ -20,16 +21,16 @@ import { tuning } from './tuning.js';
 const HOME_PORT = { name: 'Earth', ly: 0, note: 'home port' };
 
 /** A new ship and flight, or the ones that were saved. */
-export function begin(stars, saved, seed) {
+export function begin(stars, saved, seed, day = dayNow()) {
   const touch = matchMedia('(pointer: coarse)').matches;
   if (saved) try {
-    const ship = Ship.load(saved.ship), flight = Flight.load(saved.flight, { ship, stars, day: dayNow() });
+    const ship = Ship.load(saved.ship), flight = Flight.load(saved.flight, { ship, stars, day });
     if (![...flight.at, ...flight.heading, ship.readings.fuel, ship.readings.core].every(Number.isFinite)) throw new Error('not numbers');
     return { ship, flight, ledger: new Ledger({ flight, saved: saved.ledger }), log: saved.log, guide: new Guide({ ship, flight, touch, state: saved.guide }), resumed: true };
   } catch (error) { console.warn(`The saved game could not be read, so this is a new one: ${error.message}`); }
   const ship = new Ship({ seed });
   ship.controls.cooling = true; // left on by whoever parked her, as anyone would
-  const flight = new Flight({ ship, stars, seed, day: dayNow() }); // the planets are where they are today
+  const flight = new Flight({ ship, stars, seed, day }); // the planets are where they are today
   return { ship, flight, ledger: new Ledger({ flight }), log: [{ ...HOME_PORT }], guide: new Guide({ ship, flight, touch }), resumed: false };
 }
 
@@ -38,16 +39,17 @@ export const packed = ({ ship, flight, ledger, log, guide }, habits) => ({ versi
 
 /**
  * The game as something to put on a stage. `habits` (see HABITS in src/pilot.js) outlive a new start.
- * `keep` is false for tests that must not touch what the browser remembers.
+ * `keep` is false for tests that must not touch what the browser remembers; `day` is today, unless a test wants the planets where they were.
  */
-export function game(stage, { saved = null, habits: own = {}, keep = true, seed = 1 + Math.floor(Math.random() * 1e9) } = {}) {
-  const habits = Object.assign(own, { ...HABITS, ...own }), world = begin(stage.stars, saved, seed), { ship, flight, ledger, guide, log } = world;
-  const pilot = new Pilot({ ship, habits }), space = makeSpace(stage.renderer, stage.stars);
+export function game(stage, { saved = null, habits: own = {}, keep = true, seed = 1 + Math.floor(Math.random() * 1e9), day } = {}) {
+  const habits = Object.assign(own, { ...HABITS, ...own }), world = begin(stage.stars, saved, seed, day), { ship, flight, ledger, guide, log } = world;
+  const pilot = new Pilot({ ship, flight, habits }), space = makeSpace(stage.renderer, stage.stars);
   const save = () => { if (keep) remember(packed(world, habits)); };
   const sound = { get on() { return habits.sound; }, set(on) { habits.sound = on; stage.sound.setOn(on); save(); } };
   const cabin = makeCabin(stage, { ship, flight, sky: space, light: () => space.light, log, guide, pilot, sound, ledger });
   const noise = new ShipSound(stage.sound, { ship, flight, parts: { ...cabin.parts, harm: cabin.harm } });
   pilot.attach(cabin, stage);
+  stage.hands.cursors = CURSORS;
   pilot.onSound = () => sound.set(!habits.sound);
   // Browsers allow sound only after a press or a key; for a finger, only once it is lifted.
   const wake = () => { if (habits.sound && !stage.sound.on && (navigator.userActivation?.isActive ?? true)) stage.sound.setOn(true); }, WAKING = ['pointerdown', 'pointerup', 'keydown'];
@@ -77,6 +79,7 @@ export function game(stage, { saved = null, habits: own = {}, keep = true, seed 
   cabin.update = (dt, t) => {
     awake = Math.min(1, awake + dt / 2.5);
     pilot.update(dt);
+    guide.hand = stage.flies ? 'flying' : stage.freed && !cabin.tablet.up ? 'free' : null;
     flight.step(dt * awake ** 2);
     space.calm = stage.calm.matches;
     space.update(dt, seatView(flight.view));
@@ -103,7 +106,7 @@ export function game(stage, { saved = null, habits: own = {}, keep = true, seed 
 export async function open(holder, sign) {
   const [stars] = await Promise.all([loadCatalogue(), loadFonts()]);
   const stage = new Stage(holder, stars), saved = recall(), pause = new Pause(stage, holder, sign); // before the game, so that it hears keys first
-  const habits = Object.fromEntries(Object.entries(HABITS).map(([k, v]) => [k, saved?.habits?.[k] ?? v]));
+  const habits = habitsFrom(saved?.habits);
   stage.enter((s) => game(s, { saved, habits }));
   const aboard = new Aboard(stage, pause, document.documentElement);
   pause.set('ashore', true); // a browser gives nothing away without a click

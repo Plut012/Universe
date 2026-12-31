@@ -14,11 +14,16 @@
 //             The brakes push against the way she is going, for as long as they are held.
 //             Gravity grows with the inverse square. Low over a red dwarf it is stronger than the engine.
 //             Gas shakes her about, more the thicker it is.
+//             High over a world her small thrusters hold her where she is, engine shut and all but still. They can only push so hard
+//             (`tuning.world.thrusters`): lower, the pull beats them and she falls as anything would. Moving, they do nothing.
 //           Nothing holds her off a star or steers her round it, and her nose turns only when it is told to
 //           or shaken. There is one kindness, far out: let go anywhere near her target and she settles on it,
 //           even from a little past it, because she is heavy and nobody lets go on time. A hand on the stick
 //           is always stronger, and once it has turned her away from the target she stays away until it
 //           brings her back (#aim). Near a star that help is gone.
+// THE MARK  `controls.mark`, a way in the sky or null, is where the hand wants the nose. She is brought round to it by the same stick a
+//           pilot has, no harder than it can be pushed, by somebody who never overshoots (#follow). What the gas does to her
+//           nose it does to the mark as well: following steadies nothing.
 //
 // CROSSING  Planets are where they truly are, so between them she needs a drive of its own. `cross(true)` engages it:
 //           no gravity, no drift to speed of, and the throttle picks a speed, by ratios. Its range is set by the world she
@@ -29,9 +34,13 @@
 //           is down to manoeuvring beside whatever is near. Near a world, `at` and `velocity` are in its radii (`beside` says
 //           which); everywhere else they are in the star's.
 // BOUND     Which world is meant is told by the nose, and `heeded` says which. It is slow to change its mind (#heed).
-// PORT      Earth, because there is no other. Being in port is going slowly round it, low, with the engine shut. There is a second
-//           kindness here: shut the throttle low and slow over Earth, and she settles into the circle by herself, and
-//           can be left there. In port she mends and fills, and the recorders rest.
+// PORT      Earth, because there is no other. Its berth is the geostationary ring, 35,786 km over the equator: the one height at which
+//           what goes round Earth stands still over it. True: the ring, and that Earth would hang there like this for ever. Bent: she
+//           does not go round at all, and nor does Earth turn (see worlds.js); between them that looks the same.
+//           There is a second kindness here: come in slow with the engine shut, anywhere near Earth, and she is stopped and brought
+//           to the height of the ring, straight up or down, so that Earth never slides about in the window. Over the equator or
+//           not: away from it a real ship would have to be held up, and here her thrusters do that.
+//           In port she mends and fills, and the recorders rest.
 // PASS      Close over a world the recorders run by themselves. `pass` is what they have.
 import { tuning } from '../tuning.js';
 import { Events } from './events.js';
@@ -41,7 +50,11 @@ import { gatherSystems, HOME } from './systems.js';
 import { airBands, conditionsNear, gatherWorlds, iceAhead, patchBelow, ringCrossed } from './worlds.js';
 
 export const STEP = 1 / 120, PORT = 'earth';
+/** The geostationary ring: its height over the equator in Earth's mean radii. 35,786 km, from the length of the sidereal day and the weight of Earth. */
+export const RING = 35786 / 6371;
 const AHEAD = [0, 0, -1], DEG = 180 / Math.PI;
+/** How far to the right of the nose Earth hangs in the berth, in radians. */
+const BESIDE = 15 / DEG;
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
 const smooth = (t) => t * t * (3 - 2 * t);
 /** Turns vector v into the ship's own frame. */
@@ -85,12 +98,13 @@ export class Flight {
     this.air = 0;
     this.felt = [0, 0, 0];
     this.aiming = { ...IDLE };
+    this.tossed = [0, 0, 0]; // as much of `turning` as the gas did
     this.heading = [0, 0, 0, 1];
     this.gears = null; // the range of the throttle while she crosses: { of, slow, fast }
-    this.lying = false; // in port and left alone: she turns with her circle
+    this.holding = 0; // how hard her thrusters are at it, 0 to 1
     this.away = false; // whether she has been anywhere since she was last in port
     this.#enter(this.systems.get(HOME), [0, 0, -1], 0);
-    ship.on('destroyed', () => { this.phase = 'destroyed'; this.phaseT = 0; this.target = null; this.port = false; });
+    ship.on('destroyed', () => { this.phase = 'destroyed'; this.phaseT = 0; this.target = ship.controls.mark = null; this.port = false; });
   }
 
   on(event, fn) { return this.#events.on(event, fn); }
@@ -114,7 +128,7 @@ export class Flight {
     if (!this.worlds.length) return 'nowhere';
     if (!this.beside && this.skim.height < tuning.cross.clear) return 'deep';
     const nose = turned(AHEAD, this.heading), { beside } = this;
-    if (beside && size(this.at) < tuning.cross.clear && meets(this.at, nose, [0, 0, 0], 1.04) !== null) return 'blocked'; // through the world she is beside
+    if (beside && size(this.at) < tuning.cross.block && meets(this.at, nose, [0, 0, 0], 1.04) !== null) return 'blocked'; // through the world she is beside
     this.#toStar();
     this.#heed();
     this.#gear();
@@ -326,23 +340,28 @@ export class Flight {
 
   #cruise(dt) {
     const { ship } = this, t = tuning.flight, c = ship.controls;
-    const here = this.beside ? conditionsNear(this.beside, this.at) : conditions(this.bodies, this.at), steer = [c.pitch, c.yaw, c.roll].map((v) => clamp(v, -1, 1));
+    const here = this.beside ? conditionsNear(this.beside, this.at) : conditions(this.bodies, this.at), follows = !!c.mark, heavy = t.turnSeconds * ship.mass;
+    const steer = [...(follows ? this.#follow(c.mark, heavy) : [c.pitch, c.yaw]), c.roll].map((v) => clamp(v, -1, 1));
 
     // Turning is heavy: the stick asks for a rate and the ship comes round to it. Rough gas asks as well.
     const loose = here.gas * (1 - ship.steadiness * 0.85) * t.buffet, rates = [t.pitchRate, t.yawRate, t.rollRate];
-    const wanted = steer.map((v, i) => v * rates[i] + loose * wander(this.#time, this.seed, 5 + i)), idle = steer.map((v) => clamp(1 - Math.abs(v) * 8));
+    const thrown = rates.map((_, i) => loose * wander(this.#time, this.seed, 5 + i)), wanted = steer.map((v, i) => v * rates[i] + thrown[i]);
+    const idle = steer.map((v, i) => (follows && i < 2 ? 0 : clamp(1 - Math.abs(v) * 8)));
     // Crossing, the same kindness holds her on a world, until it is near enough to be flown at by eye.
     const world = this.crossing === 'on' && !this.target ? this.heeded : null, far = world && this.toWorld(world);
     const goal = this.target ? this.#way(this.target) : far?.distance > tuning.world.near && !this.#hides(world) ? far.direction : null;
     const off = this.#aim(steer.slice(0, 2), goal), clear = clamp((here.height - t.helpHeight) / 2), help = this.port ? 1 : clear;
-    if (off !== null && off < t.settleDegrees && !this.aiming.away && help) {
+    if (off !== null && !follows && off < t.settleDegrees && !this.aiming.away && help) {
       const [x, y] = inShip(goal, this.heading), pull = t.settle * Math.min(1, (1 - off / t.settleDegrees) * 2) * help;
       // However gently the stick leans the other way, it has the last word.
       [y, x].forEach((to, i) => { wanted[i] += to * pull * (steer[i] * to < 0 ? clamp(1 - Math.abs(steer[i]) * 50) : idle[i]); });
     }
     // Let go and she steadies sooner than she turned: heavy to start, not a chore to stop.
-    this.turning = this.turning.map((w, i) => w + (wanted[i] - w) * (1 - Math.exp(-dt / (t.turnSeconds * ship.mass * (1 - 0.45 * idle[i])))));
-    this.heading = unitQuaternion(spun(this.heading, [this.turning[0] * dt * 0.5, -this.turning[1] * dt * 0.5, -this.turning[2] * dt * 0.5, 1]));
+    const ease = idle.map((v) => 1 - Math.exp(-dt / (heavy * (1 - 0.45 * v)))), turnBy = (w) => [w[0] * dt * 0.5, -w[1] * dt * 0.5, -w[2] * dt * 0.5, 1];
+    this.turning = this.turning.map((w, i) => w + (wanted[i] - w) * ease[i]);
+    this.tossed = this.tossed.map((w, i) => w + (thrown[i] - w) * ease[i]);
+    if (follows && loose) c.mark = unit(turned(turned(inShip(c.mark, this.heading), unitQuaternion(turnBy(this.tossed))), this.heading));
+    this.heading = unitQuaternion(spun(this.heading, turnBy(this.turning)));
 
     const turn = clamp(size(this.turning.map((w, i) => w / rates[i])));
     this.#heed();
@@ -369,6 +388,7 @@ export class Flight {
     push = plus(push, [2, 3, 4].map((k) => wander(this.#time * 1.4, this.seed, k)), loose * t.gusts);
     this.felt = inShip(push, this.heading);
     push = plus(push, here.pull); // falling is not felt
+    push = plus(push, this.#hold(here, pace));
     this.velocity = plus(this.velocity, push, dt);
     const from = this.at;
     this.at = plus(this.at, this.velocity, dt);
@@ -390,20 +410,35 @@ export class Flight {
     this.#outOfFuel();
   }
 
-  /** Low and slow over Earth with the engine shut, she settles into a circle; settled, she is in port, and mends and fills. */
+  /** What her thrusters do: over a world, engine shut and all but still, they hold her against its pull and bring her to rest, as hard as they can and no harder. */
+  #hold({ gravity, pull }, pace) {
+    const t = tuning.world, { ship } = this;
+    this.holding = 0;
+    if (!this.beside || pace > t.still || ship.throttle > 0.02 || ship.brake > 0.02) return [0, 0, 0];
+    // They give way over a stretch of height and of speed, not all at once.
+    const able = clamp((1 - gravity / t.thrusters) / 0.4) * clamp((1 - pace / t.still) / 0.4), want = plus(times(pull, -1), this.velocity, -0.5), most = Math.min(1, t.thrusters / (size(want) || 1));
+    this.holding = clamp((size(want) * most * smooth(able)) / t.thrusters);
+    return times(want, most * smooth(able));
+  }
+
+  /** How much of what her thrusters can do the pull of the world she is beside would take: over 1, it beats them. */
+  get tug() { return this.beside && this.phase === 'cruise' && !this.crossing ? conditionsNear(this.beside, this.at).gravity / tuning.world.thrusters : 0; }
+
+  /** Seconds until she falls into the air of the world she is beside, or on to its ground, if she is left alone as she is: slow, and with the engine shut. Infinity if she is not falling. */
+  get sinking() {
+    const { under } = this;
+    if (!under || !this.beside || this.port || this.ship.throttle > 0.02 || size(this.velocity) > 2 * tuning.world.still || this.tug < 0.6 || under.closing <= 0) return Infinity;
+    const pull = this.tug * tuning.world.thrusters, left = Math.max(0, under.height - under.top);
+    return (Math.sqrt(under.closing ** 2 + 2 * pull * left) - under.closing) / pull;
+  }
+
+  /** Slow over Earth with the engine shut, she is taken in: stopped, and brought to the height of the ring. She is in port, and mends and fills. */
   #harbour(dt, here) {
-    const t = tuning.port, { ship } = this, c = ship.controls, slack = this.port ? 1.4 : 1, floor = airBands(this.beside.facts).top;
+    const t = tuning.port, { ship } = this, c = ship.controls, slack = this.port ? 1.4 : 1;
     const idle = c.throttle < 0.02 && c.brake < 0.02;
-    if (here.height > t.height * slack || here.height < floor || size(this.velocity) > t.pace * slack || (!this.port && !idle)) { this.port = false; this.calling = 0; return; }
-    if (idle) {
-      // Round the way she is going, or any way if she is only falling; and up a little, if that is nearly in the air.
-      const up = unit(this.at), level = plus(this.velocity, up, -dot(this.velocity, up)), way = size(level) > 0.02 ? unit(level) : unit(cross(up, [0.3, 1, 0.2]));
-      const round = plus(times(way, Math.sqrt(here.gravity * size(this.at))), up, clamp((floor + t.low - here.height) * 0.8, 0, 0.2));
-      this.velocity = between(this.velocity, round, 1 - Math.exp(-dt / t.easeSeconds));
-    }
-    // Left alone in port she turns as she goes round, so that Earth stays where it was in the window. The first touch of the stick or the throttle ends that.
-    if (this.port && this.lying && (this.target || !idle || Math.max(Math.abs(c.pitch), Math.abs(c.yaw), Math.abs(c.roll)) > 0.01)) this.lying = false;
-    if (this.port && this.lying) this.heading = unitQuaternion(spun(about(unit(cross(this.at, this.velocity)), (size(this.velocity) / size(this.at)) * dt), this.heading));
+    if (here.height > t.reach * slack || here.height < airBands(this.beside.facts).top || size(this.velocity) > t.pace * slack || (!this.port && !idle)) { this.port = false; this.calling = 0; return; }
+    // Straight up or down and no other way, so that Earth stays where it is in the window.
+    if (idle) this.velocity = between(this.velocity, times(unit(this.at), clamp((RING - here.height) * 0.5, -t.lift, t.lift)), 1 - Math.exp(-dt / t.easeSeconds));
     if (!this.port && (this.calling += dt) > t.settleSeconds) this.#moor(false, false);
     if (this.port) ship.mend(dt);
   }
@@ -413,7 +448,7 @@ export class Flight {
     const { away } = this;
     if (this.pass?.low) this.#leavePass(); // what she has of Earth itself comes ashore with the rest
     this.pass = film(PORT, true);
-    Object.assign(this, { port: true, lying: true, calling: 0, away: false, done: false });
+    Object.assign(this, { port: true, calling: 0, away: false, done: false });
     this.#events.emit('port');
     if (away) this.#events.emit('home', { towed, destroyed });
   }
@@ -434,10 +469,27 @@ export class Flight {
     this.#enter(this.systems.get(HOME), [0, 0, -1], 0, null, { towed: false, destroyed: true });
   }
 
-  /** Keeps `aiming` up to date with the stick, and returns the degrees off the target, or null without one. */
+  /** The stick that brings the nose to the mark: [pitch, yaw], together never more than all the way over. */
+  #follow(mark, heavy) {
+    const { follow, pitchRate, yawRate } = tuning.flight, [x, y, z] = inShip(mark, this.heading), flat = Math.hypot(x, y), far = Math.atan2(flat, -z), k = flat > 1e-9 ? far / flat : 0;
+    // A spring with just enough drag to stop dead on it. Dividing by `heavy` makes a full ship slower at it than an empty one.
+    const stick = [[y * k, 0, pitchRate], [x * k, 1, yawRate]].map(([left, i, rate]) => ((follow ** 2 / heavy) * left + (1 - 2 * follow) * (this.turning[i] - this.tossed[i])) / rate);
+    const over = Math.max(1, Math.hypot(...stick));
+    return stick.map((v) => v / over);
+  }
+
+  /** Keeps `aiming` up to date with the hand, and returns the degrees off the target, or null without one. */
   #aim(steer, goal) {
-    const off = goal && angle(turned(AHEAD, this.heading), goal) * DEG, a = this.aiming;
+    const { mark } = this.ship.controls, off = goal && angle(turned(AHEAD, this.heading), goal) * DEG, a = this.aiming;
     if (off === null) { this.aiming = { ...IDLE }; return null; }
+    if (mark) {
+      // A mark says exactly what is meant. Put down on the target or all but, she may settle on it; put anywhere else, that is where it was wanted.
+      const wide = angle(mark, goal) * DEG, near = tuning.flight.markDegrees;
+      a.from ??= off;
+      a.nearest = Math.min(a.nearest ?? off, wide);
+      a.away = wide > near || wide > a.nearest + (a.from - a.nearest > 1 ? near : 0.2);
+      return off;
+    }
     if (Math.max(...steer.map(Math.abs)) < 0.125) { a.from = a.nearest = null; return off; } // `away` stays as the hand left it
     a.from ??= off;
     a.nearest = Math.min(a.nearest ?? off, off);
@@ -478,12 +530,14 @@ export class Flight {
     const way = to === this.system ? turned(AHEAD, this.heading) : this.#way(to);
     this.trip = { from: this.system, to, way, leftFrom: this.at, past, seconds, rough, bodies: null, worlds: gatherWorlds(to, this.day, this.seed) };
     this.visit = Math.floor(this.dice.roll() * 1e9); // each jump looks a little different
-    this.target = null;
+    this.target = this.ship.controls.mark = null;
   }
 
   #travel(dt) {
     const { trip, ship } = this;
     this.phaseT = Math.min(1, this.phaseT + dt / trip.seconds);
+    // Coming home she comes upright on the way, and as it lets go she looks at Earth: from the ring that can be well off the way she came.
+    if (trip.gaze) { const last = (1 - this.phaseT) * trip.seconds < 1.4; this.heading = this.#swung(last ? trip.gaze : facing(trip.way, trip.gazeUp), dt, last ? 0.3 : 0.8); } else
     this.heading = this.#eased(trip.way, dt, this.phase === 'towed' ? 1.5 : 0.35);
     this.turning = [0, 0, 0];
     this.skim = { ...CLEAR };
@@ -499,7 +553,7 @@ export class Flight {
       trip.bodies = placeBodies(trip.to, this.dice);
       trip.arriveAt = plus(times(trip.way, -distance), unit(cross(trip.way, [0.3, 1, 0.2])), 0.5); // never dead centre, and never a miss
       const port = trip.worlds.find((w) => w.id === PORT);
-      if (port) trip.arriveAt = plus(port.at, plus(times(trip.way, -1), unit(cross(trip.way, [0.3, 1, 0.2])), 0.3), port.radius * (1 + tuning.port.arrive)); // home is Earth, ahead and a little below
+      if (port) { const slip = this.#slip(port, trip.way), gaze = gazeAt(port, slip); Object.assign(trip, { arriveAt: plus(port.at, slip, port.radius), gaze, gazeUp: port.facts.pole }); } // home is Earth, from the ring
       // Never come out inside a companion, or facing it.
       for (const b of trip.bodies.slice(1)) if (size(plus(b.at, trip.arriveAt, -1)) < b.radius + 3 || dot(unit(b.at), trip.way) < -0.5) b.at = times(b.at, -1);
     }
@@ -527,6 +581,7 @@ export class Flight {
     this.at = trip?.arriveAt ?? times(way, -t.homeDistance);
     this.velocity = times(way, t.arriveSpeed * (1 + 0.4 * rough)); // still going as she came out, and straight at it
     this.turning = [this.dice.between(-0.5, 0.5) * rough, this.dice.between(-1, 1) * rough, 0]; // a rough jump leaves it tumbling
+    this.tossed = [0, 0, 0];
     this.speed = 0;
     this.flare = 0;
     this.nextFlare = this.dice.between(20, 34) + t.flareWarningSeconds;
@@ -538,23 +593,25 @@ export class Flight {
     if (system.id === HOME) this.#moor(how?.towed, how?.destroyed);
   }
 
-  /** Puts her on a circle round Earth: where a trip brought her out, or over the line between day and night, looking along it. */
+  /** A place in the ring, in Earth's radii from its middle: where somebody going along `way` has Earth ahead and to the right. */
+  #slip({ facts }, way) {
+    const { pole } = facts;
+    let to = plus(way, pole, -dot(way, pole)); // along the equator, as near to that way as can be
+    to = unit(size(to) > 1e-3 ? to : cross(pole, [1, 0, 0]));
+    return times(turned(to, about(pole, -BESIDE)), -(RING + facts.equator));
+  }
+
+  /** Puts her in the ring: where a trip brought her out, or on the afternoon side, with most of Earth in the light and no planet behind it. */
   #berth(trip) {
-    const port = this.worlds.find((w) => w.id === PORT), sun = unit(times(port.at, -1));
+    const port = this.worlds.find((w) => w.id === PORT);
     this.beside = port;
-    let way;
-    if (trip) {
-      this.at = times(plus(this.at, port.at, -1), 1 / port.radius);
-      way = unit(cross(unit(this.at), [0.3, 1, 0.2]));
-    } else {
-      // Starting over the north of the planets' own plane, so that none of them is behind Earth to begin with.
-      const north = [0, 0.9175, 0.3978], up = unit(plus(north, sun, -dot(north, sun)));
-      way = cross(up, sun);
-      this.at = times(up, 1 + tuning.port.berth);
-      const ahead = unit(plus(way, up, -1.25)), nose = swing(AHEAD, ahead), top = turned([0, 1, 0], nose), over = unit(plus(up, ahead, -dot(up, ahead)));
-      this.heading = unitQuaternion(spun(about(ahead, Math.atan2(dot(cross(top, over), ahead), dot(top, over))), nose)); // Earth below and in front of her, right way up
-    }
-    this.velocity = times(way, Math.sqrt(conditionsNear(port, this.at).gravity * size(this.at)));
+    this.velocity = [0, 0, 0];
+    if (trip) { this.at = times(plus(this.at, port.at, -1), 1 / port.radius); return; }
+    const sun = unit(times(port.at, -1)), { pole } = port.facts, noon = unit(plus(sun, pole, -dot(sun, pole)));
+    const slips = [50, 60, 40, 70, 30, -50, -60, -40].map((hour) => times(turned(noon, about(pole, hour / DEG)), RING + port.facts.equator));
+    const clear = (at) => this.worlds.every((w) => w === port || angle(plus(plus(w.at, port.at, -1), at, -port.radius), times(at, -1)) * DEG > 12);
+    this.at = slips.find(clear) ?? slips[0];
+    this.heading = gazeAt(port, this.at);
   }
 
   /** Leaves her going round the star at the height she is, where nobody has to do anything. */
@@ -570,21 +627,28 @@ export class Flight {
     return unitQuaternion(spun(about(pivot, angle * (1 - Math.exp(-dt / seconds))), this.heading));
   }
 
+  /** The heading, moved towards another one, roll and all. */
+  #swung(goal, dt, seconds) {
+    const [x, y, z, w] = this.heading, by = spun(goal, [-x, -y, -z, w]), k = by[3] < 0 ? -1 : 1, far = 2 * Math.atan2(size(by), by[3] * k);
+    return far < 1e-6 ? goal : unitQuaternion(spun(about(times(unit(by), k), far * (1 - Math.exp(-dt / seconds))), this.heading));
+  }
+
   // --- Keeping ------------------------------------------------------------------------------------
 
   /** Everything needed to carry on from here, as plain data. The ship saves itself. */
   save() {
     const where = (list) => list?.map((b) => b.at) ?? null, t = this.trip;
-    return structuredClone({ version: 3, day: this.day, port: this.port, lying: this.lying, away: this.away, done: this.done, calling: this.calling, bound: this.bound?.id ?? null, gears: this.gears, crossing: this.crossing, beside: this.beside?.id ?? null, dropTo: this.dropTo?.id ?? null, pass: this.pass && { ...this.pass, height: Math.min(this.pass.height, 1e9) }, seed: this.seed, dice: this.dice.state, left: this.#left, time: this.#time, phase: this.phase, phaseT: this.phaseT,
-      system: this.system.id, target: this.target?.id ?? null, bodies: where(this.bodies), at: this.at, velocity: this.velocity, heading: this.heading, turning: this.turning,
+    return structuredClone({ version: 4, day: this.day, port: this.port, away: this.away, done: this.done, calling: this.calling, bound: this.bound?.id ?? null, gears: this.gears, crossing: this.crossing, beside: this.beside?.id ?? null, dropTo: this.dropTo?.id ?? null, pass: this.pass && { ...this.pass, height: Math.min(this.pass.height, 1e9) }, seed: this.seed, dice: this.dice.state, left: this.#left, time: this.#time, phase: this.phase, phaseT: this.phaseT,
+      system: this.system.id, target: this.target?.id ?? null, bodies: where(this.bodies), at: this.at, velocity: this.velocity, heading: this.heading, turning: this.turning, tossed: this.tossed,
       speed: this.speed, flare: this.flare, nextFlare: this.nextFlare, visit: this.visit, aiming: this.aiming, skim: { ...this.skim, height: Math.min(this.skim.height, 1e9) }, felt: this.felt,
-      trip: t && { from: t.from.id, to: t.to.id, way: t.way, leftFrom: t.leftFrom, past: t.past?.id ?? null, seconds: t.seconds, rough: t.rough, bodies: where(t.bodies), arriveAt: t.arriveAt ?? null } });
+      trip: t && { from: t.from.id, to: t.to.id, way: t.way, leftFrom: t.leftFrom, past: t.past?.id ?? null, seconds: t.seconds, rough: t.rough, bodies: where(t.bodies), arriveAt: t.arriveAt ?? null, gaze: t.gaze ?? null, gazeUp: t.gazeUp ?? null } });
   }
 
   /**
    * A flight carrying on from saved data. Throws if it makes no sense, such as a system no longer in the catalogue.
    * Version 1 is from when stars were smaller places and held a ship up: such a ship is left going round the star it was at, well out.
    * In version 2 home was the Sun: she stays where she was, and a jump home ends at Earth all the same.
+   * In version 3 the berth was low over Earth, and went round it: in port, she wakes in the ring instead.
    */
   static load(data, { ship, stars, day = 0 }) {
     const flight = new Flight({ ship, stars, seed: data.seed, day: data.day ?? day }), d = structuredClone(data);
@@ -595,6 +659,7 @@ export class Flight {
       flight[key] = d[key];
     }
     flight.aiming = { ...IDLE, ...d.aiming }; // games saved before there was one simply have none
+    flight.tossed = d.tossed ?? [0, 0, 0];
     flight.skim = { ...CLEAR, ...d.skim };
     flight.felt = d.felt ?? [0, 0, 0];
     flight.system = place(d.system);
@@ -603,7 +668,7 @@ export class Flight {
     const world = (id) => { if (!id) return null; const w = flight.worlds.find((x) => x.id === id); if (!w) throw new Error(`Saved beside an unknown world: ${id}`); return w; };
     flight.worlds = gatherWorlds(flight.system, flight.day, flight.seed);
     Object.assign(flight, { crossing: d.crossing ?? null, beside: world(d.beside), dropTo: world(d.dropTo), pass: d.pass ?? null });
-    Object.assign(flight, { port: !!d.port, lying: !!d.lying, away: d.away ?? true, done: !!d.done, calling: d.calling ?? 0, bound: world(d.bound), gears: d.gears ?? null });
+    Object.assign(flight, { port: !!d.port, away: d.away ?? true, done: !!d.done, calling: d.calling ?? 0, bound: world(d.bound), gears: d.gears ?? null });
     if (flight.crossing && !flight.gears) flight.#gear();
     flight.bodies = bodies(flight.system, d.bodies);
     if (d.trip) { const to = place(d.trip.to); flight.trip = { ...d.trip, from: place(d.trip.from), to, past: world(d.trip.past), bodies: bodies(to, d.trip.bodies), worlds: gatherWorlds(to, flight.day, flight.seed) }; }
@@ -611,7 +676,8 @@ export class Flight {
     flight.dice.state = d.dice;
     flight.#left = d.left;
     flight.#time = d.time;
-    if (d.version < 3 && flight.trip?.to.id === HOME) Object.assign(flight.trip, { bodies: null, arriveAt: null });
+    if (d.version < 4 && flight.trip?.to.id === HOME) Object.assign(flight.trip, { bodies: null, arriveAt: null });
+    if (d.version === 3 && flight.port) { flight.turning = [0, 0, 0]; flight.#berth(null); }
     if (d.version < 2) {
       if (flight.trip) Object.assign(flight.trip, { bodies: null, arriveAt: null });
       else { flight.at = times(unit(flight.at), tuning.flight.homeDistance); flight.#park(); }
@@ -668,4 +734,16 @@ export class Flight {
 function unitQuaternion(q) {
   const n = Math.hypot(...q);
   return q.map((v) => v / n);
+}
+
+/** The heading whose nose is `ahead`, with `up` as near overhead as that allows. */
+function facing(ahead, up) {
+  const nose = swing(AHEAD, ahead), top = turned([0, 1, 0], nose), over = unit(plus(up, ahead, -dot(up, ahead)));
+  return unitQuaternion(spun(about(ahead, Math.atan2(dot(cross(top, over), ahead), dot(top, over))), nose));
+}
+
+/** How she lies in her berth at `at`: Earth upright, a little below the nose and to the right of it, clear of the ring on the glass and of the tablet. */
+function gazeAt({ facts: { pole } }, at) {
+  const to = unit(times(at, -1)), up = unit(plus(pole, to, -dot(pole, to))), level = turned(to, about(up, BESIDE));
+  return facing(turned(level, about(unit(cross(level, up)), 4 / DEG)), up);
 }

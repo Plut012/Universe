@@ -154,7 +154,7 @@ export function toggle(look, P, hands, on, { at, name, start = 0, words, onThrow
   const bat = look.group({ on: g, at: [0, 0, 0.08] });
   look.mesh(S.turned([[0.055 * size, 0], [0.1 * size, 0.46 * size], [0.085 * size, 0.53 * size], [0, 0.55 * size]], 20), look.paint(C.steel, { gloss: 1 }), { on: bat });
   const tip = look.group({ on: bat, at: [0, 0, 0.5 * size] });
-  const reach = new THREE.Mesh(new THREE.BoxGeometry(0.8 * size, 1.0 * size, 0.8 * size));
+  const reach = new THREE.Mesh(new THREE.BoxGeometry(0.8 * size, 0.76 * size, 0.8 * size)); // no taller, or it would take presses meant for the switch under it
   reach.visible = false; reach.position.z = 0.3 * size;
   g.add(reach);
   return hands.add(new Switch({ name, body: bat, hit: reach, grip: tip, start, words, onThrow, pose: (p) => { bat.rotation.x = 0.6 - p * 1.2; } }));

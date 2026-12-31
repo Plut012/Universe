@@ -121,7 +121,7 @@ export function buildForward(env) {
   look.mesh(S.slab(0.4, 0.035, 0.01, 0.01), look.paint(C.amber, { flat: 0.7 }), { on: handle, at: [0, 0, 0.525], cast: false }); // a painted line, to see it by
   const throttle = hands.add(new Slide({ name: 'Throttle', body: handle, hit: throat, grip: handle, head, value: ship.controls.throttle, weight: 1.4,
     pose: (v) => { handle.position.y = -RUN / 2 + v * RUN; }, onMove: (v) => { ship.controls.throttle = v; } }));
-  let refused = 0;
+  let refused = 0, handy = 0;
   /** Works the crossing drive. The switch only shows what the drive is doing. */
   const cross = (on) => { const why = flight.cross(on); if (why) refused = 1.2; return why; };
   const throws = { crossing: ['Crossing drive', (on) => { cross(on); }, () => flight.crossing === 'on'], cooling: ['Cooling', (on) => { ship.controls.cooling = on; }, () => ship.controls.cooling], stabiliser: ['Stabiliser', (on) => { ship.controls.stabiliser = on; }, () => ship.controls.stabiliser] };
@@ -246,11 +246,13 @@ export function buildForward(env) {
       const depth = cruising ? flight.pass?.depth ?? flight.skim.depth : 0, ice = cruising ? flight.iceAhead : null, flare = cruising ? flight.flare : 0;
       const say = (l, bad, watch) => lampTo(l, dt, bad ? beat : watch ? steady : 0, bad ? RED : C.amber);
       const ground = down?.kill === 0 && down.closing > 0 ? down.height / down.closing : Infinity; // no air to be deep in: seconds to the ground
-      say(lights.low, depth > 0.8 || ground < 2, depth > 0.55 || ground < 4); say(lights.ice, ice?.seconds < 2.5, ice?.seconds < 6); say(lights.flare, flare > 0.3, flare > 0);
+      // LOW as well for a ship left to herself, slow and with the engine shut, that a world has begun to pull down: a quarter of a minute before it matters.
+      say(lights.low, depth > 0.8 || ground < 2, depth > 0.55 || ground < 4 || (cruising && flight.sinking < 14)); say(lights.ice, ice?.seconds < 2.5, ice?.seconds < 6); say(lights.flare, flare > 0.3, flare > 0);
       lampTo(lights.rec, dt, flight.pass?.taking > 0.03 ? (0.4 + 0.6 * flight.pass.taking) * s.power : 0, C.lit);
       warnLight(worst === 2 ? 0.5 + 0.4 * s.pulse : worst === 1 ? 0.3 : 0);
       warnTint.set(worst === 2 ? '#ff4a30' : C.amber);
-      dashLight(0.3 * s.power);
+      handy += ((stage.freed ? 1 : 0) - handy) * Math.min(1, dt * 7); // the desk lamp comes up a little for a hand that is looking for a switch
+      dashLight((0.3 + 0.32 * handy) * s.power);
 
       // Lined up or not, from where the target is as the nose sees it.
       s.aligned = !!flight.target && cruising && (flight.offTarget ?? 180) <= tuning.flight.alignedDegrees;

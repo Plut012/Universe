@@ -5,8 +5,11 @@
 //   The winged dot  the way she is truly going. With drift, that is not the same thing.
 //   The diamond     the chosen star, named. In the ring, she is lined up.
 //   The arrow       the same star when the glass does not show it: turn that way.
-//   The thin line   out of the ring: how far the stick is over, and which way the nose will go. The bead at its end is
+//   The mark        amber, four small corners round a point: where the hand wants the nose. A thread runs to it from the ring. She comes
+//                   round to it, it closes as she nears, and is gone when she has it. Too far up or aside for the glass, it waits at the edge.
+//   The thin line   for a stick, or keys: how far it is over, and which way the nose will go. The bead at its end is
 //                   the stick itself. In the middle of the ring, it is centred and she is not turning.
+//   With the hand free (Tab, or the tablet raised) all of it is dimmed: what is lit then is the pointer, and what it is over.
 //   The hoop        round a planet's diamond while she crosses to it: how long until she is there at this speed. It closes
 //                   as she nears; ease the throttle to hold it open, and let go of the drive as it shuts.
 //   The film        beads round the ring, low over a planet: one for each frame the recorders have, as bright as it is good.
@@ -23,6 +26,7 @@ import { FRAMES, PORT } from '../world/flight.js';
 
 const FAR = 40, INK = 'rgba(30,14,8,.88)', RAD = Math.PI / 180;
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
+const EDGE = 17; // degrees over the seat's line of sight: higher than this, a wide screen has cut the glass off
 
 /** Whether keys are steering, and not the mouse. */
 const flightKeys = (pilot) => ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].some((k) => pilot.down.has(k));
@@ -73,6 +77,11 @@ export function buildSight({ look, stage, flight, pilot }) {
   const arrow = light(9, 9, (pen) => { for (const [k, a] of [[0, 1], [0.95, 0.65]]) { pen.globalAlpha = a; twice(pen, 0.3, C.bone, () => { pen.moveTo(2.0 + k, -1.15); pen.lineTo(3.1 + k, 0); pen.lineTo(2.0 + k, 1.15); }); } });
   const name = light(9, 1.6, (pen) => word(pen, 0));
   const stick = light(9, 9, (pen) => twice(pen, 0.12, C.bone, () => { pen.moveTo(0, 0); pen.lineTo(3.4, 0); }));
+  const aimed = light(4, 4, (pen) => {
+    for (const a of [0, 1, 2, 3]) twice(pen, 0.17, C.lit, () => { const m = Math.PI / 4 + (a * Math.PI) / 2; pen.arc(0, 0, 1.15, m - 0.36, m + 0.36); });
+    pen.disc(0, 0, 0.36, INK); pen.disc(0, 0, 0.21, C.lit);
+  });
+  const thread = light(1, 0.4, (pen) => { pen.line([[-0.5, 0], [0.5, 0]], 0.2, INK); pen.line([[-0.5, 0], [0.5, 0]], 0.08, C.lit); });
   const bead = light(2, 2, (pen) => { pen.disc(0, 0, 0.42, INK); pen.disc(0, 0, 0.27, C.lit); });
   function word(pen, y) {
     pen.save();
@@ -93,14 +102,24 @@ export function buildSight({ look, stage, flight, pilot }) {
   let pointing = 0;
   /** Where the nose points, among the stars. */
   const ahead = (s) => turned([0, 0, -1], s.nose);
-  const shown = { ring: 0, course: 0, film: 0 };
+  const shown = { ring: 0, course: 0, film: 0, mark: 0, dim: 1 };
+  /** The last place towards `to`, a way in the cabin, that the forward glass still shows. */
+  const onGlass = (dir, to) => {
+    const way = (k) => { const v = dir.map((d, i) => d + (to[i] - d) * k), n = Math.hypot(...v); return v.map((c) => c / n); }, clear = (v) => glassShows(v) && v[1] < Math.sin(EDGE * RAD);
+    if (clear(to)) return to;
+    let low = 0, high = 1;
+    for (let i = 0; i < 9; i++) { const k = (low + high) / 2; if (clear(way(k))) low = k; else high = k; }
+    return way(low);
+  };
   return {
     /** Where things are on the glass, for tools and tests. */
-    read: () => ({ bead: bead.visible ? bead.position.toArray() : null, film: film.visible ? film.material.uniforms.uHave.value : null, hoop: hoop.visible ? hoop.material.uniforms.uLeft.value : null, mark: mark.visible, arrow: arrow.visible, called, name: { width: 9, words: name.map.words }, locked: locked.visible, course: course.visible ? course.position.toArray() : null, ringAt: nose.toArray(), pointing: arrow.visible ? Math.cos(pointing) : 0 }), // pointing: -1 left, 1 right
+    read: () => ({ aimed: aimed.visible ? { at: aimed.position.toArray(), level: aimed.material.opacity } : null, dim: shown.dim, bead: bead.visible ? bead.position.toArray() : null, film: film.visible ? film.material.uniforms.uHave.value : null, hoop: hoop.visible ? hoop.material.uniforms.uLeft.value : null, mark: mark.visible, arrow: arrow.visible, called, name: { width: 9, words: name.map.words }, locked: locked.visible, course: course.visible ? course.position.toArray() : null, ringAt: nose.toArray(), pointing: arrow.visible ? Math.cos(pointing) : 0 }), // pointing: -1 left, 1 right
     update(dt, s) {
       root.position.copy(stage.camera.position);
       root.updateMatrixWorld();
-      const dir = noseInCabin(), cruising = flight.phase === 'cruise', power = 0.35 + 0.65 * s.power;
+      const dir = noseInCabin(), cruising = flight.phase === 'cruise';
+      shown.dim += ((stage.freed ? 0.4 : 1) - shown.dim) * Math.min(1, dt * 9);
+      const power = (0.35 + 0.65 * s.power) * shown.dim;
       nose.set(...dir);
       // With no star chosen, a planet is pointed out: a real place she could go. Close to, it needs no pointing out.
       const meant = cruising && !flight.target && !seeking(s) ? flight.heeded : null, home = cruising && !flight.target && !flight.crossing && homing(s) && flight.worlds.find((w) => w.id === PORT);
@@ -140,8 +159,24 @@ export function buildSight({ look, stage, flight, pilot }) {
         put(name, [dir[0], dir[1] - 0.115, dir[2]]);
         arrow.material.opacity = name.material.opacity = power * (s.calm ? 1 : 0.8 + 0.2 * Math.sin(s.t * 5));
       }
+      // The mark: where it truly is among the stars, or at the edge of the glass on the way there.
+      const lead = pilot?.ship.controls.mark && cruising ? pilot.lead : null, far = lead ? Math.hypot(lead.x, lead.y) : 0;
+      shown.mark += ((lead ? clamp((far - 0.25) / 1.2) : 0) - shown.mark) * Math.min(1, dt * 14);
+      aimed.visible = !!lead && shown.mark > 0.02;
+      thread.visible = aimed.visible && far > R() + 1.4;
+      if (aimed.visible) {
+        const to = onGlass(dir, fromSeat(pilot.ship.controls.mark, s.view)), off = at.set(...to).angleTo(nose) / RAD;
+        put(aimed, to); aimed.scale.setScalar(0.62 + 0.38 * clamp(far / 6)); aimed.material.opacity = shown.mark * power;
+        const from = R() + 0.25, until = off - 1.35 * aimed.scale.x, half = (from + until) / 2 / off;
+        thread.visible = thread.visible && until > from + 0.2;
+        if (thread.visible) {
+          put(thread, dir.map((d, i) => d + (to[i] - d) * half)); // lies along the line between them, as the eye sees it
+          const [px, py] = [to, dir].map((v) => [v[0] / -v[2], v[1] / -v[2]]).reduce((p, q) => [p[0] - q[0], p[1] - q[1]]);
+          thread.rotateZ(Math.atan2(py, px)); thread.scale.set(until - from, 1, 1); thread.material.opacity = 0.42 * shown.mark * power;
+        }
+      }
       // Tilt shows as turn when the mouse is what tilts her.
-      const over = pilot ? pilot.stick.x || (pilot.habits.mouseRolls ? pilot.stick.z : 0) : 0, push = pilot ? Math.hypot(over, pilot.stick.y) : 0;
+      const over = pilot ? pilot.stick.x || (pilot.habits.mouseRolls && !pilot.follows ? pilot.stick.z : 0) : 0, push = pilot ? Math.hypot(over, pilot.stick.y) : 0;
       stick.visible = push > 0.04 && cruising;
       if (stick.visible) { put(stick, dir, Math.atan2(pilot.stick.y, over)); stick.scale.setScalar(Math.min(1, push)); stick.material.opacity = 0.7 * power; }
       bead.visible = cruising && !!pilot && (pilot.holding || push > 0.04);

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Inker } from './look/ink.js';
 import { Hands } from './controls/hands.js';
+import { Pointer } from './controls/pointer.js';
 import { Spring } from './controls/motion.js';
 import { Sound } from './sound.js';
 import { tuning } from './tuning.js';
@@ -21,6 +22,7 @@ export class Stage {
     this.shelf.setAttribute('role', 'group');
     this.shelf.setAttribute('aria-label', 'Cabin controls');
     holder.append(this.canvas, this.shelf);
+    this.brass = new Pointer(holder, this.canvas); // shown while the hand is free
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, alpha: false, powerPreference: 'high-performance' }));
     r.outputColorSpace = THREE.LinearSRGBColorSpace;
     r.autoClear = false;
@@ -38,7 +40,7 @@ export class Stage {
     this.rested = 0; // seconds since the mouse moved
     this.still = 0; // 1 while the head holds still for a hand that is aiming or pressing
     this.pressed = false; // it was pressing: catch up slowly
-    this.gripped = false; // see `held`
+    this.gripped = this.freed = false; // see `held` and `free`
     this.paused = this.stale = false; // `stale`: the picture needs drawing again though nothing in it has moved
     Object.assign(this, { time: 0, quality: 1, slow: 0, settle: 0 });
     this.off = [];
@@ -49,9 +51,10 @@ export class Stage {
     on(window, 'pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
       if (e.isTrusted && !e.buttons) this.fingers.delete(e.pointerId); // let go outside the window
-      if (this.held) return;
+      if (this.flies) return;
       this.rested = 0;
-      this.pointer = { x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 };
+      const { x, y } = this.freed ? this.brass : { x: e.clientX, y: e.clientY };
+      this.pointer = { x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 };
     });
     on(window, 'keydown', (e) => { if (e.key === 'Escape') this.lean(null); });
     this.watch = new ResizeObserver(() => this.resize());
@@ -65,6 +68,7 @@ export class Stage {
     this.leave();
     this.hands = new Hands(this.canvas, this.camera, this.shelf);
     this.hands.onEmpty = () => this.lean(null);
+    this.free(false);
     this.hands.mouseGone = this.held;
     this.sound = new Sound();
     if (this.paused) this.sound.hold('paused', true);
@@ -97,12 +101,25 @@ export class Stage {
     this.near.target = page ? 1 : 0;
   }
 
-  /** Whether the game holds the mouse, as a joystick. Then it points at nothing, and the head rests in the middle. */
+  /** Whether the game holds the mouse. It begins by flying her: then it points at nothing, and the head rests in the middle. */
   get held() { return this.gripped; }
   set held(on) {
+    this.free(false);
     this.gripped = on;
     if (on) { this.hands?.letGo(); this.pointer = { x: 0, y: 0 }; }
     if (this.hands) this.hands.mouseGone = on;
+  }
+  /** Whether what the mouse does goes to the ship. */
+  get flies() { return this.gripped && !this.freed; }
+  /** Takes the hand of a held mouse off the controls and gives it a pointer, which comes up `at` a place on the page; or puts it back. */
+  free(on, at = null) {
+    if (on === this.freed || (on && !this.gripped)) return;
+    this.freed = on;
+    this.hands?.letGo();
+    if (on) this.brass.show(at); else { this.brass.hide(); this.pointer = { x: 0, y: 0 }; this.lean(null); }
+    if (!this.hands) return;
+    this.hands.pointer = on ? this.brass : null;
+    if (on) this.hands.rest(this.brass);
   }
 
   /** Pauses everything, or goes on from exactly there. Every hand is taken off first, so nothing held comes back pressed. */

@@ -32,7 +32,7 @@ export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
   const ways = { keys: { on: (x, y) => arrows(x, y, true), off: (x, y) => arrows(x, y, false) }, mouse: drags('mouse'), touch: drags('touch') };
   /** The mouse the game holds: thrown over, and brought back to the middle. */
   const thrown_ = (x, y) => { for (let i = 0; i < 4; i++) stage.canvas.dispatchEvent(new PointerEvent('pointermove', { movementX: x / 4, movementY: y / 4, pointerId: 1, pointerType: 'mouse', bubbles: true })); }; // in steps, as a hand goes: one leap is cut short
-  ways.stick = { on: (x, y) => { stage.held = true; const k = stage.cockpit.pilot.reach / Math.hypot(x, y); thrown_(x * k, y * k); }, off: (x, y) => { const h = stage.cockpit.pilot.hand, k = stage.cockpit.pilot.reach; thrown_(-h.x * k, -h.y * k); stage.held = false; } };
+  ways.stick = { on: (x, y) => { stage.cockpit.habits.mouse = 'stays'; stage.held = true; const k = stage.cockpit.pilot.reach / Math.hypot(x, y); thrown_(x * k, y * k); }, off: (x, y) => { const h = stage.cockpit.pilot.hand, k = stage.cockpit.pilot.reach; thrown_(-h.x * k, -h.y * k); stage.held = false; } };
 
   await test('Let go a fifth of a second late, from any side, by keys, mouse, finger or held stick, and her target still comes to rest in the ring', () => {
     const { flight } = seat(), ring = tuning.flight.alignedDegrees, lines = [];
@@ -241,8 +241,10 @@ export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
       press('Escape'); press('Escape', false); ok(s.paused, 'Esc pauses, held or not'); press('Escape'); press('Escape', false); ok(s.paused, 'and never goes on: it could not take hold of the mouse'); $('paused').click(); await tick(); ok(!s.paused, 'a press does');
       press('p'); press('p', false); $('menu').click(); $('menu').click(); ok(s.paused && !$('paused').hidden, 'paused by P, opening and shutting the menu leaves it paused');
       pause.goOn();
-      const keys = $('keys').textContent; for (const word of ['Wheel', 'throttle shut', 'pause', 'tilt', 'brakes', 'Right button', 'tablet']) ok(keys.includes(word), `the menu's list of keys should mention '${word}'`);
-      $('menu').click(); for (const [id, habit] of [['flipMouse', 'flipMouse'], ['flipKeys', 'flipKeys'], ['mouseRolls', 'mouseRolls']]) { ok(!$(id).checked, `${id} starts off`); $(id).click(); ok(c.habits[habit] === true && c.pilot.habits[habit] === true, `the switch for ${habit} should reach the pilot`); $(id).click(); }
+      const keys = $('keys').textContent; for (const word of ['Tab', 'Wheel', 'throttle shut', 'pause', 'tilt', 'brakes', 'Right button', 'tablet']) ok(keys.includes(word), `the menu's list of keys should mention '${word}'`);
+      $('menu').click(); ok($('mouseRolls').disabled && $('mouse').querySelector(':checked').value === 'follow' && c.pilot.follows, 'the mouse points, to begin with, and so cannot tilt her');
+      for (const way of ['returns', 'stays']) { $('mouse').querySelector(`[value=${way}]`).click(); ok(c.habits.mouse === way && c.pilot.habits.mouse === way && !$('mouseRolls').disabled, `the choice of '${way}' should reach the pilot`); }
+      for (const [id, habit] of [['flipMouse', 'flipMouse'], ['flipKeys', 'flipKeys'], ['mouseRolls', 'mouseRolls']]) { ok(!$(id).checked, `${id} starts off`); $(id).click(); ok(c.habits[habit] === true && c.pilot.habits[habit] === true, `the switch for ${habit} should reach the pilot`); $(id).click(); }
       $('over').click(); $('over').click(); await tick(); ok(!s.paused && s.cockpit !== c, 'starting over goes on at once, with a new ship');
       s.sound.context = null;
     } finally { frame.remove(); await new Promise((r) => setTimeout(r, 100)); if (was === null) localStorage.removeItem('space-console.game'); else localStorage.setItem('space-console.game', was); }
@@ -339,10 +341,14 @@ export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
   await test('No hint is cut off on the tablet, for any star’s name, with keys or by touch, unasked or raised, and nor is the name on the glass', () => {
     const c = seat(), { guide, flight, tablet } = c, real = guide.step, seen = everyCard();
     // Every hint that names a star, for every star there is, and the ones that name keys as a finger sees them; and what it says when raised.
-    const asked = (touch, id, more = {}, raised = false) => { const x = new Flight({ ship: new Ship({ seed: 2 }), stars, seed: 2 }), g = new Guide({ ship: x.ship, flight: x, touch }); g.raised = raised; x.target = id && x.systems.get(id); Object.assign(x, more); const card = g.step(0); seen.set(card.title + card.text, card); return card; };
+    const asked = (touch, id, more = {}, raised = false) => { const x = new Flight({ ship: new Ship({ seed: 2 }), stars, seed: 2 }), g = new Guide({ ship: x.ship, flight: x, touch }); g.raised = raised; x.target = id && x.systems.get(id); if (x.target && !more.phase) x.heading = swing([0, 0, -1], x.view.aim.map((v) => -v)); Object.assign(x, more); const card = g.step(0); seen.set(card.title + card.text, card); return card; };
     const all = [...flight.systems.values()].filter((s) => s.id !== 'sun');
     for (const s of all) { for (const touch of [false, true]) ok(asked(touch, s.id).id === 'turn', 'should ask for a turn'); asked(false, s.id, { phase: 'jumping', trip: { from: flight.systems.get('sun'), to: s } }); }
     for (const touch of [false, true]) for (const raised of [false, true]) ok(asked(touch, null, {}, raised).id === 'pick', 'should ask for a star');
+    // With a word about Tab in it, the first time a switch is wanted by somebody whose hand is on the controls.
+    { const x = new Flight({ ship: new Ship({ seed: 2 }), stars, seed: 2 }), g = new Guide({ ship: x.ship, flight: x }), keep = (want) => { g.hand = 'flying'; const card = g.step(0); ok(card.id === want && /Tab/.test(card.text), `${card.id}: ${card.text}`); seen.set(card.title + card.text, card); };
+      for (const w of x.worlds) if (w.id !== 'earth') { x.bound = w; x.heading = swing([0, 0, -1], x.toWorld(w).direction); keep('ahead'); }
+      x.target = x.systems.get('sirius'); x.heading = swing([0, 0, -1], x.view.aim); keep('charge'); }
     // And everything it says among the planets: at each of them, coming, passing, too low and leaving; and about the port.
     for (const touch of [false, true]) for (const { id } of flight.worlds) {
       const x = new Flight({ ship: new Ship({ seed: 2 }), stars, seed: 2 }), g = new Guide({ ship: x.ship, flight: x, touch }), w = x.worlds.find((k) => k.id === id), say = (want, more, took = false) => { Object.assign(x, more); g.took = took; const card = g.step(0); ok(card.id === want, `${id} should say '${want}': ${card.id}`); seen.set(card.title + card.text, card); };

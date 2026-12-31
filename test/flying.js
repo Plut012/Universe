@@ -287,6 +287,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     },
     // The mouse as it is really flown: held by the game, with the wheel for a throttle and keys for the switches. It never presses anything.
     mouse: (c) => {
+      c.habits.mouse = 'stays'; // the stick; the other way of the mouse flies in test/mouse-hand.js
       const at = { x: 0, y: 0 }, stickReach = c.pilot.reach, tap = (k) => { key(k); run(0.1); key(k, false); run(0.2); };
       stage.held = true;
       return {
@@ -296,8 +297,8 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
         },
         throttle: (v) => { for (let i = 0; i < 20 && Math.abs(c.ship.controls.throttle - v) > 0.05; i++) { stage.canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: v > c.ship.controls.throttle ? -100 : 100, bubbles: true, cancelable: true })); run(1 / 30); } },
         ask: () => tap('t'),
-        // T, the mouse moved to the star, one press: the button of a mouse the game holds.
-        choose: (id) => { tap('t'); const m = c.tablet.marks.find((k) => k.id === id), far = Math.hypot(m.x, m.y), px = 300 / 2.4; for (let i = 0; i < 4; i++) { nudged((m.x * px) / 4, (-m.y * px) / 4); run(0.05); } ok(far > 0 && c.tablet.read().picked === id, `the mouse moved to ${id} marks ${c.tablet.read().picked}`); mouse('pointerdown', { x: 0, y: 0 }); mouse('pointerup', { x: 0, y: 0 }); run(0.3); },
+        // T, the pointer moved to the star, one press.
+        choose: (id) => { tap('t'); run(0.4); for (let i = 0; i < 4; i++) { const p = c.tablet.place(id); nudged(p.x - stage.brass.x, p.y - stage.brass.y); run(0.05); } ok(c.tablet.read().picked === id, `the mouse moved to ${id} marks ${c.tablet.read().picked}`); mouse('pointerdown', { x: 0, y: 0 }); mouse('pointerup', { x: 0, y: 0 }); run(0.3); },
         charge: () => tap('c'), lever: () => tap(' '), home: () => tap('h'),
       };
     },
@@ -364,7 +365,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     await test(`A stranger who only reads the tablet goes from Earth to a star, skims it and comes home, ${said}`, () => {
       const c = seat(), heard = [], held = [];
       for (const e of ['destroyed', 'scorched']) c.ship.on(e, () => heard.push(e));
-      const down = stage.hands.down.bind(stage.hands); stage.hands.down = (e) => { down(e); if (stage.hands.held.size) held.push(1); };
+      const down = stage.hands.down.bind(stage.hands); stage.hands.down = (e) => { down(e); if (stage.hands.held.size) held.push([...stage.hands.held.values()][0].name); };
       let most = 0, least = 1;
       const { step } = c.flight; c.flight.step = (dt) => { step.call(c.flight, dt); if (c.flight.system.id === star) { most = Math.max(most, c.ship.readings.fuel); least = Math.min(least, c.ship.readings.fuel); } };
       const { told, seconds } = follow(c, hands[how](c), star), ids = told.map((s) => s.id);
@@ -376,7 +377,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       ok(told.some((s) => !s.offered && ['turn', 'charge', 'pull'].includes(s.id)), `done once on the way out, turning, charging and pulling should not be pressed on them again on the way home: ${JSON.stringify(told.map((s) => [s.id, s.offered]))}`);
       ok(!heard.includes('destroyed') && most > least + 0.05, `destroyed, or no fuel: ${heard}, ${f(least)} to ${f(most)}`);
       ok(c.log.map((e) => e.name).join() === `Earth,${c.flight.systems.get(star).name},Earth`, `the log: ${c.log.map((e) => e.name)}`);
-      ok(how !== 'mouse' || !held.length, 'with the mouse held, nothing should have been pressed');
+      ok(how !== 'mouse' || held.every((name) => name.startsWith('Chart')), `with the mouse held, nothing should have been pressed but the chart: ${held}`);
       return `${f(seconds, 0)} s, filled to ${f(most)}, hull ${f(c.ship.readings.hull)} at home. ${told.map((s) => s.title).join(' / ')}`;
     });
   }
@@ -394,39 +395,12 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     return `${f(seconds, 0)} s by keys; raised once, and it offered nothing`;
   });
 
-  await test('While the tablet is raised the held mouse moves its mark and not the ship, the stick goes back to the middle, and one press sets her course and hands the stick back', () => {
-    const c = seat(), { tablet, flight } = c, ctl = c.ship.controls;
-    stage.held = true;
-    try {
-      // Thrown hard over, then T: she must not go on turning with nobody's hand on the stick.
-      for (let i = 0; i < 8; i++) nudged(200, 0); run(0.15); ok(ctl.yaw > 0.7, 'hard over');
-      key('t'); run(0.05); key('t', false); run(0.55);
-      ok(tablet.up && Math.abs(ctl.yaw) < 0.03, `with the tablet raised the stick should be back in the middle within half a second: ${f(ctl.yaw)}`);
-      const heading = [...flight.heading]; flight.turning = [0, 0, 0];
-      const m = tablet.marks.find((k) => k.id === 'barnards-star'), px = 300 / 2.4;
-      for (let i = 0; i < 5; i++) { nudged((m.x * px) / 5, (-m.y * px) / 5); run(0.1); }
-      const turned_ = 2 * Math.acos(Math.min(1, Math.abs(heading.reduce((t, v, i) => t + v * flight.heading[i], 0)))) / RAD;
-      ok(!ctl.yaw && !ctl.pitch && turned_ < 0.05, `the mouse on the tablet steered her: yaw ${ctl.yaw}, pitch ${ctl.pitch}, turned ${f(turned_)}°`);
-      ok(tablet.read().picked === 'barnards-star' && flight.target === null, `the mark should be on Barnard's Star, and nothing set yet: ${tablet.read().picked}`);
-      // A little way off a star still takes it; far from any, nothing does.
-      nudged(12, -9); run(0.1); ok(tablet.read().picked === 'barnards-star', 'near enough is near enough');
-      mouse('pointerdown', { x: 0, y: 0 }); mouse('pointerup', { x: 0, y: 0 }); run(1 / 60); nudged(110, 70); run(0.1); nudged(-60, 90); run(0.1);
-      ok(Math.hypot(c.pilot.hand.x, c.pilot.hand.y) < 0.01 && !ctl.yaw && !ctl.pitch, `the hand coming away from the chart moved the stick: ${JSON.stringify(c.pilot.hand)}`); run(0.5);
-      ok(flight.target?.id === 'barnards-star' && !tablet.up && tablet.read().raised < 0.3, `one press: bound for ${flight.target?.id}, tablet ${tablet.up ? 'up' : 'down'}`);
-      ok(!ctl.yaw && !ctl.pitch && !stage.hands.held.size, 'and the stick is handed back in the middle, with nothing pressed');
-      for (let i = 0; i < 3; i++) nudged(0, 160); run(0.2); ok(ctl.pitch > 0.3, 'and a moment later it is a stick again');
-      // T and T again changes nothing; a press with nothing marked only lowers it.
-      run(tuning.flight.stickRest * 6); key('t'); run(0.3); key('t', false); mouse('pointerdown', { x: 0, y: 0 }); mouse('pointerup', { x: 0, y: 0 }); run(0.3);
-      ok(!tablet.up && flight.target?.id === 'barnards-star', 'a press with the mark on nothing should lower it and leave her course alone');
-    } finally { stage.held = false; }
-  });
-
-  await test('The held mouse is a stick that stays where it is put, catches in the middle, and centres at a click: then she stops', () => {
+  await test('The held mouse, asked to be a stick, stays where it is put, catches in the middle, and centres at a click: then she stops', () => {
     const c = seat(), got = () => ({ ...c.ship.controls }), centre = () => { mouse('pointerdown', { x: 0, y: 0 }); mouse('pointerup', { x: 0, y: 0 }); run(0.5); const { pitch, yaw, roll } = got(); ok(!pitch && !yaw && !roll, `a click should centre the stick: ${pitch}, ${yaw}, ${roll}`); };
     const push = (x, y) => { for (let i = 0; i < 4; i++) nudged(x * c.pilot.reach / 4, y * c.pilot.reach / 4); }; // in shares of the whole way over; no hand goes there in one leap
     const pull = (x, y) => { push(x, y); run(0.2); const v = got(); centre(); return v; }, spin = () => c.flight.turning[1] / RAD;
     nudged(200, 200); run(0.2); ok(!got().yaw && !got().pitch, 'a mouse that is not held only points');
-    stage.held = true;
+    stage.held = true; c.habits.mouse = 'stays';
     try {
       const back = pull(0, 0.6); ok(back.pitch > 0.3 && Math.abs(back.yaw) < 0.01 && !back.roll, `pulled back: ${JSON.stringify(back)}`);
       // Put over and left, the turn holds with the hand quite still; and the sight says where the stick is.
@@ -446,7 +420,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       const lifted = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...c.flight.heading)).applyQuaternion(from.invert()); ok(lifted.y > 0.05, `and the nose really comes up: ${lifted.y}`); centre();
       const right = pull(0.6, 0); ok(right.yaw > 0.3 && Math.abs(right.pitch) < 0.01 && !right.roll, `pushed right: ${JSON.stringify(right)}`);
       // The other habit: it springs back by itself, and she stops with the hand.
-      c.habits.stickReturns = true; push(0.8, 0); run(0.1); ok(got().yaw > 0.3, 'it still pushes'); run(2.5); ok(!got().yaw && Math.abs(spin()) < 0.3, `and springs back: ${got().yaw}`); c.habits.stickReturns = false;
+      c.habits.mouse = 'returns'; push(0.8, 0); run(0.1); ok(got().yaw > 0.3, 'it still pushes'); run(2.5); ok(!got().yaw && Math.abs(spin()) < 0.3, `and springs back: ${got().yaw}`); c.habits.mouse = 'stays';
       c.habits.flipMouse = true; ok(pull(0, 0.6).pitch < -0.3, 'turned round, pulling back puts the nose down');
       key('ArrowDown'); run(0.4); ok(got().pitch > 0.9, 'and the arrow keys are not turned round with it'); key('ArrowDown', false); run(0.6);
       Object.assign(c.habits, { flipMouse: false, flipKeys: true }); ok(pull(0, 0.6).pitch > 0.3, 'the other switch leaves the mouse alone');
@@ -471,7 +445,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       stage.held = held; c.flight.turning = [0, 0, 0]; run(0.5);
       c.ship.controls.throttle = 0.6;
       const heading = [...c.flight.heading], from = [...c.flight.at], was = yaw();
-      button('pointerdown', 2); for (let i = 0; i < 6; i++) nudged(-60, 0, 2); run(0.4);
+      button('pointerdown', 2); for (let i = 0; i < 6; i++) nudged(-60, 0, 2); run(0.9);
       ok(yaw() - was > 45, `looked ${f(yaw() - was, 0)}° left`);
       ok(!c.ship.controls.yaw && Math.abs(heading.reduce((t, v, i) => t + v * c.flight.heading[i], 0)) > 0.99999, 'and her nose stayed where it was'); ok(size(plus(c.flight.at, from, -1)) > 0.02, 'and she flew on');
       button('pointerup', 0); run(1.2); near(yaw(), was, 1.5, 'let go, the head comes back');

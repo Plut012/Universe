@@ -6,7 +6,7 @@ import { begin, game, packed } from '../src/game.js';
 import { makeSpace } from '../src/space/space.js';
 import { factsFor } from '../src/world/star-facts.js';
 import { Ship } from '../src/ship/ship.js';
-import { Flight } from '../src/world/flight.js';
+import { Flight, RING } from '../src/world/flight.js';
 import { Ledger } from '../src/world/ledger.js';
 import { cross, dot, plus, size, swing, times, turned, unit } from '../src/world/near-star.js';
 import { airBands, ringCrossed } from '../src/world/worlds.js';
@@ -135,21 +135,13 @@ export async function planetTests({ test, ok, near, stars, stage, run }) {
   await test('A new game begins in port, and she can be left there; coming in, she settles by herself if she is low, slow and shut down, and not otherwise', () => {
     const flight = fresh(), told = []; flight.on('port', () => told.push('port')); flight.on('home', () => told.push('home'));
     ok(flight.port && flight.beside.id === 'earth' && flight.system.id === 'sun', 'in port');
-    pass(flight, (t) => t > 900, () => {}, 1000); ok(flight.port && flight.ship.readings.hull === 1 && !flight.pass.low && size(flight.at) < 2.2, 'a quarter of an hour later, still there, with the recorders at rest');
+    pass(flight, (t) => t > 900, () => {}, 1000); ok(flight.port && flight.ship.readings.hull === 1 && !flight.pass.low && Math.abs(size(flight.at) - 1 - RING) < 0.02, 'a quarter of an hour later, still there, with the recorders at rest');
     // Clumsily: aimed anywhere from close by its edge to far off it, braking late or early.
     const took = []; for (const how of [{}, { past: 1.4 }, { past: 3 }, { brakeAt: 1.5 }, { brakeAt: 3 }]) for (const seed of [1, 2]) { const x = fresh(seed, DAY + seed * 100); crossTo(x, 'mars'); crossTo(x, 'earth'); const t = makePort(x, how); ok(t !== null && t < 40, `${JSON.stringify(how)}: ${x.phase}, ${f(x.pass?.height ?? 0)} up`); took.push(t); pass(x, (s) => s > 120); ok(x.port && x.phase === 'cruise', 'and stays'); }
-    const tries = { fast: [2.2, 1.1, 0], high: [4.5, 0.2, 0], 'under power': [2.2, 0.2, 0.3] };
+    const tries = { fast: [2.2, 1.1, 0], high: [11.5, 0.2, 0], 'under power': [2.2, 0.2, 0.3] };
     for (const [what, [far, pace, throttle]] of Object.entries(tries)) { const x = fresh(); for (let t = 0; t < 3; t += 1 / 60) { put(x, 'earth', [0, 1, 0], far, [pace, 0, 0]); x.ship.controls.throttle = throttle; x.calling = 1.19; x.step(1 / 60); ok(!x.port, `too ${what}`); } }
     ok(!told.length, 'and nothing was said to have come home, having been nowhere');
     return `in port ${f(Math.min(...took), 0)} to ${f(Math.max(...took), 0)} s after letting go of the drive`;
-  });
-
-  await test('Left alone in port, Earth stays where it is in the window; one touch of the stick and her nose is the pilot’s again', () => {
-    const flight = fresh(), seen = () => { const d = flight.toWorld(the(flight, 'earth')).direction, [x, y, z, w] = flight.heading; return turned(d, [-x, -y, -z, w]); }, off = (a, b) => Math.acos(Math.min(1, dot(a, b))) * 180 / Math.PI;
-    const from = [...flight.at], was = seen(); pass(flight, (t) => t > 40);
-    ok(off(unit(from), unit(flight.at)) > 20 && off(was, seen()) < 2, `she has gone ${f(off(unit(from), unit(flight.at)), 0)}° round, and Earth has moved ${f(off(was, seen()), 1)}° in the window`);
-    flight.ship.controls.yaw = 0.3; pass(flight, (t) => t > 0.2); flight.ship.controls.yaw = 0; pass(flight, (t) => t > 2);
-    const nose = turned([0, 0, -1], flight.heading); pass(flight, (t) => t > 10); ok(flight.port && off(nose, turned([0, 0, -1], flight.heading)) < 0.5, 'touched, her nose stays where it was put among the stars');
   });
 
   await test('In port, and nowhere else, she fills and mends, over some seconds that can be watched', () => {

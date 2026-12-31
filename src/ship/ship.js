@@ -58,7 +58,7 @@ export class Ship {
     this.seed = seed;
     this.dice = new Dice(seed);
     this.state = structuredClone(NEW);
-    this.controls = { throttle: 0, brake: 0, pitch: 0, yaw: 0, roll: 0, cooling: false, stabiliser: false, charge: false, feed: 'engine' };
+    this.controls = { throttle: 0, brake: 0, pitch: 0, yaw: 0, roll: 0, mark: null, cooling: false, stabiliser: false, charge: false, feed: 'engine' };
     this.readings = {};
     this.#read();
   }

@@ -94,7 +94,7 @@ void main() {
   #else
     colour = mix(colour, uGlowColour, uGlow);
   #endif
-  colour = mix(colour, colour * 1.22 + .05, uHot);
+  colour = mix(colour, colour * 1.24 + vec3(.17, .11, .03), uHot);
   #ifdef DECAL
     // Printed straight onto the part beneath: blends, and leaves its outline facts alone.
     gl_FragColor = vec4(colour, print.a);

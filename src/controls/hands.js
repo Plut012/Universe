@@ -2,6 +2,9 @@
 //
 // Each control also gets a real, visually hidden page element, so Tab, arrow keys and screen
 // readers work without a second set of rules.
+//
+// While the game holds the mouse, the browser says only how far it moved. Then either it is flying her and points at nothing here,
+// or the hand is free and `pointer` (pointer.js) says where it is.
 import * as THREE from 'three';
 
 export class Hands {
@@ -9,8 +12,12 @@ export class Hands {
     Object.assign(this, { canvas, camera, shelf, controls: [], held: new Map(), listeners: [], hover: null });
     this.ray = new THREE.Raycaster();
     this.byKeyboard = false;
-    this.mouseGone = false; // the game has the mouse for a joystick: it points at nothing
+    this.mouseGone = false; // the game holds the mouse: where the browser says it is means nothing
+    this.pointer = null; // the ship's own, while the game holds the mouse and the hand is free
+    this.cursors = null; // { rest, over } in place of the system's, for a mouse the browser points with
     this.onEmpty = null; // called when a press lands on nothing
+    this.onGlass = null; // called when the ship's own pointer presses the open glass
+    this.onWheel = null; // called with steps of the wheel that nothing under the ship's own pointer wanted
     const on = (target, type, fn, how) => {
       target.addEventListener(type, fn, how);
       this.listeners.push(() => target.removeEventListener(type, fn, how));
@@ -44,6 +51,20 @@ export class Hands {
     this.shelf.append(el);
     this.controls.push(control);
     return control;
+  }
+
+  /** For keys alone: on to the next control that is in view, and after the last to none. */
+  step() {
+    const box = this.canvas.getBoundingClientRect(), v = new THREE.Vector3();
+    const list = this.controls.filter((c) => {
+      if (c.backdrop || c.away) return false;
+      c.body.updateWorldMatrix(true, false);
+      const { x, y } = this.project(c.body), ahead = v.setFromMatrixPosition(c.body.matrixWorld).applyMatrix4(this.camera.matrixWorldInverse).z < 0;
+      return ahead && x > box.left && x < box.right && y > box.top && y < box.bottom;
+    });
+    const now = list.findIndex((c) => c.element === document.activeElement), next = list[now + 1];
+    this.byKeyboard = true;
+    if (next) next.element.focus({ preventScroll: true }); else list[now]?.element.blur();
   }
 
   /** Where an object sits on the canvas, in CSS pixels. */
@@ -86,43 +107,49 @@ export class Hands {
   }
 
   down(e) {
-    if (e.button || this.#gone(e)) return;
-    const control = this.#meant(e) ?? this.pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 5 : 16);
+    const at = this.#at(e);
+    if (e.button || !at) return;
+    const control = this.#meant(e, at) ?? this.pick(at.x, at.y, e.pointerType === 'mouse' ? 5 : 16);
+    if (control?.backdrop && at === this.pointer) return this.onGlass?.();
     if (!control) this.onEmpty?.();
     if (!control || [...this.held.values()].includes(control)) return;
-    this.canvas.setPointerCapture(e.pointerId);
+    if (!this.mouseGone) this.canvas.setPointerCapture(e.pointerId); // a mouse the game holds goes nowhere else
     this.held.set(e.pointerId, control);
     control.element.focus({ preventScroll: true });
     control.pointed = true;
-    this.canvas.style.cursor = control.cursor === 'grab' ? 'grabbing' : control.cursor;
+    this.#cursor(control, control.cursor === 'grab' ? 'grabbing' : control.cursor);
     control.at = this.measure(control);
-    control.grab?.({ ...control.at, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' });
+    control.grab?.({ ...control.at, x: at.x, y: at.y, touch: e.pointerType !== 'mouse' });
     e.preventDefault();
   }
-  #gone(e) { return this.mouseGone && e.pointerType === 'mouse'; }
+  /** Where a hand is on the page; null for a mouse that is flying her. */
+  #at(e) { return this.mouseGone && e.pointerType === 'mouse' ? this.pointer : { x: e.clientX, y: e.clientY }; }
+  #cursor(control, usual) { this.canvas.style.cursor = this.cursors ? this.cursors[control && !control.backdrop ? 'over' : 'rest'] : usual; }
   /** The control a resting mouse has lit, if it is still all but under the pointer: the view may have drifted since, but that is the one that was aimed at. */
-  #meant(e) {
+  #meant(e, at) {
     const h = this.hover;
-    if (e.pointerType !== 'mouse' || !h?.control || h.control.backdrop || Math.hypot(e.clientX - h.x, e.clientY - h.y) > 2) return null;
-    return this.pickFrom([h.control], e.clientX, e.clientY, 10);
+    if (e.pointerType !== 'mouse' || !h?.control || h.control.backdrop || Math.hypot(at.x - h.x, at.y - h.y) > 2) return null;
+    return this.pickFrom([h.control], at.x, at.y, 10);
   }
   moved(e) {
-    if (this.#gone(e)) return;
-    const control = this.held.get(e.pointerId);
-    if (control) {
+    const at = this.#at(e), control = this.held.get(e.pointerId);
+    if (!at) return;
+    if (control && at === this.pointer) control.drag?.({ ...control.at, x: at.x, y: at.y });
+    else if (control) {
       for (const m of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) control.drag?.({ ...control.at, x: m.clientX, y: m.clientY });
     } else if (e.pointerType === 'mouse') {
-      this.hover = { x: e.clientX, y: e.clientY, control: this.pick(e.clientX, e.clientY) };
-      this.point(this.hover.control);
+      this.rest(at);
     }
   }
+  /** A mouse has come to a place on the page. */
+  rest({ x, y }) { this.hover = { x, y, control: this.pick(x, y) }; this.point(this.hover.control); }
   up(e) {
     const control = this.held.get(e.pointerId);
     if (!control) return;
     this.held.delete(e.pointerId);
     control.release?.();
     if (e.pointerType !== 'mouse') control.pointed = false;
-    this.canvas.style.cursor = control.cursor;
+    this.#cursor(control, control.cursor);
   }
   /** Takes every hand off, as if it had never pressed. */
   letGo() {
@@ -139,19 +166,21 @@ export class Hands {
   get resting() { return !!this.hover?.control && !this.hover.control.backdrop; }
   point(control) {
     for (const c of this.controls) if (![...this.held.values()].includes(c)) c.pointed = c === control;
-    if (!this.held.size) this.canvas.style.cursor = control ? control.cursor : 'default';
+    if (!this.held.size) this.#cursor(control, control ? control.cursor : 'default');
   }
   wheel(e) {
-    if (this.mouseGone) return;
-    const control = this.pick(e.clientX, e.clientY);
-    if (!control?.wheel) return;
+    const at = this.mouseGone ? this.pointer : { x: e.clientX, y: e.clientY };
+    if (!at) return;
+    const control = this.pick(at.x, at.y), steps = -Math.max(-3, Math.min(3, e.deltaY / 100));
+    if (!control?.wheel && !(this.pointer && this.onWheel)) return;
     e.preventDefault();
-    control.wheel(-Math.max(-3, Math.min(3, e.deltaY / 100)), e.shiftKey);
+    if (control?.wheel) control.wheel(steps, e.shiftKey); else this.onWheel(steps);
   }
 
   /** Moves every control. True while any is in motion. */
   update(dt) {
     let moving = false;
+    this.pointer?.is(this.held.size > 0 || this.resting, this.held.size > 0);
     for (const c of this.controls) {
       if (c.update(dt)) moving = true;
       if (c.role === 'slider') c.element.setAttribute('aria-valuetext', c.describe());

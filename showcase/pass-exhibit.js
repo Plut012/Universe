@@ -17,7 +17,7 @@ export function passExhibit(stage, options = {}) {
   const bar = Object.assign(document.createElement('div'), { className: 'strip' }), said = document.createElement('p');
   bar.style.cssText = 'background:#e2dac8;height:30px;font-size:13px';
   const button = (text, does, on) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text, onclick: does }); if (on) b.style.boxShadow = 'inset 0 -3px #23201c'; return b; };
-  said.textContent = chosen === 'earth' ? 'Into port: go in low, shut the throttle, brake. Or make a pass of it, like the others.' : 'Go past it, low and steady. Mouse or a drag on the glass: the stick, down for nose up. W S throttle, S held brakes, A D tilt, F the crossing drive.';
+  said.textContent = chosen === 'earth' ? 'Into port: go in, shut the throttle, brake. Or make a pass of it, like the others.' : 'Go past it, low and steady. Hold the mouse, and she brings her nose round to where it points, down for up. Wheel or W S throttle, S held brakes, A D tilt, F the crossing drive.';
   const off = [flight.on('port', () => { said.textContent = 'In port.'; }), flight.on('passed', ({ id, share }) => { best[id] = Math.max(best[id] ?? 0, share); said.textContent = `That pass: ${Math.round(share * 100)} in a hundred. Best here: ${Math.round(best[id] * 100)}. (The game itself never says so in numbers.)`; })];
   const held = () => { stage.held = document.pointerLockElement === stage.canvas; };
   document.addEventListener('pointerlockchange', held);

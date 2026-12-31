@@ -25,7 +25,7 @@ export function flyExhibit(stage, options = {}) {
   document.addEventListener('pointerlockchange', held);
   bar.append(...STARS.map((id) => button(flight.systems.get(id).name, id === chosen, again(() => { chosen = id; }))), button('Stabiliser on', stabiliser, again(() => { stabiliser = !stabiliser; })),
     button('Hold the mouse', false, () => { stage.canvas.requestPointerLock()?.catch?.(() => {}); }),
-    Object.assign(document.createElement('p'), { textContent: 'Mouse, or a drag on the glass: the stick, down for nose up. W S throttle, S held brakes, A D tilt, T the tablet. Esc lets go.' }));
+    Object.assign(document.createElement('p'), { textContent: 'Hold the mouse, and she brings her nose round to where it points, down for up. Wheel or W S throttle, S held brakes, A D tilt, Tab frees the mouse, T the tablet. Esc lets go.' }));
   (document.getElementById('strip') ?? document.body.firstElementChild).after(bar);
   const { dispose } = cabin;
   cabin.dispose = () => { document.removeEventListener('pointerlockchange', held); if (stage.held) document.exitPointerLock(); stage.held = false; bar.remove(); dispose(); };

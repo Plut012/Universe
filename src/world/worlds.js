@@ -9,6 +9,9 @@
 //            there would be nothing to skim. One rule for all, `airOf`: how thick it is at the bottom is true, and so is
 //            which world's air is deep for its size and which is shallow, the differences between them toned down.
 //         4. They stand still, and do not turn, while she flies among them.
+//         5. High over one she can stand still too. True, a ship's thrusters could hold her against so weak a pull; bent, ours do it for
+//            nothing and for ever, and the pull they beat is the toned-down one. In the ring over Earth's equator a ship needs none:
+//            there, going round with Earth, it truly hangs still over it.
 // CHANCE  where on their true orbits the other moons are: our source does not say on what day it saw them.
 import { cross, dot, plus, size, times, unit } from './near-star.js';
 import { Dice } from './random.js';

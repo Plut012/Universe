@@ -52,10 +52,14 @@ export const CABIN_SLIDERS = [
 ];
 // How she flies and how the seat sits.
 export const HANDLING_SLIDERS = [
-  ['flight.stickReach', 'Mouse travel for full stick (pixels, on a screen 1080 high)', 60, 1000, 10],
-  ['flight.stickSlack', 'Dead spot in the middle of the stick', 0, 0.3, 0.01],
-  ['flight.stickCatch', 'How near the middle the stick centres itself', 0, 0.4, 0.01],
-  ['flight.stickRest', 'If the stick springs back: in how many seconds', 0.05, 4, 0.05],
+  ['flight.follow', 'Following the mark: how promptly she comes round', 1, 5, 0.1],
+  ['flight.markPixels', 'Following the mark: mouse travel for a degree (pixels, on a screen 1080 high)', 4, 40, 1],
+  ['flight.markLead', 'Following the mark: how far it can lead her (degrees)', 6, 40, 1],
+  ['flight.markSlack', 'Following the mark: how much of a tremble moves nothing (pixels)', 0, 12, 1],
+  ['flight.stickReach', 'A stick: mouse travel for the whole way over (pixels, on a screen 1080 high)', 60, 1000, 10],
+  ['flight.stickSlack', 'A stick: dead spot in the middle', 0, 0.3, 0.01],
+  ['flight.stickCatch', 'A stick that stays: how near the middle it centres itself', 0, 0.4, 0.01],
+  ['flight.stickRest', 'A stick that springs back: in how many seconds', 0.05, 4, 0.05],
   ['flight.pitchRate', 'Nose up and down, fastest', 0.1, 2, 0.05],
   ['flight.yawRate', 'Turning, fastest', 0.1, 2, 0.05],
   ['flight.rollRate', 'Tilting, fastest', 0.2, 4, 0.1],
@@ -69,6 +73,7 @@ export const HANDLING_SLIDERS = [
   ['flight.settle', 'Settling on a target', 0, 3, 0.05],
   ['flight.settleDegrees', 'How near a target before she settles on it (degrees)', 0, 40, 1],
   ['flight.letGoDegrees', 'How far past a target before she lets it go (degrees)', 0, 30, 1],
+  ['world.thrusters', 'How strong a pull her thrusters can hold her against', 0, 0.06, 0.002],
   ['cabin.seatDegrees', 'Seat looks below the nose (degrees)', 0, 14, 0.5],
   ['cabin.bankDegrees', 'Banking into a turn (degrees)', 0, 25, 1],
 ];

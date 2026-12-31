@@ -45,6 +45,8 @@ export function jumpTo(flight, id) {
  */
 export class Hands {
   constructor(flight) { this.flight = flight; this.trim = 0; }
+  /** How the nose is brought round. A hand on a mouse (test/hand.js) does it its own way. */
+  point(way) { steer(this.flight, way); }
   /** The nose `above` degrees over the star's edge, on the side she is going, with the star tilted down under it. */
   edge(above) {
     const { flight } = this, { view } = flight, down = view.star.direction, up = times(down, -1);
@@ -52,7 +54,7 @@ export class Hands {
     if (size(level) < 0.02) level = cross(up, [0.3, 1, 0.2]);
     for (const b of view.companions) if (b.distance < 6) level = plus(level, b.direction, -1.5 * Math.max(0, dot(level, b.direction)) - 1 / b.distance ** 2); // another star in the way
     const nose = Math.asin(1 / Math.max(1, view.star.distance)) + above * RAD, [x, y, z, w] = view.heading, below = turned(down, [-x, -y, -z, w]);
-    steer(flight, plus(times(unit(level), Math.sin(nose)), down, Math.cos(nose)));
+    this.point(plus(times(unit(level), Math.sin(nose)), down, Math.cos(nose)));
     flight.ship.controls.roll = clamp(-Math.atan2(below[0], -below[1]), -1, 1) * clamp(6 * (below[0] ** 2 + below[1] ** 2), 0, 1);
   }
   /** Goes in with the nose `aim` degrees off the edge, then holds `depth` by moving it nearer or farther. `ahead`: how many seconds ahead they think; `feel`: they ease off when she groans. */
@@ -65,7 +67,7 @@ export class Hands {
     ship.controls.throttle = throttle;
   }
   /** Nose to the dark and everything she has. */
-  leave() { const up = times(this.flight.view.star.direction, -1); steer(this.flight, unit(plus(up, unit(this.flight.velocity), 0.25))); Object.assign(this.flight.ship.controls, { throttle: 1, brake: 0, roll: 0 }); }
+  leave() { const up = times(this.flight.view.star.direction, -1); this.point(unit(plus(up, unit(this.flight.velocity), 0.25))); Object.assign(this.flight.ship.controls, { throttle: 1, brake: 0, roll: 0 }); }
 }
 
 /**
@@ -78,8 +80,8 @@ export class Hands {
  *   leave(r, seconds in the gas, warnings, seconds in all, seconds below the line that kills)   when to pull away
  *   dodge         climb when a flare is warned of: until it has 'struck', or until it is all 'clear'
  */
-export function dive(flight, { aim = 10, depth = 0.8, throttle = 0.8, ahead = 2.2, feel = true, leave, dodge = null, stabiliser = true, cooling = true, watch = () => {} }) {
-  const { ship } = flight, hands = new Hands(flight), r = ship.readings;
+export function dive(flight, { hands = new Hands(flight), aim = 10, depth = 0.8, throttle = 0.8, ahead = 2.2, feel = true, leave, dodge = null, stabiliser = true, cooling = true, watch = () => {} }) {
+  const { ship } = flight, r = ship.readings;
   const log = { from: r.fuel, destroyed: null, closest: 99, deepest: 0, leastBus: 1, leastHull: 1, peak: 0, creaks: 0, firstGas: null, inGas: 0, beyond: 0 };
   let danger = false, struck = 0, t = 0;
   const off = [ship.on('destroyed', (e) => { log.destroyed = e.why; }), ship.on('creak', () => log.creaks++),

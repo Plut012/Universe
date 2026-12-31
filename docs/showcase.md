@@ -52,8 +52,14 @@ Everything seen through the windows, from `src/space/`, drawn from a true `fligh
 ## The ship outside (`#ship`)
 The cabin of `#cabin`, in the same five states, with the outside of `#space` behind the glass and lighting the cabin. **Notice:** does the star light the cabin from where it truly is, and can you see enough of it from the seat? Deep in the dive at Sirius the cabin should be blue and hard-shadowed, with only the lamps still amber.
 
+## The hand (`#hand`)
+The real game in its harbour, with five stars to bring into the ring, one after another, and a button for each of the three habits of the mouse.
+- **Do:** press "Hold the mouse", bring the five into the ring, press Esc, pick another habit and do it again. The strip keeps your best time for each. Tab frees the mouse in the middle of it, as in the game.
+- **Notice:** which habit do you stop thinking about? Does she still feel heavy? With Tab, can you tell at a glance whose the mouse is?
+- **Tune:** the four lines that begin "Following the mark".
+
 ## Flying (`#fly`)
-The real game, coming out of a jump at Sirius, Barnard's Star, Alpha Centauri, UV Ceti or the Sun, with room in the tank. Nothing in it is saved. Press "Hold the mouse" to fly with it as a stick; Esc lets go. T raises the tablet. **Notice:** does the half minute of falling feel long enough to choose in, and does it frighten you? Keep the nose a ring's width off the star's edge: does she swing round it like something heavy? Then nearer, or slower: do you know when you are too low? Go in too deep once, on purpose.
+The real game, coming out of a jump at Sirius, Barnard's Star, Alpha Centauri, UV Ceti or the Sun, with room in the tank. Nothing in it is saved. Press "Hold the mouse" to fly with it; Esc lets go. T raises the tablet. **Notice:** does the half minute of falling feel long enough to choose in, and does it frighten you? Keep the nose a ring's width off the star's edge: does she swing round it like something heavy? Then nearer, or slower: do you know when you are too low? Go in too deep once, on purpose.
 
 ## The pass (`#pass`)
 The real game, beside whichever of the nine worlds you pick, just let go of the crossing drive. "Again" puts you back. Earth is there too, to practise making port. **Notice:** do you want to go round again, and would you know each world without its name?

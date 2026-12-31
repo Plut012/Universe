@@ -7,9 +7,9 @@
 //
 // On the chart you are at the centre, and farther out is farther away (src/cabin/chart-plan.js). If a star is
 // lit, you can go: amber there and back, red if you must refuel there. The ring is how far she will jump.
-// While it is raised the hand that steers is on the chart instead: the mouse moves a mark over it, the nearest
-// lit star takes it, one press sets her course and the sheet falls away. Arrow keys and Enter do the same,
-// and a finger just presses the star.
+// While it is raised the hand that steers is free, with the same pointer that works the rest of the cabin (src/pilot.js): the lit
+// star nearest to it is hooped, one press sets her course, the sheet falls away and the hand is back on the controls.
+// Arrow keys and Enter do the same, and a finger just presses the star.
 import * as THREE from 'three';
 import { printed } from '../look/print.js';
 import * as S from '../look/shapes.js';
@@ -59,8 +59,9 @@ class Lens extends Control {
 
 class Sheet extends Control {
   constructor({ tablet, ...rest }) { super(rest); this.tablet = tablet; }
+  get away() { return !this.tablet.up; }
   describe() { return this.tablet.says(); }
-  grab(p) { this.tablet.pressed(p.x, p.y); }
+  grab(p) { this.tablet.pressed(p.x, p.y, !p.touch); }
   drag() {}
   release() {}
   cancel() {}
@@ -69,7 +70,7 @@ class Sheet extends Control {
 
 export function buildTablet({ look, P, stage, flight, ship, guide }) {
   const [lipY, lipZ] = LIP_AT, X = -DASH.w / 2 + 0.95, yaw = Math.atan2(-X, -lipZ);
-  let up = false, marks = [], shown = '', hint = null, offered = null, bound = null, spark = 0, t = 0, picked = null, leant = false;
+  let up = false, chose = false, marks = [], shown = '', hint = null, offered = null, bound = null, spark = 0, t = 0, picked = null, leant = false;
   const cursor = { x: 0, y: 0, moved: false };
 
   // --- The lens: brass, on the padded lip, looking up ---------------------------------------------------------
@@ -99,7 +100,7 @@ export function buildTablet({ look, P, stage, flight, ship, guide }) {
   for (const m of [backing, sheet]) { m.frustumCulled = false; m.renderOrder = 5; }
   sheet.renderOrder = 6;
   // Small lights of their own, so that nothing has to be printed again as they move: the ring of her range,
-  // the mark the hand moves, and the hoop round whichever star has taken it.
+  // and the hoop round whichever star a press would take.
   const chart = new THREE.Group();
   chart.position.set(0, H - CY, 0.002);
   root.add(chart);
@@ -112,7 +113,6 @@ export function buildTablet({ look, P, stage, flight, ship, guide }) {
     return mesh;
   };
   const ring = lit(2.1, (pen) => { stroke(pen, 1, 0.05, 'rgba(242,196,94,.35)'); stroke(pen, 1, 0.022, '#f6d27a'); });
-  const mark = lit(0.3, (pen) => { for (const a of [0, 1, 2, 3]) { const [x, y] = [Math.cos(a * Math.PI / 2), Math.sin(a * Math.PI / 2)]; pen.line([[x * 0.05, y * 0.05], [x * 0.13, y * 0.13]], 0.018, PALE); } });
   const hoop = lit(0.5, (pen) => { stroke(pen, 0.17, 0.05, 'rgba(230,255,250,.3)'); stroke(pen, 0.17, 0.022, PALE); });
   const reach = new Spring(0.5, { speed: 5, ratio: 0.7 }), raised = new Spring(0, { speed: 11, ratio: 0.82 });
   const pin = new THREE.Group();
@@ -202,21 +202,22 @@ export function buildTablet({ look, P, stage, flight, ship, guide }) {
     /** The hint it is showing unasked, if any. */
     get offered() { return offered; },
     get marks() { return marks; },
+    /** Whether it fell because a star was set, and not because it was put away. */
+    get chose() { return chose; },
+    /** The middle of the chart, on the page: where a hand is put that has come to use it. */
+    middle() {
+      if (!stage.short) return stage.hands.project(chart);
+      const b = stage.canvas.getBoundingClientRect(); // on a small screen the head is on its way in to it, and that is where it will be
+      return { x: b.left + b.width * 0.47, y: b.top + b.height * 0.41 };
+    },
     /** Raises it, or lets it fall. */
     raise(on) {
       if (on === up || (on && flight.phase !== 'cruise')) return;
-      up = on; shown = '';
+      up = on; shown = ''; if (on) chose = false;
       Object.assign(cursor, { x: 0, y: 0, moved: false }); picked = null;
       if (up && stage.short) { stage.lean({ body: face, distance: 5.5 * root.scale.y }); leant = true; } else if (leant) { stage.lean(null); leant = false; }
     },
     toggle() { tablet.raise(!up); },
-    /** The hand moves the mark: `dx`, `dy` in pixels of mouse, right and down. */
-    move(dx, dy) {
-      if (!up) return;
-      const k = (2 * R) / 300, far = Math.hypot(cursor.x + dx * k, cursor.y - dy * k), keep = Math.min(1, R / (far || 1));
-      cursor.x = (cursor.x + dx * k) * keep; cursor.y = (cursor.y - dy * k) * keep; cursor.moved = true;
-      take();
-    },
     /** To the next lit star out, or the one before. */
     step(way) {
       const list = litMarks();
@@ -229,12 +230,13 @@ export function buildTablet({ look, P, stage, flight, ship, guide }) {
       if (!up || !picked) return false;
       flight.choose(picked.id);
       tablet.raise(false);
+      chose = true;
       return true;
     },
-    /** A finger, or a mouse that points, pressed here on the page. */
-    pressed(px, py) {
+    /** A finger, or a pointer, pressed here on the page. A pointer takes the star that is hooped, which may be a little way off. */
+    pressed(px, py, points = false) {
       if (!up) return tablet.raise(true);
-      const at = onChart(px, py), m = at && markAt(marks, at.x, at.y, stage.short ? 0.3 : 0.22);
+      const at = onChart(px, py), m = at && ((points && picked && Math.hypot(at.x - cursor.x, at.y - cursor.y) < 0.05 && picked) || markAt(marks, at.x, at.y, stage.short ? 0.3 : 0.22));
       if (m) { where(m); tablet.set(); } else if (!at || Math.hypot(at.x, at.y) > R) tablet.raise(false);
     },
     says: () => `${up ? 'raised' : 'down'}; ${flight.target ? `bound for ${flight.target.name}` : 'no course set'}; ${marks.filter((m) => m.lamp).length} in reach${hint ? `. ${hint.title}. ${hint.text}` : ''}`,
@@ -262,9 +264,9 @@ export function buildTablet({ look, P, stage, flight, ship, guide }) {
       const sign = `${flight.system.id}|${flight.target?.id}|${flight.phase}|${s.reach.map((x) => x.id + x.there[0]).join()}|${rim()}|${hint?.title}|${hint?.text}`;
       if (sign !== shown && (up || offer || raised.value > 0.01)) { shown = sign; map.redraw(); if (up) take(); }
 
-      // A mouse that points, over the sheet: the mark goes where it is.
+      // A pointer over the sheet looks for the star nearest to it.
       const hover = stage.hands.hover;
-      if (up && !stage.held && hover?.control === control.sheet) { const at = onChart(hover.x, hover.y); if (at && (at.x !== cursor.x || at.y !== cursor.y)) { const far = Math.max(1, Math.hypot(at.x, at.y) / R); Object.assign(cursor, { x: at.x / far, y: at.y / far, moved: true }); take(); } }
+      if (up && hover?.control === control.sheet) { const at = onChart(hover.x, hover.y); if (at && (at.x !== cursor.x || at.y !== cursor.y)) { const far = Math.max(1, Math.hypot(at.x, at.y) / R); Object.assign(cursor, { x: at.x / far, y: at.y / far, moved: true }); take(); } }
 
       const scale = stage.short ? 1.6 : 1;
       raised.target = up ? 1 : offer ? (FOOT + 0.02) / H : 0;
@@ -286,11 +288,9 @@ export function buildTablet({ look, P, stage, flight, ship, guide }) {
       ring.scale.setScalar(Math.max(0.02, reach.value));
       const chartShows = show > (H - CY - R * 0.2) / H;
       ring.visible = show > (H - CY + reach.value) / H; // only once the sheet has risen past it
-      mark.visible = up && chartShows && cursor.moved;
-      mark.position.set(cursor.x, cursor.y, 0);
       hoop.visible = up && chartShows && !!picked;
       if (picked) { hoop.position.set(picked.x, picked.y, 0); hoop.scale.setScalar(1 + 0.08 * Math.sin(t * 7)); }
-      for (const m of [ring, mark, hoop]) m.material.opacity = light.uniforms.uLevel.value;
+      for (const m of [ring, hoop]) m.material.opacity = light.uniforms.uLevel.value;
 
       glow.update(dt, (0.12 + 0.88 * show + (offer ? 0.15 : 0)) * flicker * s.power);
       control.lens.hint = hint?.offer && hint.light === 'tablet' && !up ? 1 : 0;

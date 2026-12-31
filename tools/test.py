@@ -292,6 +292,11 @@ def run(change=None, only="", group=""):
     return box
 
 
+def answered(change=None, only="", group=""):
+    """`run`, asked a second time if the page never answered: a browser that failed to start is not a test that passed, or a breakage that was missed."""
+    return run(change, only, group) or run(change, only, group)
+
+
 def everything():
     """The whole suite, a group to a page and three pages at a time. The groups are read from test/tests.js, so a new one cannot be left out, and one that comes back empty is a failure."""
     tests = (Path(__file__).resolve().parent.parent / "test" / "tests.js").read_text()
@@ -300,7 +305,7 @@ def everything():
         raise SystemExit("FAIL  test/tests.js imports groups of tests that are not in its GROUPS list, or the list could not be read")
     report = {"results": [], "gl": "unknown"}
     with ThreadPoolExecutor(3) as several:
-        for group, box in zip(groups, several.map(lambda g: run(group=g), groups)):
+        for group, box in zip(groups, several.map(lambda g: answered(group=g), groups)):
             if not box.get("results"):
                 raise SystemExit(f"FAIL  the group '{group}' gave no results after {TIMEOUT} s. Open /test/?group={group} in a browser to see why.")
             report["results"] += box["results"]
@@ -325,7 +330,7 @@ def main():
                 raise SystemExit(f"FAIL  '{what}' expects a test called '{expect}', and there is none")
         # Each breakage only needs the test that ought to notice it, and they do not get in one another's way.
         with ThreadPoolExecutor(4) as several:
-            for (what, *_), box in zip(SABOTAGE, several.map(lambda s: run(s[1:4], s[4]), SABOTAGE)):
+            for (what, *_), box in zip(SABOTAGE, several.map(lambda s: answered(s[1:4], s[4]), SABOTAGE)):
                 caught = [r["name"] for r in box.get("results", []) if not r["passed"]]
                 missed += not caught
                 print(f"{'caught' if caught else 'MISSED'}  {what}" + (f" -> {'; '.join(caught)}" if caught else ""), flush=True)

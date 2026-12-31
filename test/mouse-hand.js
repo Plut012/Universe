@@ -12,6 +12,7 @@ import { conditionsNear } from '../src/world/worlds.js';
 import { dayNow } from '../src/sky/coords.js';
 import { tuning } from '../src/tuning.js';
 import { byTheEdge, keepOn, MouseDiver, MouseHand, NEW, offNose, turnTo, USED } from './hand.js';
+import { handExhibit } from '../showcase/hand-exhibit.js';
 import { arrive, crossTo, dive, dropBeside, GOOD, pass, sunward } from './pilots.js';
 
 const RAD = Math.PI / 180, TICK = 1 / 60, f = (v, n = 1) => v.toFixed(n), DAY = dayNow(new Date(Date.UTC(2026, 11, 31)));
@@ -306,6 +307,17 @@ export async function mouseHand({ test, ok, near, stars, stage, run }) {
       ok(ship.readings.fuel === 1 && ship.readings.hull === 1, 'whole again'); ok(keys.length >= 4 && keys.every((k) => k === 'Tab'), `keys pressed: ${[...new Set(keys)]}`);
       return `Mars in ${f(there, 0)} s, home in ${f(home, 0)} s, into port in ${f(t, 0)} s; Tab ${keys.length} times`;
     } catch (e) { e.message = `${where}: ${e.message}`; throw e; } finally { window.removeEventListener('keydown', hears, true); stage.held = false; }
+  });
+
+  await test('The exhibit of the three habits: five stars into the ring with each, the same five, and it keeps the time', () => {
+    const took = {}; let first = null;
+    for (const habit of ['follow', 'stays', 'returns']) {
+      stage.held = false; const c = stage.enter((s) => handExhibit(s, { habit })); stage.held = true; run(0.5); const { flight } = c, order = []; ok(c.habits.mouse === habit && !c.course().going, 'the clock waits for the hand');
+      const hand = new MouseHand(flight, habit, { seed: 2, ...USED, cabin: c, tick: () => run(TICK) }); let t = 0;
+      for (; t < 150 && c.course().at < c.course().of; t += TICK) { if (order.at(-1) !== flight.target?.id) order.push(flight.target?.id); hand.step(flight.view.aim ?? nose(flight)); }
+      ok(c.course().at === 5, `${habit}: only ${c.course().at} of ${c.course().of} after ${f(t, 0)} s`); took[habit] = c.course().seconds; first ??= order.join(); ok(order.join() === first && document.body.textContent.includes(`${took[habit].toFixed(1)} s`), `the same course, and its time on the strip: ${order}`);
+    }
+    stage.held = false; return Object.entries(took).map(([k, v]) => `${k} ${f(v)} s`).join(', ');
   });
   stage.leave();
 }

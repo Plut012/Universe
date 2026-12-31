@@ -59,7 +59,7 @@ function within({ x, y }) { const far = Math.max(1, Math.hypot(x, y)); return { 
 /** A little slack in the middle, so a resting hand does nothing; then gentle, then full. */
 function answer({ x, y }) { const far = Math.hypot(x, y), slack = tuning.flight.stickSlack, push = clamp((far - slack) / (1 - slack)) ** 1.35; return far ? { x: (x / far) * push, y: (y / far) * push } : { x: 0, y: 0 }; }
 
-const AHEAD = [0, 0, -1], RAD = Math.PI / 180;
+const RAD = Math.PI / 180;
 
 export class Pilot {
   /** @param habits see HABITS, read as they are at the moment, so a menu can change them; @param flight for the mark: without it the mouse is only a stick */

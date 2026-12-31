@@ -17,7 +17,7 @@ import { lookFor } from '../space/star-look.js';
 import { ARMS, armPath, galacticAxes, middle } from './galaxy.js';
 
 /** The Sun's radius in light-years: 695,700 km (IAU 2015 Resolution B3) over the astronomical unit. Near a star the flight counts in that star's radii. */
-export const SUN_RADIUS_LY = 0.0046505 * AU_IN_LY;
+export const SUN_RADIUS_LY = (695700 / 149597870.7) * AU_IN_LY;
 /** tools/bake_sky.py packs a star whose distance is not measured at 6000 light-years. */
 const UNMEASURED_LY = 5990;
 const ORBIT = ['axisAU', 'eccentricity', 'inclination', 'node', 'periapsis', 'longitude', 'days'];
@@ -47,6 +47,7 @@ export function makeAtlas({ flight, stars }) {
     else if (!hidden[s.index]) names.push({ id: `star:${s.name}`, name: s.name, index: s.index, at: [0, 1, 2].map((k) => stars.position[s.index * 3 + k]), absolute: stars.absolute[s.index] });
   }
 
+  const kept = { system: null, day: null, worlds: null };
   return {
     axes, systems, starOf,
     system: (id) => byId.get(id),
@@ -60,6 +61,7 @@ export function makeAtlas({ flight, stars }) {
      * the Sun. `claims` have only a size: { name, ly (the half-width of the orbit), disputed }.
      */
     worldsOf(system, day) {
+      if (kept.system === system && kept.day === day) return kept.worlds; // worked out once for a star and a day: it is asked for every frame
       const placed = [], claims = [], k = AU_IN_LY;
       for (const p of system.host ? listed(system.host) : []) {
         if (ORBIT.every((key) => Number.isFinite(p[key])) && system.home) {
@@ -68,7 +70,8 @@ export function makeAtlas({ flight, stars }) {
           placed.push({ id: p.name.toLowerCase(), name: p.name, at: plus(system.at, placeOnOrbit(p, day), k), path, au: p.axisAU });
         } else if (Number.isFinite(p.axisAU)) claims.push({ id: `claim:${p.name}`, name: p.name, ly: p.axisAU * k, disputed: p.verdict !== 'confirmed' });
       }
-      return { placed, claims };
+      Object.assign(kept, { system, day, worlds: { placed, claims } });
+      return kept.worlds;
     },
     /** Where the ship is, in light-years from the Sun: beside a star, or somewhere on the way between two. */
     here(view = flight.view) {

@@ -11,7 +11,7 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t *
 /** The least and the most light-years from the middle to the rim: a couple of Earth's distances from the Sun, and the galaxy. */
 export const SPAN = { least: 2.2 * AU_IN_LY, most: 90000 };
 /** The spans it comes to rest at when left near them: the stars beyond, and the galaxy. The other two depend on where she is and how far she jumps. */
-export const RESTS = { beyond: 420, galaxy: 62000 };
+export const RESTS = { beyond: 420, galaxy: 48000 };
 
 /** How plainly each kind of thing shows at a span, 0 to 1. */
 export function shows(span) {

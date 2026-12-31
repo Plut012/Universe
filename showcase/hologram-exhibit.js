@@ -20,8 +20,8 @@ function sendPilot(stars, day) {
   flown = { stars, kept: [{ journal: null, ledger: null }], waiting: new Set() };
   const named = new Map([...stars.named].map(([name, s]) => [name, { ...s, direction: { x: s.direction.x, y: s.direction.y, z: s.direction.z } }]));
   const worker = new Worker(new URL('./career-worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = ({ data }) => { flown.kept[data.trip] = data.kept; for (const tell of flown.waiting) tell(); if (data.trip >= MOST) worker.terminate(); };
-  worker.postMessage({ named, seed: 18, day, trips: MOST });
+  worker.onmessage = ({ data }) => { if (data.ready) return worker.postMessage({ named, seed: 18, day, trips: MOST }); flown.kept[data.trip] = data.kept; for (const tell of flown.waiting) tell(); if (data.trip >= MOST) worker.terminate(); };
+  worker.onerror = (e) => { flown.failed = e.message ?? 'the pilot could not start'; };
 }
 
 /** Leaves her going round a star far out, looking a little to one side of it, as if she had been there a while. */
@@ -37,7 +37,7 @@ export function hologramExhibit(stage, options = {}) {
   for (const k of ['take', 'trips', 'where', 'reach']) if (options[k] !== undefined) kept[k] = options[k];
   const original = tuning.ship.maxJumpLy;
   const cabin = game(stage, { keep: false, seed: 18, habits: { sound: false } }), { flight, ship, ledger } = cabin;
-  if (flown?.stars !== stage.stars) sendPilot(stage.stars, flight.day);
+  if (options.bare) flown ??= { stars: stage.stars, kept: [{ journal: null, ledger: null }], waiting: new Set() }; else if (flown?.stars !== stage.stars || !flown.sent) { sendPilot(stage.stars, flight.day); flown.sent = true; }
   const journal = new Journal({ flight });
   const sheet = cabin.tablet, holo = buildHologram({ look: cabin.look, stage, flight, ship, ledger, journal, lens: sheet.lens, take: kept.take });
   // It takes the place of the tablet's chart: T and the lens light it, and the pilot's hand goes to it as it went to the chart.
@@ -79,7 +79,7 @@ export function hologramExhibit(stage, options = {}) {
   const held = () => { stage.held = document.pointerLockElement === stage.canvas; };
   document.addEventListener('pointerlockchange', held);
 
-  if (kept.where !== HOME && flight.systems.has(kept.where) && flown.kept[Math.min(kept.trips, flown.kept.length - 1)]?.journal?.visits[kept.where]) { park(flight, kept.where); ship.state.fuel = 1; } else kept.where = HOME;
+  if (kept.where !== HOME && flight.systems.has(kept.where) && (options.bare || flown.kept[Math.min(kept.trips, flown.kept.length - 1)]?.journal?.visits[kept.where])) { park(flight, kept.where); ship.state.fuel = 1; } else kept.where = HOME;
   fly();
   if (!options.bare) {
     bar.append(words('First day'), trips, words('fifty trips'), where, words('Reach'), reach, ...Object.keys(TAKES).map((t) => button(NAMES[t], again(() => { kept.take = t; }), t === kept.take)),
@@ -93,5 +93,7 @@ export function hologramExhibit(stage, options = {}) {
   if (options.raised !== false) holo.raise(true);
   /** For tools and tests: shows her after `n` trips, once they have been flown. */
   cabin.trips = async (n) => { trips.value = n; kept.trips = n; while (flown.kept.length <= n) await new Promise((done) => setTimeout(done, 50)); fly(n); };
+  /** How many trips the pilot has flown so far, and what went wrong if they could not start. */
+  cabin.pilot2 = () => ({ flown: flown.kept.length - 1, failed: flown.failed ?? null });
   return Object.assign(cabin, { holo, journal });
 }

@@ -114,15 +114,16 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
   const lamp = { group: look.group(), lens: look.group({ at: lensAt.toArray() }) };
   const light = look.lamp(lamp.group, style.light, 5), lensLight = look.lamp(lamp.lens, style.light, 2.6), ownLamp = look.lamps.at(-2), lightTint = ownLamp.tint, lensTint = look.lamps.at(-1).tint;
   const hit = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-  hit.visible = false;
+  hit.visible = false; hit.position.set(0, -900, 0); hit.scale.setScalar(1e-4);
   look.halo.add(hit);
 
   // --- Its state -----------------------------------------------------------------------------------------------------------------
-  let raised = false, hand = false, chose = false, show = 0, age = 0, t = 0, level = 0, picked = null, target = null, denied = 0, wheelIdle = 9, ticked = 0, spots = [], labels = [], rests = [], reach = [], reachIn = 0, things = new Map(), here = [0, 0, 0], held = null, pinch = 0, closing = false, sweep = 0;
+  let raised = false, hand = false, chose = false, show = 0, age = 0, t = 0, level = 0, picked = null, target = null, denied = 0, wheelIdle = 9, ticked = 0, spots = [], labels = [], rests = [], reach = [], reachIn = 0, things = new Map(), here = [0, 0, 0], held = null, pinch = 0, closing = false, sweep = 0, tally = { threads: 0, stars: 0, specks: 0, beads: 0 };
   const zoom = new Spring(1, { speed: 7, ratio: 0.9 }), grow = new Spring(0, { speed: 6, ratio: 0.85 }), swell = new Spring(0, { speed: 16, ratio: 0.55 });
-  const turn = { w: new THREE.Vector3(), v: new THREE.Vector3(), key: new THREE.Vector3() }, before = new Map();
+  const turn = { w: new THREE.Vector3(), v: new THREE.Vector3(), key: new THREE.Vector3(), goal: new THREE.Vector3() }, before = new Map();
   const C = small.clone(), q = { sky: new THREE.Quaternion(), turn: new THREE.Quaternion(), all: new THREE.Quaternion(), inv: new THREE.Quaternion(), nose: new THREE.Quaternion() }, v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
   let R = 1.3, away = 9.3, hitR = 1.5;
+  const seen = { x: null, y: null, keys: false };
   const page = () => stage.canvas.getBoundingClientRect();
   const hum = stage.sound.voice({ kind: 'sine', pitch: 100, parts: [1, 2.005, 3.01, 4.02], filter: ['lowpass', 420, 0.7] }), hiss = stage.sound.voice({ kind: 'hiss', filter: ['bandpass', 5200, 0.6] });
   if (stage.sound.context) { hum.build(); hiss.build(); }
@@ -188,7 +189,7 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
     s.uRef.value = Math.max(away, 0.55 * R); s.uDepth.value = THREE.MathUtils.lerp(T().depth, 1, smooth(0.45, 0.75, grow.value));
     const visited = (id) => (journal ? journal.been(id) : id === HOME), lit = new Map(reach.map((r) => [r.id, r.there]));
     const wants = [], blocks = [];
-    spots = []; things = new Map();
+    spots = []; things = new Map(); tally = { threads: 0, stars: 0, specks: 0, beads: 0 };
     motes.begin(); lines.begin(); beads.begin();
     const floorUp = atlas.axes.pole, foot = (p) => { const h = p[0] * floorUp[0] + p[1] * floorUp[1] + p[2] * floorUp[2]; return [[p[0] - floorUp[0] * h, p[1] - floorUp[1] * h, p[2] - floorUp[2] * h], h]; };
     const spot = (id, kind, p, r, extra = {}) => { const at = onPage(p, box); things.set(id, { id, kind, local: p, ...extra }); if (at.ahead && Math.hypot(...p) < 1) { const sp = { id, kind, x: at.x, y: at.y, r: r * css, ...extra }; spots.push(sp); return sp; } return null; };
@@ -203,14 +204,15 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
     if (journal && show_.threads > 0.02) {
       for (const leg of journal.legs) {
         const a = atlas.system(leg.from), b = atlas.system(leg.to); if (!a || !b) continue;
-        const wide = 1.5 + 0.55 * Math.log2(leg.times), newest = leg === journal.last;
-        lines.add(local(a.at, span), local(b.at, span), tintOf.gold, (newest ? 0.95 : 0.62) * show_.threads, wide + (newest ? 0.5 : 0), leg.towed ? 4 : 0, 4);
+        const wide = 1 + 0.35 * Math.log2(leg.times), newest = leg === journal.last;
+        tally.threads++;
+        lines.add(local(a.at, span), local(b.at, span), tintOf.gold, (newest ? 0.9 : 0.34) * show_.threads, wide + (newest ? 0.4 : 0), leg.towed ? 4 : 0, 4);
       }
       if (journal.under && flight.trip) { const a = atlas.system(journal.under.from); if (a) lines.add(local(a.at, span), [0, 0, 0], tintOf.gold, 0.95, 2.2); }
     }
 
     // The systems.
-    const tight = clamp(22 / span, 0.32, 1) * (0.6 + 0.4 * show_.systems), at = flight.system.id;
+    const round = 1 + 1.4 * smooth(0.5, 0.8, grow.value), tight = clamp(22 / span, 0.32, 1) * (0.6 + 0.4 * show_.systems) * round, at = flight.system.id; // all round the seat, everything is drawn larger: it has the whole sky to be seen against
     for (const sys of atlas.systems) {
       const p = local(sys.at, span), far = Math.hypot(...p), been = visited(sys.id), lamp = lit.get(sys.id) ?? null, isHere = sys.id === at && !flight.trip, chosen = flight.target?.id === sys.id;
       const ly = Math.hypot(...minus(sys.at, here));
@@ -221,20 +223,22 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
         continue;
       }
       const flare = swept(p), big = pointedIs(sys.id) ? grown : 1, shown = show_.systems;
-      if (been) motes.add(p, KIND.star, (13 + 5.5 * Math.log10(Math.max(0.1, sys.radius) * 10)) * tight * big, sys.colour, shown * (1 + flare), [sys.fierce, sys.restless, 0], sys.ly % 1);
+      if (been) tally.stars++; else tally.specks++;
+      if (been) motes.add(p, KIND.star, (10 + 4 * Math.log10(Math.max(0.1, sys.radius) * 10)) * tight * big, sys.colour, shown * (1 + flare), [sys.fierce, sys.restless, 0], sys.ly % 1);
       else motes.add(p, KIND.speck, (lamp ? 7.5 : 5.2) * Math.max(0.6, tight) * big, lamp ? LAMP[lamp] : tintOf.light, shown * (lamp ? 1 : 0.5) * (1 + 2 * flare));
-      if (lamp && been && !isHere) motes.add(p, KIND.lamp, 25 * tight * big, LAMP[lamp], shown * show_.reach, [0, 0, 0], sys.ly % 1);
+      if (lamp && been && !isHere) motes.add(p, KIND.lamp, 19 * tight * big, LAMP[lamp], shown * show_.reach, [0, 0, 0], sys.ly % 1);
       if (sys.home && !isHere) motes.add(aside(p, 0, -15 * tight * css), KIND.home, 12, tintOf.gold, shown * 0.95);
       if (style.stalks && show_.stalks > 0.02 && far > 0.04) {
         const [f, h] = foot(p);
         if (Math.hypot(...f) < 1) { lines.add(p, f, been || lamp ? tintOf.pale : tintOf.light, (been ? 0.5 : lamp ? 0.42 : 0.2) * show_.stalks * (h < 0 ? 0.7 : 1), 1, h < 0 ? 2.5 : 0, 3); motes.add(f, KIND.foot, 4.2, tintOf.light, (been || lamp ? 0.6 : 0.28) * show_.stalks); }
       }
-      const sp = spot(sys.id, 'system', p, (been ? 11 : 7) * tight + 3, { sys, lamp, ly });
+      // Where she is, she is the mark: the star under her is not another thing to point at.
+      const sp = isHere ? (things.set(sys.id, { id: sys.id, kind: 'system', local: p, sys, lamp, ly }), null) : spot(sys.id, 'system', p, (been ? 11 : 7) * tight + 3, { sys, lamp, ly });
       if (chosen) { motes.add(p, KIND.hoop, 34 * Math.max(0.7, tight), tintOf.pale, 1, [1, 0, 0]); lines.add([0, 0, 0], p, tintOf.pale, 0.8, 1.4, 5, 4); }
       const label = isHere ? null : sys.home ? 'HOME' : sys.name.toUpperCase();
       if (label && sp) {
         const rank = pointedIs(sys.id) ? 0 : chosen ? 1 : sys.home ? 3 : been && lamp ? 10 + far : been ? 20 + far : lamp ? 30 + far : 99;
-        if (rank < 99) name(sp, rank < 2 ? `${label} · ${lengthText(ly)}` : label, rank, rank < 2 ? [1, 1, 1] : been ? tintOf.pale : tintOf.light, rank < 2 ? 14 : 12.5, show_.names > 0.5 || rank < 2 ? 1 : show_.names * 2);
+        if (rank < 99) name(sp, rank < 2 ? `${label} · ${lengthText(ly)}` : label, rank, rank < 2 ? [1, 1, 1] : been ? tintOf.pale : tintOf.light, (rank < 2 ? 14 : 12.5) * (inside ? 1.25 : 1), show_.names > 0.5 || rank < 2 ? 1 : show_.names * 2);
         blocks.push({ id: sys.id, x: sp.x, y: sp.y, r: sp.r });
       }
     }
@@ -274,9 +278,10 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
         const star = local(sys.at, span), n = strings.get(sys.id) ?? 0; strings.set(sys.id, n + 1);
         if (Math.hypot(...star) > 1) continue;
         const b = beadOf(world?.name ?? id[0].toUpperCase() + id.slice(1), best), w = world ? show_.worlds : 0;
-        const hung = aside(star, (17 + (n % 5) * 11.5) * css * Math.max(0.75, tight), (9 + Math.floor(n / 5) * 11.5) * css * Math.max(0.75, tight)), p = world ? local(world.at, span) : hung;
+        const hung = aside(star, (15 + (n % 5) * 9.5) * css * Math.max(0.75, tight), (10 + Math.floor(n / 5) * 9.5) * css * Math.max(0.75, tight)), p = world ? local(world.at, span) : hung;
         const mix = [0, 1, 2].map((k) => hung[k] + (p[k] - hung[k]) * w);
-        if (Math.hypot(...mix) < 1.02) beads.add(mix, (9.5 + 6.5 * w) * (world && pointedIs(world.id) ? grown : 1) * (0.8 + 0.4 * b.fine), b.fine, b.kind, b.paint, show_.systems);
+        if (Math.hypot(...mix) < 1.02) tally.beads++;
+        if (Math.hypot(...mix) < 1.02) beads.add(mix, (7.5 + 7 * w) * (world && pointedIs(world.id) ? grown : 1) * (0.8 + 0.4 * b.fine), b.fine, b.kind, b.paint, world ? Math.max(w, show_.names) : show_.names);
       }
     }
 
@@ -289,7 +294,7 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
 
     // How far she can jump: the ball, and the ring where it cuts the floor.
     const range = ship.readings.rangeLy / span, ball = show_.reach * (reach.length || flight.phase === 'cruise' ? 1 : 0) * (1 - smooth(0.98, 1.1, range)) * smooth(0.02, 0.08, range);
-    bubble.mesh.visible = ball > 0.02;
+    bubble.mesh.visible = ball > 0.02 && !inside; // from inside it there is no edge to see, only a veil over everything
     if (bubble.mesh.visible) {
       bubble.mesh.scale.setScalar(range); bubble.uniforms.uShown.value = ball;
       const ring = [], cx = atlas.axes.centre, cy = atlas.axes.turns;
@@ -374,7 +379,7 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
       const now = list.findIndex((s) => s.id === picked), next = list[now < 0 ? (way > 0 ? 0 : list.length - 1) : (now + way + list.length) % list.length];
       const far = Math.hypot(...minus(next.at, here));
       if (far > 10 ** zoom.target * 0.96 || far < 10 ** zoom.target * 0.05) zoom.target = clamp(Math.log10(far * 1.3), Math.log10(SPAN.least), Math.log10(SPAN.most));
-      point(next.id);
+      point(next.id); seen.keys = true;
     },
     /** Sets her course for whatever is pointed at, and gives the hand back. False if there was nothing she can go to. */
     set(id = picked) {
@@ -413,7 +418,7 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
       if (turn.w.length() > 2.8) turn.w.setLength(2.8);
     },
     released(cancelled) {
-      const h = held; held = null; pinch = 0;
+      const h = held; held = null; pinch = 0; turn.kept = false;
       if (!h) return;
       if (h.rim && h.mode === 'stretch') { if (grow.target < -0.16) holo.light(false); else grow.target = grow.target > 0.82 ? 1 : clamp(grow.target); return; }
       if (cancelled || h.moved >= 5) return;
@@ -447,11 +452,11 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
     where(id) { const th = things.get(id); return th ? { local: [...th.local], ly: th.local.map((c) => c * 10 ** zoom.value), pinned: !!th.pinned } : null; },
     /** Where something is on the page, in CSS pixels, or null if it is not to be seen. For tools and tests. */
     spot(id) { const s = spots.find((x) => x.id === id); return s ? { x: s.x, y: s.y } : null; },
-    /** Puts it at once as asked, with no easing: { span, grow, turn: [x, y, z] }. For tools and tests. */
-    put({ span, size, turned } = {}) { if (span) zoom.set(Math.log10(span)); if (size !== undefined) grow.set(size); if (turned) { turn.w.set(...turned); turn.v.set(0, 0, 0); held = turned.some(Boolean) ? { hold: true, moved: 9, x: 0, y: 0 } : null; } },
+    /** Puts it at once as asked, with no easing: { span, size, turned: [x, y, z] }, and turned it stays so until it is let go. For tools and tests. */
+    put({ span, size, turned } = {}) { if (span) zoom.set(Math.log10(span)); if (size !== undefined) grow.set(size); if (turned) { turn.w.set(...turned); turn.v.set(0, 0, 0); turn.kept = turned.some(Boolean); } },
     /** What it shows. For tools and tests. */
     read: () => ({ raised, hand, shown: show, level, span: 10 ** zoom.value, zoom: zoom.value, size: grow.value, radius: R, centre: C.toArray(), turned: turn.w.length() * 180 / Math.PI, picked, target: flight.target?.id ?? null, rests: [...rests],
-      names: labels.map(({ id, text, x, y, w, h }) => ({ id, text, x, y, w, h })), spots: spots.map(({ id, kind, x, y, r }) => ({ id, kind, x, y, r })), here: [...here], drawn: { motes: motes.n, lines: lines.n, beads: beads.n } }),
+      names: labels.map(({ id, text, x, y, w, h }) => ({ id, text, x, y, w, h })), spots: spots.map(({ id, kind, x, y, r, lamp }) => ({ id, kind, x, y, r, lamp })), here: [...here], drawn: { motes: motes.n, lines: lines.n, beads: beads.n }, lit: { ...tally } }),
     /** The way a direction in the sky lies in the cabin, as the hologram has it. For tests. */
     lies(direction) { return v3.set(...direction).applyQuaternion(q.all).toArray(); },
 
@@ -465,7 +470,7 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
       if (!raised && show === 0) closing = false;
       const was = root.visible; root.visible = show > 0.001;
       for (const o of [beam.mesh]) o.visible = root.visible;
-      if (!root.visible) { if (was) { names.hide(); light(0); lensLight(0); hit.scale.setScalar(1e-4); hit.updateMatrixWorld(true); hum.set(0); hiss.set(0); labels = []; spots = []; } return false; }
+      if (!root.visible) { if (was) { names.hide(); light(0); lensLight(0); hit.position.set(0, -900, 0); hit.scale.setScalar(1e-4); hit.updateMatrixWorld(true); hum.set(0); hiss.set(0); labels = []; spots = []; } return false; }
 
       // Where she is, and what she can reach.
       here = atlas.here();
@@ -474,7 +479,9 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
 
       // The hand that points: a mouse resting on it, the ship's own pointer or the browser's.
       const hover = stage.hands.hover;
-      if (!held && hover?.control === holo.control && !stage.hands.byKeyboard) { const under = pickAt(spots, hover.x, hover.y, 22 * (page().height / 720) + 6); point(under?.id ?? null); }
+      // A star stepped to by keys stays pointed at until the pointer is moved again.
+      if (hover && (hover.x !== seen.x || hover.y !== seen.y)) { seen.x = hover.x; seen.y = hover.y; seen.keys = false; }
+      if (!held && hover?.control === holo.control && !seen.keys) { const under = pickAt(spots, hover.x, hover.y, 22 * (page().height / 720) + 6); point(under?.id ?? null); }
       swell.target = picked ? 1 : 0; swell.update(dt);
       denied = Math.max(0, denied - dt);
 
@@ -485,8 +492,8 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
 
       // Turned by hand it stays while it is held; let go, it swings back into line like something heavy on gimbals. A resting pointer rocks it a little.
       if (turn.key.lengthSq() > 0) { turn.w.addScaledVector(v3.copy(turn.key).applyQuaternion(camera.quaternion), dt * 1.3); if (turn.w.length() > 2.8) turn.w.setLength(2.8); turn.v.set(0, 0, 0); }
-      else if (!held) {
-        const goal = v4.set(0, 0, 0), m = middleOnPage();
+      else if (!held && !turn.kept) {
+        const m = middleOnPage(), goal = turn.goal.set(0, 0, 0);
         if (hover?.control === holo.control && grow.value < 0.62 && !calm) { const peek = (k.peek * Math.PI) / 180; goal.set(clamp((hover.y - m.y) / m.r, -1, 1) * peek, clamp((hover.x - m.x) / m.r, -1, 1) * peek, 0).applyQuaternion(camera.quaternion); }
         if (calm) { turn.w.copy(goal); turn.v.set(0, 0, 0); } else {
           const w = (2 * Math.PI) / k.swingSeconds;
@@ -517,8 +524,11 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
       draw(dt);
 
       // What can be pressed: the whole of it, and a little past its rim; all round the seat, everything that is not something else.
-      hitR = THREE.MathUtils.lerp(R * 1.13, 16, smooth(0.5, 0.7, grow.value));
-      hit.position.copy(C); hit.scale.setScalar(raised ? hitR : 1e-4); hit.updateMatrixWorld(true);
+      // Standing over the dash it is in front of whatever it is drawn over, so what is pressed there is the hologram: the ball that takes the press is
+      // the same ball brought close to the eye. All round the seat it is behind everything, and the cabin's own controls still work.
+      if (grow.value < 0.55) { const k = Math.min(1, 1.6 / Math.max(away, 1.6)); hitR = R * 1.13 * k; hit.position.copy(camera.position).lerp(C, k); } else { hitR = 16; hit.position.copy(C); }
+      if (!raised) hit.position.set(0, -900, 0); // going out, there is nothing of it to press
+      hit.scale.setScalar(raised ? hitR : 1e-4); hit.updateMatrixWorld(true);
 
       // It lights what is near it, and the cabin's own lamp gives way to it.
       lamp.group.position.copy(C); lamp.group.updateMatrixWorld(true);

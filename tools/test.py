@@ -257,6 +257,15 @@ SABOTAGE = [
     ("nobody is told she is falling", "src/cabin/forward.js", " || (cruising && flight.sinking < 14)", "", "In the cabin LOW"),
     ("she starts for a planet through Earth", "src/tuning.json", '"block": 10', '"block": 4', "In the cabin LOW"),
     ("the crossing switch cannot be pressed by the pointer", "src/controls/hands.js", "if (e.button || !at) return;", "if (e.button || !at || at === this.pointer) return;", "With the mouse and Tab"),
+    ("the hologram lies the wrong way round", "src/holo/hologram.js", "q.sky.set(-x, -y, -z, w);", "q.sky.set(x, y, z, w);", "At rest it lies as the window does"),
+    ("lengths on the hologram are bent", "src/holo/hologram.js", "const local = (at, span) => [(at[0] - here[0]) / span,", "const local = (at, span) => [(at[0] - here[0]) / span * 1.02,", "Every direction and distance on the hologram"),
+    ("the galaxy is drawn the other way round", "src/holo/galaxy.js", "y = kpc * Math.sin(beta * RAD) * KPC;", "y = -kpc * Math.sin(beta * RAD) * KPC;", "Every direction and distance on the hologram"),
+    ("names may lie on one another", "src/holo/plan.js", "      if (placed.some((p) => hits(box, p, 3))) continue;\n", "", "Names never overlap"),
+    ("a press takes whatever was pointed at last", "src/holo/hologram.js", "if (under) { point(under.id); if (under.kind === 'system') holo.set(under.id); }", "if (under) { if (under.kind === 'system') holo.set(picked ?? spots[0].id); }", "A press picks what is under the pointer"),
+    ("keys step through only the stars in sight", "src/holo/hologram.js", "const list = systemsOut(); if (!raised || !list.length) return;", "const list = systemsOut().filter((s) => spots.some((x) => x.id === s.id)); if (!raised || !list.length) return;", "Every system can be reached and chosen"),
+    ("stars burn that she has never been to", "src/holo/hologram.js", "const visited = (id) => (journal ? journal.been(id) : id === HOME)", "const visited = (id) => (journal ? journal.been(id) || id.length % 5 === 0 : id === HOME)", "It is lit by what was flown"),
+    ("the journal drops a leg flown twice", "src/world/journal.js", "    leg.times++;\n", "", "The journal keeps every star"),
+    ("put out, it is still drawn", "src/holo/hologram.js", "const was = root.visible; root.visible = show > 0.001;", "const was = root.visible; root.visible = true;", "Put away it leaves nothing behind"),
     ("head turns the wrong way", "src/cabin/cabin.js", "const WAYS = { left: 1, forward: 0, right: -1 };", "const WAYS = { left: -1, forward: 0, right: 1 };", "head turns"),
 ]
 

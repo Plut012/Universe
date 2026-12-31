@@ -67,7 +67,7 @@ void main() {
     float beat = 1. + restless * .22 * sin(uTime * (5. + 3. * vSeed) + vSeed * 40.) * sin(uTime * 1.7 + vSeed * 9.);
     float body = 1. - smoothstep(.3 * beat, .36 * beat + px, d);
     float halo = (1. - smoothstep(.3, 1., d)) * .5;
-    float ang = atan(p.y, p.x), rays = pow(abs(cos(ang * 2.)), 60.) * (1. - smoothstep(.3, .98, d)) * fierce * 1.4;
+    float ang = atan(p.y, p.x), rays = pow(abs(cos(ang * 2.)), 90.) * (1. - smoothstep(.3, .98, d)) * fierce * .9;
     a = max(body, halo * halo + rays);
     colour = mix(vColour, vec3(1.), body * (.35 + .4 * fierce));
   } else if (vKind < 2.5) { // you: a small ship's mark in a ring
@@ -85,7 +85,7 @@ void main() {
   } else if (vKind < 5.5) { // where a stalk stands on the floor
     a = ring(abs(p.x) + abs(p.y), .7, .22);
   } else if (vKind < 6.5) { // a lamp round a star she can reach
-    a = ring(d, .8, .16) * (.75 + .25 * sin(uTime * 2.4 + vSeed * 30.)) + (1. - smoothstep(.2, 1., d)) * .16;
+    a = ring(d, .84, .1) * (.7 + .3 * sin(uTime * 2.4 + vSeed * 30.)) + (1. - smoothstep(.2, 1., d)) * .1;
   } else if (vKind < 7.5) { // a world not yet recorded: a place, and no more
     a = ring(d, .62, .2) + (1. - smoothstep(0., .22, d)) * .7;
   } else if (vKind < 8.5) { // the middle of the galaxy
@@ -481,7 +481,7 @@ void main() { float a = texture2D(uMap, vUv).a * uShown * lampLight(); if (a < .
  */
 export class Names {
   constructor(shared, scene, { order = 16, most = 28 } = {}) {
-    Object.assign(this, { shared, scene, order, most, printed: new Map(), shown: [], pen: document.createElement('canvas').getContext('2d') });
+    Object.assign(this, { shared, scene, order, most, printed: new Map(), sizes: new Map(), shown: [], pen: document.createElement('canvas').getContext('2d') });
     this.plane = new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0);
     for (let i = 0; i < most; i++) {
       const m = new THREE.Mesh(this.plane, additive({ uniforms: { ...shared, uMap: { value: null }, uAt: { value: new THREE.Vector2() }, uSize: { value: new THREE.Vector2() }, uShown: { value: 0 }, uTint: { value: new THREE.Color() } }, vertexShader: NAME_VERTEX, fragmentShader: NAME_FRAGMENT }));
@@ -492,8 +492,12 @@ export class Names {
   static font(px, big) { return big ? `600 ${px}px "Jost"` : `700 ${px}px "Barlow Condensed"`; }
   /** How wide and high a word is, in pixels of a screen 720 high. */
   measure(text, px = 13, big = false) {
+    const key = `${text}|${px}|${big}`, had = this.sizes.get(key); if (had) return had;
     this.pen.font = Names.font(px * 4, big); this.pen.letterSpacing = `${px * (big ? 0.28 : 0.16)}px`;
-    return { w: this.pen.measureText(text).width / 4 + 2, h: px * 1.15 };
+    const size = { w: this.pen.measureText(text).width / 4 + 2, h: px * 1.15 };
+    if (this.sizes.size > 600) this.sizes.clear();
+    this.sizes.set(key, size);
+    return size;
   }
   #print(text, px, big) {
     const key = `${text}|${px}|${big}`;

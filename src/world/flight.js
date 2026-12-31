@@ -46,7 +46,7 @@ import { tuning } from '../tuning.js';
 import { Events } from './events.js';
 import { bands, conditions, cross, dot, placeBodies, plus, size, spun, swing, times, turned, unit } from './near-star.js';
 import { Dice, wander } from './random.js';
-import { gatherSystems, HOME } from './systems.js';
+import { gatherSystems, HOME, SINCE } from './systems.js';
 import { airBands, conditionsNear, gatherWorlds, iceAhead, patchBelow, ringCrossed } from './worlds.js';
 
 export const STEP = 1 / 120, PORT = 'earth';
@@ -645,15 +645,21 @@ export class Flight {
   }
 
   /**
-   * A flight carrying on from saved data. Throws if it makes no sense, such as a system no longer in the catalogue.
+   * A flight carrying on from saved data. Throws if it makes no sense, such as a system there never was.
+   * The catalogue is mended now and then. A ship at a star that has gone from it, or on the way to or from one, is brought to Earth with all she carries.
    * Version 1 is from when stars were smaller places and held a ship up: such a ship is left going round the star it was at, well out.
    * In version 2 home was the Sun: she stays where she was, and a jump home ends at Earth all the same.
    * In version 3 the berth was low over Earth, and went round it: in port, she wakes in the ring instead.
    */
   static load(data, { ship, stars, day = 0 }) {
     const flight = new Flight({ ship, stars, seed: data.seed, day: data.day ?? day }), d = structuredClone(data);
-    const place = (id) => { const system = flight.systems.get(id); if (!system) throw new Error(`Saved at an unknown system: ${id}`); return system; };
-    const bodies = (system, list) => list && placeBodies(system, new Dice()).map((b, i) => ({ ...b, at: list[i] }));
+    const place = (id) => {
+      const now = id in SINCE ? SINCE[id] : id, system = flight.systems.get(now);
+      if (!system && now !== null) throw new Error(`Saved at an unknown system: ${id}`);
+      return system ?? null;
+    };
+    if (!place(d.system) || (d.trip && !(place(d.trip.from) && place(d.trip.to)))) return flight.#ashore(d);
+    const bodies = (system, list) => list && placeBodies(system, new Dice()).map((b, i) => ({ ...b, at: list[i] ?? b.at })); // a companion found since stands where chance puts it
     for (const key of ['phase', 'phaseT', 'at', 'velocity', 'heading', 'turning', 'speed', 'flare', 'nextFlare', 'visit']) {
       if (d[key] === undefined) throw new Error(`The saved flight has no ${key}`);
       flight[key] = d[key];
@@ -683,6 +689,14 @@ export class Flight {
       else { flight.at = times(unit(flight.at), tuning.flight.homeDistance); flight.#park(); }
     }
     return flight;
+  }
+
+  /** Beside Earth, still, and about to be taken into port: so that what she carries is brought in as it would be after any trip. */
+  #ashore({ dice, visit }) {
+    if (this.ship.state.destroyed) this.ship.refit();
+    this.dice.state = dice ?? this.dice.state;
+    Object.assign(this.ship.controls, { throttle: 0, brake: 0, pitch: 0, yaw: 0, roll: 0, mark: null, charge: false });
+    return Object.assign(this, { port: false, away: true, visit: visit ?? 0 });
   }
 
   // --- For the renderer ---------------------------------------------------------------------------

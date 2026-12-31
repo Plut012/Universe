@@ -266,6 +266,17 @@ SABOTAGE = [
     ("stars burn that she has never been to", "src/holo/hologram.js", "const visited = (id) => (journal ? journal.been(id) : id === HOME)", "const visited = (id) => (journal ? journal.been(id) || id.length % 5 === 0 : id === HOME)", "It is lit by what was flown"),
     ("the journal drops a leg flown twice", "src/world/journal.js", "    leg.times++;\n", "", "The journal keeps every star"),
     ("put out, it is still drawn", "src/holo/hologram.js", "const was = root.visible; root.visible = show > 0.001;", "const was = root.visible; root.visible = true;", "Put away it leaves nothing behind"),
+    # Real stars.
+    ("a star two light-years out of place", "data/stars.json", '"ly": 11.98,', '"ly": 14.0,', "Every near star is"),
+    ("a companion does not say whose distance it has", "src/world/star-facts.js", "...(of && { of }), ", "", "Every near star is"),
+    ("Teegarden's Star is not in the game", "data/stars.json", '"system": "Teegarden\'s Star"', '"system": ""', "None that belongs"),
+    ("a brown dwarf taken for a star", "src/world/star-facts.js", "  if (star.dark) return { name, dark: true, estimated: false, distance, source: star.measured };\n", "", "A brown dwarf is"),
+    ("a guess at brightness passed off as measured", "data/stars.json", '"magEstimated": true', '"magEstimated": false', "A brown dwarf is"),
+    ("the neighbourhood spread out by a tenth", "src/world/systems.js", "position: [x * lead.ly, y * lead.ly, z * lead.ly]", "position: [x * lead.ly * 1.1, y * lead.ly * 1.1, z * lead.ly * 1.1]", "From the Sun: six"),
+    ("a game saved at a star that has gone is lost", "src/world/flight.js", "return flight.#ashore(d);", "throw new Error('gone');", "A game saved before the stars"),
+    ("brought to Earth, but what she recorded is not", "src/world/flight.js", "{ port: false, away: true, visit", "{ port: true, away: true, visit", "A game saved before the stars"),
+    ("a companion found since has no place", "src/world/flight.js", "at: list[i] ?? b.at", "at: list[i]", "A game saved before the stars"),
+    ("a star's new name is not known", "src/world/systems.js", "'gl-661a': 'gl-661', ", "", "A game saved before the stars"),
     ("head turns the wrong way", "src/cabin/cabin.js", "const WAYS = { left: 1, forward: 0, right: -1 };", "const WAYS = { left: -1, forward: 0, right: 1 };", "head turns"),
 ]
 

@@ -28,6 +28,7 @@ One click steps aboard: full screen, the mouse held, sound on. Esc lets go and p
 - **Menu**, top right while paused: what the mouse is, the keys, which way up the mouse and the arrows are, roll on a stick as in Elite, start over, and the feel numbers. The game keeps itself in the browser.
 
 - `docs/vision.md`: what this is
+- `docs/stars.md`: which stars are near and how far, from what, and how sure
 - `docs/worlds.md`: how real planets get in, and invented ones don't
 - `docs/showcase.md`: the three cockpit directions, and the exhibits of the ship that came of them
 - `docs/research/flight-controls.md`: how other games fly with a mouse, and why this one does as it does
@@ -50,7 +51,9 @@ One click steps aboard: full screen, the mouse held, sound on. Esc lets go and p
 There is no build step. Any static file server will do.
 
 ## Data and code from others
-- Stars: HYG 4.4 by David Nash, CC BY-SA 4.0, https://codeberg.org/astronexus/hyg. `data/` is a packed subset made by `tools/bake_sky.py`, under the same licence.
+- Stars: HYG 4.4 by David Nash, CC BY-SA 4.0, https://codeberg.org/astronexus/hyg. `data/sky.bin`, `sky-faint.bin`, `stars.json` and `dark.json` are a packed subset made by `tools/bake_sky.py`, changed as the next line says, under the same licence.
+- Which stars are within 20 light-years, and how far: the Fifth Catalogue of Nearby Stars (CNS5), Golovin, Reffert, Just, Jordan, Vani and Jahreiß 2023, A&A 670, A19, CC BY 4.0, from the GAVO Data Center, https://dc.g-vo.org/tableinfo/cns5.main. Its near part is in `data/sources/cns5.csv`. Most of its distances are from the ESA mission Gaia, processed by the Gaia DPAC. Two distances are from papers, named in `tools/near_stars.py`.
+- Checked against, and not kept: the 10 parsec sample, Reylé and others 2021, A&A 650, A201; and Gaia DR4 (ESA/Gaia/DPAC), both through the GAVO Data Center.
 - Planets and moons: Open Exoplanet Catalogue, MIT, in `data/sources/oec/` with its licence. `data/worlds.json` is made from it by `tools/worlds.py`.
 - The galaxy on the hologram (`src/holo/galaxy.js`): the spiral arms, the Sun's distance from the centre (8.15 kpc) and its height over the plane are the fitted numbers of Reid et al. 2019, ApJ 885, 131 (arXiv:1910.03357), Table 2; the bar's length and angle are from Wegg, Gerhard & Portail 2015, MNRAS 450, 4050 (arXiv:1504.01401). Only numbers were taken, typed into the file with their source; no picture or data file of anyone's is used. An arm is drawn plain only between its first and last measured maser, and dotted, fading, for 70 degrees beyond: that part is an estimate, and so is the bar.
 - three.js 0.188.0, MIT, in `vendor/three/`.

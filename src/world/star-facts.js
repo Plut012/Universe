@@ -23,7 +23,7 @@ export const PUBLISHED = {
   'Lalande 21185': { temperature: 3547, radius: 0.392, luminosity: 0.02194, mass: 0.389, source: PINEDA },
   // The pair Gl 65. BL Ceti is a hair brighter, but UV Ceti gave flare stars their name, so it leads the system.
   'UV Ceti': { temperature: 2728, radius: 0.159, luminosity: 0.00125, mass: 0.1195, flares: true, leads: true, source: GJ65 },
-  'BL Ceti': { temperature: 2784, radius: 0.165, luminosity: 0.00147, mass: 0.1225, flares: true, orbitAU: 5.5,
+  'BL Ceti': { temperature: 2784, radius: 0.165, luminosity: 0.00147, mass: 0.1225, flares: true, orbitAU: 5.6,
     source: `${GJ65}; orbit 2.0584 arcsec, Kervella et al. 2016, at the catalogue distance` },
   Sirius: { temperature: 9845, radius: 1.7144, luminosity: 24.74, mass: 2.063, source: BOND },
   'Sirius B': { temperature: 25369, radius: 0.008098, luminosity: 0.02448, mass: 1.018, orbitAU: 19.8, source: `${BOND}; orbit 7.4957 arcsec, same paper` },
@@ -76,8 +76,17 @@ function estimate({ ci, absolute, spectrum = '' }) {
   };
 }
 
-/** Facts for a star from the catalogue (`stars.named`), or for 'Sun'. */
+/** How far a near star is and how sure that is: light-years, `error` either way, and who measured it. `of` is the star whose distance a companion is given; `unsure`, why nobody can say better. */
+function howFar({ ly, parallax, parallaxError, measured, distanceOf: of, unsure }) {
+  return measured ? { ly, error: (ly * parallaxError) / parallax, source: measured, ...(of && { of }), ...(unsure && { unsure }) } : null;
+}
+
+/**
+ * Facts for a star from the catalogue (`stars.named`), or for 'Sun'. A brown dwarf (`stars.dark`) says `dark`, and how far it is, and nothing else:
+ * it does not burn as a star does, so what is worked out for stars would be made up for it.
+ */
 export function factsFor(star) {
-  const name = star.name ?? star, known = PUBLISHED[name];
-  return { name, colour: star.ci, spectrum: star.spectrum, flares: false, estimated: !known, ...(known ?? estimate(star)) };
+  const name = star.name ?? star, known = PUBLISHED[name], distance = howFar(star);
+  if (star.dark) return { name, dark: true, estimated: false, distance, source: star.measured };
+  return { name, colour: star.ci, spectrum: star.spectrum, flares: false, estimated: !known, distance, ...(known ?? estimate(star)) };
 }

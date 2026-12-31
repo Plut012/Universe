@@ -1,0 +1,198 @@
+[
+ {
+  "name": "Luhman 16",
+  "ra": 162.3147,
+  "dec": -53.3184,
+  "ly": 6.52,
+  "con": "Vel",
+  "parallax": 500.51,
+  "parallaxError": 0.11,
+  "measured": "Sahlmann & Lazorenko 2015, MNRAS 453, L103"
+ },
+ {
+  "name": "WISE J0855-0714",
+  "ra": 133.7948,
+  "dec": -7.2451,
+  "ly": 7.43,
+  "con": "Hya",
+  "parallax": 439.0,
+  "parallaxError": 2.4,
+  "measured": "Kirkpatrick et al. 2021, ApJS 253, 7"
+ },
+ {
+  "name": "Epsilon Indi B",
+  "ra": 331.0441,
+  "dec": -56.7828,
+  "ly": 11.87,
+  "con": "Ind",
+  "parallax": 274.843,
+  "parallaxError": 0.11,
+  "measured": "Gaia EDR3",
+  "system": "Gl 845",
+  "distanceOf": "Gl 845"
+ },
+ {
+  "name": "UGPS J0722-0540",
+  "ra": 110.6137,
+  "dec": -5.6749,
+  "ly": 13.43,
+  "con": "Mon",
+  "parallax": 242.8,
+  "parallaxError": 2.4,
+  "measured": "Leggett et al. 2012, ApJ 748, 74"
+ },
+ {
+  "name": "WISE J1639-6847",
+  "ra": 249.9202,
+  "dec": -68.7943,
+  "ly": 14.85,
+  "con": "TrA",
+  "parallax": 219.6,
+  "parallaxError": 2.3,
+  "measured": "Kirkpatrick et al. 2021, ApJS 253, 7"
+ },
+ {
+  "name": "WISE J1741+2553",
+  "ra": 265.351,
+  "dec": 25.8887,
+  "ly": 15.22,
+  "con": "Her",
+  "parallax": 214.3,
+  "parallaxError": 2.8,
+  "measured": "Kirkpatrick et al. 2019, ApJS 240, 19"
+ },
+ {
+  "name": "DENIS J0255-4700",
+  "ra": 43.7654,
+  "dec": -47.0143,
+  "ly": 15.88,
+  "con": "Eri",
+  "parallax": 205.425,
+  "parallaxError": 0.186,
+  "measured": "Gaia EDR3"
+ },
+ {
+  "name": "2MASS J1506+7027",
+  "ra": 226.7185,
+  "dec": 70.457,
+  "ly": 16.82,
+  "con": "UMi",
+  "parallax": 193.941,
+  "parallaxError": 0.608,
+  "measured": "Gaia EDR3"
+ },
+ {
+  "name": "2MASS J0817-6155",
+  "ra": 124.375,
+  "dec": -61.921,
+  "ly": 17.01,
+  "con": "Car",
+  "parallax": 191.785,
+  "parallaxError": 0.407,
+  "measured": "Gaia EDR3"
+ },
+ {
+  "name": "2MASS J0939-2448",
+  "ra": 144.8997,
+  "dec": -24.8108,
+  "ly": 17.44,
+  "con": "Ant",
+  "parallax": 187.0,
+  "parallaxError": 5.0,
+  "measured": "Burgasser et al. 2008, ApJ 689, L53"
+ },
+ {
+  "name": "2MASS J1114-2618",
+  "ra": 168.7031,
+  "dec": -26.3078,
+  "ly": 18.2,
+  "con": "Hya",
+  "parallax": 179.2,
+  "parallaxError": 1.4,
+  "measured": "Dupuy & Liu 2012, ApJS 201, 19"
+ },
+ {
+  "name": "WISE J0350-5658",
+  "ra": 57.5013,
+  "dec": -56.9751,
+  "ly": 18.49,
+  "con": "Ret",
+  "parallax": 176.4,
+  "parallaxError": 2.3,
+  "measured": "Kirkpatrick et al. 2021, ApJS 253, 7"
+ },
+ {
+  "name": "2MASS J0415-0935",
+  "ra": 63.8386,
+  "dec": -9.5835,
+  "ly": 18.62,
+  "con": "Eri",
+  "parallax": 175.2,
+  "parallaxError": 1.7,
+  "measured": "Dupuy & Liu 2012, ApJS 201, 19"
+ },
+ {
+  "name": "GJ 12151",
+  "ra": 224.9766,
+  "dec": -18.5377,
+  "ly": 18.74,
+  "con": "Lib",
+  "parallax": 174.036,
+  "parallaxError": 1.832,
+  "measured": "Gaia EDR3"
+ },
+ {
+  "name": "Gliese 229 B",
+  "ra": 92.645,
+  "dec": -21.8667,
+  "ly": 18.79,
+  "con": "Lep",
+  "parallax": 173.593,
+  "parallaxError": 0.019,
+  "measured": "Gaia EDR3",
+  "system": "Gl 229",
+  "distanceOf": "Gl 229"
+ },
+ {
+  "name": "Gliese 570 D",
+  "ra": 224.316,
+  "dec": -21.3689,
+  "ly": 19.2,
+  "con": "Lib",
+  "parallax": 169.884,
+  "parallaxError": 0.075,
+  "measured": "Gaia EDR3",
+  "system": "Gl 570A",
+  "distanceOf": "Gl 570A"
+ },
+ {
+  "name": "WISE J1541-2250",
+  "ra": 235.4652,
+  "dec": -22.8403,
+  "ly": 19.54,
+  "con": "Lib",
+  "parallax": 166.9,
+  "parallaxError": 2.0,
+  "measured": "Kirkpatrick et al. 2021, ApJS 253, 7"
+ },
+ {
+  "name": "SIMP J0136+0933",
+  "ra": 24.2357,
+  "dec": 9.5631,
+  "ly": 19.95,
+  "con": "Psc",
+  "parallax": 163.448,
+  "parallaxError": 0.455,
+  "measured": "Gaia EDR3"
+ },
+ {
+  "name": "2MASS J0937+2931",
+  "ra": 144.3985,
+  "dec": 29.5242,
+  "ly": 19.96,
+  "con": "Leo",
+  "parallax": 163.4,
+  "parallaxError": 1.8,
+  "measured": "Schilbach et al. 2009, A&A 493, L27"
+ }
+]

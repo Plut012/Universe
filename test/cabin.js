@@ -47,9 +47,9 @@ export async function cabinTests({ test, ok, near, stars, stage, run }) {
     return `${marks.length} systems within 17 light-years of the Sun`;
   });
 
-  await test('Chart lamps are the flight’s own answer, and names never collide at 6 stars or at 45', () => {
+  await test('Chart lamps are the flight’s own answer, and names never collide at 6 stars or at 44', () => {
     const counts = [];
-    for (const [ly, lit, named] of [[9, 6, 6], [16, 45, 24]]) withRange(ly, () => {
+    for (const [ly, lit, named] of [[9, 6, 6], [16, 44, 24]]) withRange(ly, () => {
       const flight = fresh(), marks = plan(flight), reach = flight.reach(), on = marks.filter((m) => m.lamp), labels = marks.filter((m) => m.label);
       near(on.length, lit, 0, `lit at ${ly} light-years`);
       for (const r of reach) ok(marks.find((m) => m.id === r.id).lamp === r.there, `${r.name} should be lit '${r.there}'`);

@@ -17,7 +17,7 @@ Second stretch, from the owner's playtest (`docs/inspiration/notes.md`, 2026-12-
 Third stretch, from the new vision (2026-12-30):
 - [x] **10 The Saturn pass.** Planets as things, a crossing drive, one close pass. Depends on: 08. **Built; its gate is not passed until the owner has flown it ten times** (`./run.sh --showcase`, The Saturn pass).
 - [x] **11 Real planets.** `tools/worlds.py` and `data/worlds.json`; see `docs/worlds.md`. Not read by the game until 10.
-- [ ] **12 Real stars.** Check every star within 20 light-years against current distances: add the missing ones (Teegarden's Star, GJ 3323, brown dwarfs), correct the wrong ones, drop any that are not really near. Same line as the planets: catalogues and code, no typing. It changes the chart, so it needs the jump tests. Depends on: nothing.
+- [x] **12 Real stars.** Check every star within 20 light-years against current distances: add the missing ones (Teegarden's Star, GJ 3323, brown dwarfs), correct the wrong ones, drop any that are not really near. Same line as the planets: catalogues and code, no typing. It changes the chart, so it needs the jump tests. Depends on: nothing.
 
 - [x] **13 Cockpit and controls.** From the owner: "the cockpit ui and controls are bad". The stick, the open window, the panel. Research and reasons in `docs/research/cockpit-and-controls.md`. **Waits for the owner's hand.**
 
@@ -50,6 +50,15 @@ Fourth stretch, from the owner's playtest of 2026-12-31:
 - The crossing drive is now refused with a world in the way within 10 radii (`cross.block`), not 4: from the ring, F with Earth dead ahead would have been the end of a new player.
 - The boxes that catch a press on the three switches by the throttle overlapped, so pointing at the handle of CROSS worked COOL. Mended.
 - Gone from a saved flight: `lying`. New: `tossed`, and `mark` among the controls. The version is 4.
+
+**Found while building 12**
+- How it is made, what is still unsure and what is missing: `docs/stars.md`. 80 systems and 105 stars, where there were 83 and 108. HIP 58910, 83609, 82724 and 82725 are 200 to 8,000 light-years away and gone; so are six more. Seven came in, Teegarden's Star and GJ 3323 among them.
+- Range is still a cliff: at 7 light-years 3 systems can be reached by hops, at 7.5 60, at 9 (today) 79, at 10 all 80. In one jump from the Sun: 6 at 9, 7 at 10, 10 at 11, 20 at 12. Gl 169.1 is the one that waits for more range.
+- GJ 1061 is 12.0 light-years away, not 14.0, and GJ 1005 19.6, not 16.3: the two that moved farthest.
+- HN Librae (Gl 555) and its planet went, being 20.4 light-years away; five planets came in, at Teegarden's Star and GJ 3323.
+- **She cannot jump to a brown dwarf.** The 19 near ones are in `stars.dark`, with where they are and nothing made up; no part of the game shows them yet. The hologram could, as dark marks: Luhman 16 and WISE J0855-0714 are the nearest things to us after Barnard's Star.
+- `facts.distance` of any star has the light-years, the error and who measured it, for a survey page.
+- New stars have catalogue names nobody loves (LSR J1835+3259, WISE J1540-5101). A star's name for the dials is in `FAMILIAR` in `src/sky/catalogue.js`.
 
 - [ ] **17 Weight you can feel.** Turns are heard, seen and felt, build up instead of snapping, and the seat pushes only when she truly speeds up. Depends on: 16.
 
@@ -130,8 +139,6 @@ Fourth stretch, from the owner's playtest of 2026-12-31:
 - Sirius's face is still blank, as a star too hot to boil should be. Speed there is shown by the gas going by, which falls down the glass like rain because she flies level while the nose looks down at the edge.
 - The flare's white-out is drawn as scattered white dots, and in a still it looks like static. It lasts a third of a second; nobody has judged it in motion.
 - The empty WANTED clip now holds a slip that says "Nothing yet." It goes when the card's jobs arrive.
-
-Before range grows past 12 ly, check the catalogue distances of HIP 58910, 83609, 82724 and 82725: they look wrong.
 
 After gate 1, in outline only, to be written once it has been played:
 - The photograph: plates of the sky from there, spoiled by heat and drift.

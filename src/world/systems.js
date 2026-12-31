@@ -2,6 +2,9 @@
 import { factsFor, PUBLISHED } from './star-facts.js';
 
 export const HOME = 'sun';
+/** For games saved before the catalogue was mended, 2026-12-31: what an old id is called now, or null for a star that proved not to be near. */
+export const SINCE = { 'gl-661a': 'gl-661', 'hip-58910': null, 'hip-67593': null, 'hip-82724': null, 'hip-82725': null, 'hip-83609': null,
+  'gl-300': null, 'gl-338a': null, 'gl-555': null, 'gl-644b': null, 'gj-3522': null };
 const LY_PER_PARSEC = 3.26156, ARCSEC = 206264.8;
 
 const idOf = (name) => name.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-');

@@ -37,6 +37,9 @@ Third stretch, from the new vision (2026-12-30):
 
 - [x] **15 The side views.** Left is engineering, right is survey, each a wide window over one working station; nothing in them stands for something that is not there. Depends on: 13, 14.
 
+Fourth stretch, from the owner's playtest of 2026-12-31:
+- [ ] **16 The hand, the pointer and the harbour.** The nose follows the mouse, Tab frees it for the controls, and Earth stands still when you start. Depends on: 14, 15.
+
 **Found while building 15**
 - The spare power (`FEEDS` in `src/ship/ship.js`): an unfed engine has 55% of its push. FILM fed is worth about 1.4 times the film, for slightly more ships lost on a bold pass of Saturn (11 of 24 against 9). COOL fed, a good pilot leaves Sirius with 81% of the hull instead of 29%, five seconds later and with a little less fuel; at Barnard's Star the weak engine cannot hold her in the gas and the tank stays half empty. ENGINE is exactly how she flew before. The numbers: `ship.unfedEngine`, `ship.fedCooling`, `world.fedFilm`.
 - The film's pictures are taken through `renderThrough` from where she is, straight down, at most five a second. They are not in a saved game; the frames' worth is.

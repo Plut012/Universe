@@ -58,3 +58,11 @@ Images are in `~/rig/docs/art_inspiration/`: `highfleet_ui.jpg`, `elite_dangerou
 - Not found: anything solid on the scoop's own sound, arrival distances, or speeds near a star.
 
 **First flight of the real dive, 2026-12-30.** The mouse was too sensitive; it needs a small dead spot, so the piloting feels weightier. Changed the same day. The owner will fly again once the new cockpit is in.
+
+## Playtest with the planets and the star's power, 2026-12-31
+"The game is looking great." Then, in the owner's words:
+- "Currently the controls are pretty bad -- the flight controls feel hard to manage with a mouse"
+- "hitting tab clearly frees the mouse from the joystick and has a vibey / subtely fitting mouse cursor so you can click on the various controls"
+- "the gravity that we start in around the earth makes it very confusing, it just keeps pulling me around and around"
+
+What the code showed: the stick stays where the mouse left it, so she turns until its middle is found again, which a mouse cannot feel. And her berth is 0.75 radii over Earth, once round in about 38 s. Left alone she turns with it and it looks still; the first touch ends that, and Earth swings away at nearly 10 degrees a second.

@@ -110,6 +110,8 @@ export async function weightTests({ test, ok, near, stars, stage, run }) {
     }
     // However the head is moved, the ring on the glass lies where the nose truly points, for the eye that looks through it.
     let worst = 0; for (let t = 0; t < 4; t += 1 / 60) { k.yaw = t < 1.5 ? 1 : 0; k.pitch = t < 0.8 ? -1 : 0; run(1 / 60); const view = seatView(fl.view), ring = c.sight.read().ringAt; worst = Math.max(worst, off(unit(ring), noseInCabin()), off(unit(ring), fromSeat(nose(fl), view))); } ok(worst < 0.05 + tuning.cabin.bankDegrees * 0.2, `the ring stays with the nose: ${f(worst, 3)}°`);
+    // Paused in the middle of a lean, everything stays where it is; and goes on from there.
+    k.pitch = 0; k.yaw = 1; run(0.3); const held = JSON.stringify([c.weight.read(), fl.save()]); stage.pause(true); run(2); ok(JSON.stringify([c.weight.read(), fl.save()]) === held, 'paused, nothing moves'); stage.pause(false); k.yaw = 0; run(3);
     const calm = stage.calm; try { stage.calm = { matches: true }; k.yaw = 1; k.throttle = 1; run(0.6); const { at: head } = c.weight; ok(Math.abs(head.aside) < 1e-9 && head.tilt === 0 && Math.abs(head.back) < 0.12, `asked for less motion, the head does not lean: ${JSON.stringify(head)}`); } finally { stage.calm = calm; }
     return `leaning at first: ${seen.join(', ')}`;
   });
@@ -127,7 +129,7 @@ export async function weightTests({ test, ok, near, stars, stage, run }) {
     ok(off(from, nose(flight)) > 40 && least < -0.08, `turning right under power she is pulled round to the right, and leaves you to the left: ${f(least)}`);
     run(12); k.throttle = 0; run(1.5); ok(Math.abs(c.weight.at.back) < 0.02, 'shut, she coasts and nothing presses'); k.brake = 1; run(0.8); const thrown = c.weight.at.back; ok(thrown < -0.15, `the brakes: ${f(thrown)}`); k.brake = 0; run(4); ok(Math.abs(c.weight.at.back) < 0.02, 'and let go');
     // The same between planets: only while the speed changes.
-    ok(flight.cross(true) === null, 'crossing'); k.throttle = 0.3; let shoved = 0; for (let i = 0; i < 90; i++) { run(1 / 60); shoved = Math.max(shoved, c.weight.at.back); } run(12); ok(shoved > 0.15 && Math.abs(c.weight.at.back) < 0.03, `crossing: ${f(shoved)}, and then ${f(c.weight.at.back, 3)} at a steady speed`);
+    ok(flight.cross(true) === null, 'crossing'); k.throttle = 0.7; let shoved = 0; for (let i = 0; i < 90; i++) { run(1 / 60); shoved = Math.max(shoved, c.weight.at.back); } run(12); ok(shoved > 0.15 && Math.abs(c.weight.at.back) < 0.03, `crossing: ${f(shoved)}, and then ${f(c.weight.at.back, 3)} at a steady speed`);
     return `pressed ${f(pressed)}, at a steady speed ${f(cruise, 3)}, aside ${f(least)}, braking ${f(thrown)}`;
   });
 

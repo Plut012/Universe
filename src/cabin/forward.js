@@ -103,7 +103,9 @@ export function buildForward(env) {
     look.mesh(S.slab(0.13, 0.017, 0.012, 0.004), fine, { on: arm, at: [BIG - 0.105, 0, 0.012], cast: false });
     const zero = look.group({ on: ballAt, at: [0, 0, 0.196], turn: [0, 0, middle] });
     look.mesh(S.slab(0.045, 0.012, 0.008, 0.003), tick, { on: zero, at: [BIG - 0.05, 0, 0], cast: false });
-    return Object.assign(new Needle({ body: arm, from: middle - way * RATE, to: middle + way * RATE, value: 0.5, speed: 16 }), { arm, zero, of: (turning) => 0.5 + turning[i] / tuning.flight[key] / 2 });
+    return Object.assign(new Needle({ body: arm, from: middle - way * RATE, to: middle + way * RATE, value: 0.5, speed: 16 }), { arm, zero, of: (turning) => 0.5 + turning[i] / tuning.flight[key] / 2,
+      /** Where it truly stands, as a share of full over: up for the one at the right, right for the others. */
+      stands: () => (i ? Math.cos(arm.rotation.z) : Math.sin(arm.rotation.z)) / Math.sin(RATE) });
   });
   const flag = look.mesh(S.slab(0.3, 0.12, 0.015, 0.02), P.red, { on: ballAt, at: [0, -0.17, 0.29], cast: false });
   const lies = new THREE.Quaternion(), up = new THREE.Vector3(), POLE = new THREE.Vector3(0, 1, 0);
@@ -194,7 +196,7 @@ export function buildForward(env) {
     home: () => refuse(flight.goHome()),
     /** What the instruments are showing, for tools and tests. */
     read: () => ({ skin: heat.needles[0].spring.value, core: heat.needles[1].spring.value, fuel: fuel.needles[0].spring.value, hull: hull.needles[0].spring.value, bus: power.needles[0].spring.value,
-      speed: speed.needles[1].spring.value, asked: speed.needles[0].spring.value, seconds: shown.seconds, height: height.needles[1].spring.value, soon: height.needles[0].spring.value, over: shown.height, down: shown.down, rates: rates.map((n) => n.spring.value * 2 - 1), sky: up.set(0, 1, 0).applyQuaternion(ball.quaternion).toArray(),
+      speed: speed.needles[1].spring.value, asked: speed.needles[0].spring.value, seconds: shown.seconds, height: height.needles[1].spring.value, soon: height.needles[0].spring.value, over: shown.height, down: shown.down, rates: rates.map((n) => n.stands()), sky: up.set(0, 1, 0).applyQuaternion(ball.quaternion).toArray(),
       lamps: Object.fromEntries(Object.values(lights).map((l) => [l.name, l.level])), scoop: scoop.level, locks: locks.map((l) => l.level), refused: flash.map((f) => f > 0), crossing: { state: crossing.state, lamp: switches[0].lamp.level, refused: refused > 0 },
       lit: heat.face.uniforms.uFlat.value, lever: lever.state, homeBug: homeBug.spring.value }),
     update(dt, s) {

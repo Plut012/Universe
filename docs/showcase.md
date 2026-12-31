@@ -58,6 +58,13 @@ The real game in its harbour, with five stars to bring into the ring, one after 
 - **Notice:** which habit do you stop thinking about? Does she still feel heavy? With Tab, can you tell at a glance whose the mouse is?
 - **Tune:** the four lines that begin "Following the mark".
 
+## Her weight (`#weight`)
+The real game, clear of Saturn, with a switch for each of the four things that make her feel heavy: the cabin feels the turn, a turn builds, the seat tells the truth, coming round is work. Off, each is as it was before there was any of it.
+- **Do:** press Sound, then "The turn": the same quarter turn under power every time, flown by the ship. "The run" is from rest to all she has, then shut, then the brakes. Take one of the four away and press it again. Or hold the mouse and fly it yourself.
+- **Notice:** with your eyes half shut, do you know that something heavy started, carried, and had to be stopped? Is she heavy, or only slow? On the run, does the seat letting go read as arriving, or as the engine failing? Are any of the thumps too many?
+- **Tune:** "Weight in a turn", "How big a change of turning fires the jets", "A turn heard and felt", "Pressed in the seat", "How much her side jets are felt and heard".
+- **Honesty:** what pushes her is what the flight says pushes her. How loud it is, and how far a head moves, are invented.
+
 ## Flying (`#fly`)
 The real game, coming out of a jump at Sirius, Barnard's Star, Alpha Centauri, UV Ceti or the Sun, with room in the tank. Nothing in it is saved. Press "Hold the mouse" to fly with it; Esc lets go. T raises the tablet. **Notice:** does the half minute of falling feel long enough to choose in, and does it frighten you? Keep the nose a ring's width off the star's edge: does she swing round it like something heavy? Then nearer, or slower: do you know when you are too low? Go in too deep once, on purpose.
 

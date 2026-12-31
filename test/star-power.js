@@ -164,22 +164,23 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
       if (calm) stage.calm = { matches: true };
       try {
         run(2);
-        let sum = 0, most = 0, slow = 0, n = 0, was = null;
+        let sum = 0, most = 0, slow = 0, nod = 0, n = 0, was = null;
         for (let i = 0; i < 60 * 8; i++) {
           stage.step(1 / 60, false);
           const v = c.view(stage), tilt = Math.hypot(v.pitch + 0.058, v.yaw, v.roll) * 57.3;
           sum += tilt ** 2; most = Math.max(most, tilt); n++;
-          if (was !== null) slow += Math.abs(tilt - was); was = tilt;
+          const pitch = (v.pitch + 0.058) * 57.3;
+          if (was !== null) slow += Math.abs(pitch - was); was = pitch; nod += pitch ** 2;
         }
-        return { rms: Math.sqrt(sum / n), most, pace: slow / n / (Math.sqrt(sum / n) || 1) };
+        return { rms: Math.sqrt(sum / n), most, pace: slow / n / (Math.sqrt(nod / n) || 1) };
       } finally { stage.calm = keep; }
     };
     const depths = [-0.5, 0.2, 0.5, 0.8, 1], got = depths.map((d) => swing(d));
     ok(got[0].rms < 0.02, `above the gas she should be all but still: ${f(got[0].rms, 3)}°`);
     ok(rising(got.map((g) => g.rms)), `the swing of the view should grow with depth: ${got.map((g, i) => `${depths[i]}: ${f(g.rms, 3)}°`).join(', ')}`);
     ok(got.at(-1).rms > 0.25 && got.at(-1).most < 1.6, `at the depth that kills it should be plain, and still under 1.6°: ${f(got.at(-1).rms)}° on average, ${f(got.at(-1).most)}° at most`);
-    // Weight: most of the swing is slow. A buzz alone would change by more than its own size from one frame to the next.
-    ok(got.at(-1).pace < 0.25, `it should heave, not buzz: it changes by ${f(got.at(-1).pace)} of itself a frame`);
+    // Weight: most of the swing is slow. A buzz alone would change by more than its own size from one frame to the next. Judged on the nod of the nose.
+    ok(got.at(-1).pace < 0.3, `it should heave, not buzz: it changes by ${f(got.at(-1).pace)} of itself a frame`);
     const calm = swing(1, true);
     ok(calm.rms < 0.25 * got.at(-1).rms, `with reduced motion: ${f(calm.rms, 3)}° against ${f(got.at(-1).rms, 3)}°`);
     stage.leave();
@@ -197,6 +198,12 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
     ok(easy.low > 0.99, `at ease nothing should flicker: ${f(easy.low)} with strain ${f(easy.stress)}`);
     ok(hard.low < 0.4 && hard.share > 0.03 && hard.share < 0.6, `strained to ${f(hard.stress)}, lamps should drop out now and then: lowest ${f(hard.low)}, ${f(100 * hard.share, 0)}% of the time`);
     ok(gentle.low > 0.85, `with reduced motion they only dim a little: ${f(gentle.low)}`);
+
+    // Fuel coming in has its own small light on the dash, under FUEL: dark above the gas, lit in it.
+    const taking = seated('barnards-star', { depth: 0.5, mend: true }); run(1.5);
+    const lit = taking.forward.read().scoop;
+    taking.hold.depth = -0.5; run(2);
+    ok(lit > 0.3 && taking.forward.read().scoop < 0.05, `the light under FUEL should be on while fuel comes in and off above the gas: ${f(lit)}, then ${f(taking.forward.read().scoop)}`);
 
     const c = seated('barnards-star', { depth: -0.6, mend: false });
     let h = c.state().harm;
@@ -220,7 +227,9 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
     ok(h.dome === 1 && !h.cable && h.crack === 0 && h.soot === 0 && h.smoke < 0.03, `mended at home, nothing should show: ${JSON.stringify(h)}`);
     const whole = glass();
     let split = 0;
-    for (let i = 0; i < whole.length; i += 4) if (cracked[i] + cracked[i + 1] + cracked[i + 2] - whole[i] - whole[i + 1] - whole[i + 2] > 300) split++;
+    // Counted in the middle pane only: the tablet's sheet, to the left of it, says different things to a hurt ship and a whole one.
+    const wide = stage.canvas.width;
+    for (let i = 0; i < whole.length; i += 4) { const x = (i / 4) % wide; if (x > wide * 0.36 && x < wide * 0.64 && cracked[i] + cracked[i + 1] + cracked[i + 2] > 600 && whole[i] + whole[i + 1] + whole[i + 2] < 240) split++; }
     ok(split > 250, `a cracked pane should have pale lines across it where a whole one is dark: ${split} points`);
     stage.leave();
     return `flicker: lowest ${f(hard.low)} at strain ${f(hard.stress)}, ${f(100 * hard.share, 0)}% of the time; loaded with harm 0.7: ${JSON.stringify(was)}; the crack is ${split} pale points`;
@@ -484,6 +493,9 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
     ok(crossing.crossing && Object.values(past).every((v) => v === 0), `crossing five radii from the Sun, nothing of a star should sound: ${JSON.stringify(past)}`);
     const near = await levels(world('mars', 1));
     ok(Object.values(near).every((v) => v === 0), `over Mars, nothing of a star should sound: ${JSON.stringify(near)}`);
+    // Deep in a world's air there is some thunder under the wind, and far less of it than a star has at the same depth.
+    const windy = await levels(world('jupiter', 0.8)), fiery = await levels(beside('barnards-star', { depth: 0.8, mend: true }).flight);
+    ok(windy.roar > 0.1 && windy.rumble > 0 && windy.rumble < 0.4 * fiery.rumble && windy.weight < 0.4 * fiery.weight, `Jupiter’s air against Barnard’s Star, both at 0.8: rumble ${f(windy.rumble)} against ${f(fiery.rumble)}, roar ${f(windy.roar)} against ${f(fiery.roar)}`);
     const falling = beside('sirius', { depth: -0.15, mend: true }), fall = await levels(falling.flight);
     ok(fall.rumble > 0.05, `and falling to a star, its rumble is there: ${f(fall.rumble)}`);
     lines.push(`Mars ${f(dB(mars.loud), 1)} dB, far out ${f(dB(quiet.loud), 1)} dB; star voices crossing past the Sun ${JSON.stringify(past)}`);
@@ -493,8 +505,9 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
   // --- Ten dives ----------------------------------------------------------------------------------------------
 
   await test('Ten dives to destruction and home again leave nothing behind and take no longer', () => {
-    const c = seated(null), { flight, ship } = c, real = (dt) => Object.getPrototypeOf(flight).step.call(flight, dt);
     const count = () => { const { geometries, textures } = stage.renderer.info.memory; return `${geometries} geometries, ${textures} textures, ${stage.renderer.info.programs.length} programs`; };
+    seated(null); run(0.3, true); stage.leave(); // what the stage itself keeps is made the first time anything is drawn
+    const before = count(), c = seated(null), { flight, ship } = c, real = (dt) => Object.getPrototypeOf(flight).step.call(flight, dt);
     const counts = [], times = [];
     for (let i = 0; i < 10; i++) {
       const id = ['sirius', 'barnards-star'][i % 2];
@@ -519,6 +532,7 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
     const early = (times[1] + times[2] + times[3]) / 3, late = (times[7] + times[8] + times[9]) / 3;
     ok(late < early * 1.35 + 0.3, `a frame of a dive took ${f(early)} ms early on and ${f(late)} ms by the end`);
     const first = (stage.leave(), count());
+    ok(first === before, `leaving should free all of it, the cracked glass and the soot with the rest: ${before} before, ${first} after`);
     return `${counts[9]} in flight; a frame of a dive ${f(early)} ms early, ${f(late)} ms late; afterwards ${first}`;
   });
   stage.leave();

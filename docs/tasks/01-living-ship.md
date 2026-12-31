@@ -33,7 +33,7 @@ ship.warnings   // { heat, power, fuel, hull }: 'ok' | 'watch' | 'bad'
 ship.on(event, fn)   // returns an unsubscribe. 'creak','sag','charged','scorched','warning', and since 07: 'full' (tank),
                      // 'hurt' { lost, hull, by: 'depth'|'heat'|'strain' } for every 4% of hull gone, 'destroyed' { why: 'heat'|'hull'|'surface' }. 'tripped' is gone.
                      // Since 09: 'scoop' { open }, and 'broke' { what: 'lamp'|'smoke'|'sparks'|'glass', by: 'heat'|'hull' } once each as `worn` passes
-                     // tuning.ship.lampBursts, smokeFrom, sparksFrom and glassCracks, always in that order (BREAKS in ship.js). Only refit() clears them.
+                     // tuning.ship.lampBursts, smokeFrom, sparksFrom and glassCracks, always in that order (BREAKS in ship.js). mend() takes them away as it mends her, in port; refit() clears them.
 ship.save() / Ship.load(data)
 
 // src/world/flight.js
@@ -55,7 +55,7 @@ flight.view          // for the renderer, plain numbers:
 //   companions: [same], speed: 0..1, flare: 0..1, phase, phaseT, from, to, seed,
 //   turning: [pitch, yaw, roll] rad/s, charge: 0..1, aim: unit vector to the target or null,   (this line added in 04)
 //   course: unit vector she is truly going, or null; depth, closing: as in skim; felt: [right, up, back] radii/s2, what presses on those aboard,   (this line added in 07)
-//   flow: 0..1, gas going into the scoop, 0 while it is shut }   (added in 09)
+//   flow: 0..1, gas going into the scoop, 0 while it is shut or she is crossing; air: 0..1 and over, how deep she is in the air of the world she is beside }   (added in 09)
 flight.on(event, fn) // 'arrived','departed','flareWarning','flare','clear','home' { towed, destroyed }
 ```
 Axes match `src/sky/coords.js`. Near-star distances are compressed for play; say how in a comment.

@@ -1,88 +1,97 @@
 # Vision
 
-Working name: space-console. Agreed for the first iteration on 2026-12-28; changed on 2026-12-30 after the first playtest.
+Working name: space-console. Agreed on 2026-12-30, replacing the first vision (in git history). Lines marked **(open)** are not settled.
 
-## The feeling
-You own a small ship with a mid-century analog cockpit, and you fly it among the real stars. Warm inside, enormous outside. The ship is alive: everything on the console reacts to what is really happening to it. Simple to understand, never confusing, and it never explains itself: nothing in the cockpit is there to teach you.
+## The game
+A complete space exploration sim in our real universe. That is the core requirement: **every star, planet and moon in the game exists.** You own a ship. You fly it to real stars, find out what is there, get paid for it, and buy your way into better ships that take you farther.
 
-**Core moment:** you come out of a jump and a real star fills the window. You dive close, the needles climb, the lamps dim, the hull creaks, and you choose when to pull away.
+**The feeling:** warm inside, enormous outside, and the ship is yours.
 
-## One perfect run
-You are home, at the Sun. A note on your tablet wants a photograph from Sirius, and pays for a drive coil. You raise the tablet and the stars hang over it in faint light. Sirius is lit, so you can go. You choose it, let the tablet fall, and bring the ship round until the star sits in your window. You pull the lever; the drive charges, everything strains, and you're gone.
-
-Sirius slams into view, and you fall towards it for a long half minute while it grows. The scoop clunks open, burning gas pours in, and the fuel climbs. Closer is faster. The hull roars, something in the cabin shakes loose, a lamp bursts, and you know that nothing but you will stop this. You haul her nose up and climb out into the dark to cool. When the ship is steady you look right, to the camera, and open the shutter.
-
-There's room for one more star, but you turn for home: one long jump. The plate develops, sharp. It pays for the coil. You fit it, the cover comes off the empty slot, and the ring on the chart opens wider. New stars light up.
+**The test:** do you arrive somewhere new, see something on the glass, and turn towards it without being told to?
 
 ## The loop
-1. **Choose** a lit star on the chart.
-2. **Line up and jump.** Simple controls; the tension is the state your ship is in.
-3. **Skim** the star for fuel. Closer gives more, and more heat. Too close destroys you.
-4. **Drift, cool and photograph.** Heat fogs the plate, movement blurs it, a short exposure leaves it grainy.
-5. **Push on or go home.** Home is always one long jump away. Plates only count once you're back.
-6. **Develop, get paid, fit a part.** Better photographs pay more.
+1. **Choose** a system, for a reason: a job, a sign seen from afar, or a world nobody has seen up close.
+2. **Jump**, and arrive at speed with a star in the window.
+3. **Notice.** The ship chimes by itself and marks what she senses, where it truly lies: a direction and a rough class, not the answer. There is no scan screen.
+4. **Make a pass.** Pick one, cross to it, and fly by. The recorders run themselves while you are close: lower, slower and steadier records more, and gravity, heat and rough air push back. The flying is the survey.
+5. **Risk it or bank it.** Unsold findings are lost with the ship. Fuel, heat and hull say how much farther you can go.
+6. **Dock and sell** at Earth. Findings become credits, and some point to somewhere new.
+7. **Spend** on parts, or on another ship.
 
-If the ship is destroyed you wake at home with her whole, and every part still fitted. That trip's fuel, log and plates are gone.
+## Focus now
+- **Flight.** Heavy, with real momentum, and you do it yourself. The star dive stays as it is.
+- **Exploration.** Systems with several places worth reaching, and short crossings between them. **(open)**
+- **Immersion.** A simple UI that belongs to the ship.
+- **Progression.** Credits, parts and ships.
 
-## Finding your way
-- **The tablet** is a small, faint hologram you raise with a key. It holds the star chart, the current job, and a hint when you are new or stuck. Down, it is out of the way and out of mind.
-- On the chart you are at the centre, and farther out means farther away.
-- **If it's lit, you can go.** Amber: there and back. Red: you must skim to get home. Unlit: not yet.
-- Your range is a ring in the hologram. A better drive visibly widens it.
-- The real sky is the level ladder. In the HYG catalogue the Sun has 1 star within 5 light-years, 2 within 7, 6 within 9, 19 within 12 and 45 within 16 (Proxima counts as part of Alpha Centauri).
+**Not now, but never blocked:** mining, combat, walking round the ship, trade, landing, other people.
 
-## The cockpit: look left, forward and right
-What each side holds:
-- **Forward is flying.** Mostly window: about three quarters of the screen's height. Below it a low, slim dash with the lever and the few gauges you need to stay alive.
-- **Left is the ship.** Its systems, the slots for parts, and a window onto the fins and the star you're skimming.
-- **Right is the trip and your life aboard.** The camera, the undeveloped plates, the logbook, your best photographs and souvenirs.
-- **Forward tells you something is wrong; the sides tell you why.** You never have to look away to survive.
-- **No teaching text in the cockpit.** At most a short engraved name, as on a real instrument.
+## The world
+- **No invented entities.** If no catalogue lists it, it is not in the game. A star with no known planets has none here.
+- **What nobody knows about a real thing may be imagined,** such as the face of a planet never seen. It fits what is measured, comes from a fixed seed so it is the same every time, and is marked.
+- Every fact is *measured*, *estimated* or *imagined*, and the survey page says which. How that is kept true: `docs/worlds.md`.
+- Known facts are not hidden. Discovery is being the first to see a real place up close.
+- Astronomers' doubts are part of the world: a disputed planet is listed as a claim, and you may fly there and find nothing.
+- Earth is the only port, because no other exists. The long jump home stays.
+- No leg between two places should take more than about a minute of waiting. **(open)**
 
-## Flying
-- Full screen, with the mouse held by the game. One click to step aboard; Esc lets go and pauses.
-- **The mouse is a joystick.** Pull down and the nose comes up. Q and E tilt the ship. The wheel is the throttle, and holding the right button looks around. Keys work the switches, and you see them move.
-- She has real momentum. No autopilot, no invisible wall, nothing that slows her to keep her safe.
-- **The star is deadly and shows it** in sound, rattle, light and damage before it kills.
-- Fuel is seen, heard and felt coming in.
+## The UI: three layers, and nothing else
+- **The glass** is the world. It marks only what you have chosen and what you have just noticed.
+- **The dash** is the ship: the few gauges that keep you alive.
+- **The tablet** is everything else: chart, findings, jobs, port. One device, one page at a time.
 
-## Progress is the ship
-- Every upgrade is a physical part you can see and feel. Drive coil: longer jumps, a deeper kick. Cooling fins: skim closer for longer. Gyro: a steadier ship and sharper photographs. Camera filters: new things become visible.
-- Empty slots wear covers shaped like the missing part.
-- Several ships with different characters come later: a fancy mid-century one and a military one. The first iteration builds one, with Star Sight's seat and Long Wave's panel style.
+Looking aside: **left is engineering** (where the power goes, and what she is made of) and **right is survey** (what she has found, and would lose). Each is a wide window over one working station. Whatever is in the cabin is real or it is not there; no part of it waits for a feature.
 
-## True, and bent
-- **True:** star positions, distances, brightness and colour, and any companions, eclipses or flares we show.
-- **Bent:** faster-than-light jumps, compressed distances, skimming for fuel, and going home in one jump.
-- Never show invented detail as if it were real.
+A new feature may add one page to the tablet and one instrument to the cabin. If it needs more, simplify it. No teaching text in the cockpit; hints live on the tablet.
 
-## The test
-Does it make you feel you are flying your own ship among real stars?
+## Progression
+- **Credits** come from findings. New, distant, dangerous and carefully done pays more; repeating yourself pays little.
+- **Parts** fit slots and are seen, heard and felt in the cabin. A part should let you do something new, not only raise a number.
+- **Ships** differ in character: handling, window, slots, sound and cabin. A dearer ship is better at something and worse at something else.
+- Money never buys away the danger of a star.
+- Destroyed, you keep your ship, parts and credits, and lose what you had not sold.
+
+## Built to extend
+A small core, with each activity plugged into it.
+
+| Core piece | Knows about |
+|---|---|
+| **World** | systems, and the things in them: stars, planets, moons. Each is plain data with a place, a size and where its facts came from |
+| **Ship** | a hull and its parts, both as data; heat, power, fuel, hull |
+| **Flight** | moving a ship among things |
+| **Ledger** | credits, findings, ships owned; the only place money changes |
+| **Events** | how the pieces tell each other what happened |
+
+**The rule:** an activity may use the core, but the core never knows an activity exists. Exploration is the first activity and follows the same rule.
+
+**The check:** take the exploration folder out, and the game still starts and flies. A test proves it.
+
+How later ideas would fit:
+- **Mining:** a new kind of thing, a part, and findings with weight.
+- **Combat:** things that have a hull and a pilot.
+- **Walking about:** another way to be aboard the same ship. The simulation does not change.
+
+**Restraint:** no plugin framework and no code for features we are not building. Only the seams above, each used by something real today.
+
+## What stays, and what must change
+**Stays:** the flight model, the living ship simulation, the star dive, the cabin and its controls, the real sky, no build step, simulation separate from graphics.
+
+**Must change**
+- **Only stars exist.** A system is a star and its companions, and all lengths are in that star's radii. Planets and moons need to be things too.
+- **The Sun is built in as home.** Repair, refuelling and the long jump home sit inside `flight.js`. These become what Earth does.
+- **There is one ship.** Its numbers are global in `tuning.json`, and parts can only multiply them. Ships become data.
+- **One speed does not fit a system.** At today's top speed and true distances, Earth is about two and a half minutes from the Sun, which is good, but Saturn is about 23 and Neptune over 70. Yet the same speed would cross Earth's whole width in about a hundredth of a second. She needs gears the pilot chooses: a fast one between places and a slow one near them. Chosen, never forced, or it becomes the invisible wall of the first playtest. Squeezing the outer distances is the fallback. **(open)**
+
+## Order of work
+Each step ends with the owner flying it.
+1. **A system worth flying round: our own.** First only one planet, Saturn, and one pass, flown ten times. If that is dull, stop and rethink. Then the other planets, the gears finished, and Earth as a port. The solar system comes first because everything in it is measured. *Works when you fly the tenth pass because you want to.*
+2. **Something to find.** Three nearby systems with confirmed planets; notice, make a pass, sell. A short job board on the tablet gives each trip a reason. *Works when you go to a second system out of curiosity.*
+3. **Something to buy.** Parts that change what you can do, and a second ship. *Works when you save up for a ship and miss the old one.*
+4. **Many systems.** Every system within reach, holding exactly what is known to be there. What keeps them different is real: flare stars, close pairs, white dwarfs, planets skimming their star. *Works when the 20th system can still surprise.*
+
+Step 1 carries the most risk: if flying between planets is dull, nothing after it matters.
 
 ## What it isn't
-- A game about operating instruments. They tell you how the ship is doing; they are not puzzles.
-- A game where known facts are hidden from you to create progress.
-- Combat, or a punishing survival game.
-- A product. It's a passion project.
-
-## Technical shape
-- **three.js in the browser**, plain modules, no build step. The showcase proved it.
-- **Data packed ahead of time and served with the page.** Nothing breaks when an archive is down.
-- **One ship simulation drives every needle, lamp, sound and shake.** Heat, power, fuel and hull affect each other. Nothing in the cabin fakes its own state.
-
-## Critical parts
-1. **The living ship:** the simulation and how the cabin shows it. Dies if gauges feel like decoration. **First, together with flight.**
-2. **Flight:** line up, jump, skim, pull away. Dies if the dive isn't thrilling the tenth time.
-3. **The seat:** looking left, forward and right. Dies if turning your head is a chore.
-4. **The tablet and its chart:** where can I go, and why. Dies if a new player hesitates over what to do.
-5. **The photograph:** what you bring home. Dies if a good plate feels like luck.
-6. **Parts and home:** the reward. Dies if an upgrade is only a number.
-
-## What is on a plate
-Nearly every star is a point of light even to large telescopes, so a detailed close-up would be invented. Two kinds of plate instead:
-- **The sky from there:** the true sky seen from that star, constellations bent, our Sun just another star. You can only take it by going.
-- **Portraits:** nebulae and galaxies from real survey images, with filters revealing more. These are for the wall.
-
-## Open questions
-- How do stars stay different by the tenth trip?
-- The real name.
+- A game about operating instruments.
+- A game with made-up planets, stations, wrecks or aliens.
+- A survival game that punishes, or a list of chores.

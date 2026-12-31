@@ -4,8 +4,10 @@
 //   hum      the power bus: it sinks in pitch as the bus sags, and is there whenever she is alive
 //   drive    a rising strain while the drive charges, dragged flat by a weak bus
 //   engine   the throttle
+//   crossing the crossing drive: a wind that climbs with her speed; and the recorders' small clicks, one a frame
 //
-// A star is heard in layers, each coming in deeper than the last, so that how deep she is can be told with eyes shut:
+// A star is heard in layers, and so is the air of a world that has any, without the star's own rumble under it. Each layer comes in
+// deeper than the last so that how deep she is can be told with eyes shut:
 //   rumble   first, from far above the gas: low enough to feel. Deeper and heavier at a small dense ember.
 //   scoop    from the first gas worth taking: a rush that rises in pitch and weight with what is coming in,
 //            between the clunk of the scoop opening and the heavier one that says full
@@ -21,6 +23,12 @@ import { lookFor } from './space/star-look.js';
 import { tuning } from './tuning.js';
 
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
+
+/** A world's air, to the ear: neither ember nor blaze, and it does not flare. */
+const WIND = { fierce: 0.6, flares: false };
+
+/** How hard the crossing drive is running, 0 to 1. */
+const over0 = (flight) => (flight.crossing ? flight.speed : 0);
 
 export class ShipSound {
   /** @param sound from src/sound.js; @param parts the cabin's controls, for the noise they make when they move */
@@ -38,6 +46,7 @@ export class ShipSound {
     this.groan = sound.voice({ kind: 'sawtooth', pitch: 41, parts: [1, 1.034], tremble: [0.7, 30], filter: ['lowpass', 120, 1.2] });
     this.howl = sound.voice({ kind: 'sawtooth', pitch: 96, parts: [1, 1.493, 2.03], tremble: [9.5, 28], filter: ['lowpass', 760, 0.8] });
     this.rush = sound.voice({ kind: 'hiss', filter: ['lowpass', 150, 0.9] });
+    this.frames = 0;
     this.hush = 0; // 1 just after a jump: everything drops away, then comes back
     this.wait = { gong: 0, tick: 0, crackle: 0, rattle: 0, spit: 0 };
     this.deepest = 0; this.arced = 0; this.split = ship.readings.worn;
@@ -83,6 +92,9 @@ export class ShipSound {
         hit({ pitch: 62 + 40 * fierce, fall: 0.8, decay: 2.4, loud: 0.07 + 0.1 * fierce, kind: 'triangle', parts: [1, 1.5, 2.01], after: 0.05 });
         this.hush = 1;
       }),
+      flight.on('crossing', ({ on }) => { if (on) { hit({ pitch: 62, fall: 1.7, decay: 0.9, loud: 0.3, noise: 0.2, cut: 240 }); return; } hit({ pitch: 58, fall: 0.45, decay: 1.1, loud: 0.5, noise: 0.3, cut: 200 }); this.hush = Math.max(this.hush, 0.7); }),
+      flight.on('ringPlane', ({ thick }) => { for (let i = 0; i < Math.min(26, thick * 40); i++) hit({ pitch: 500 + Math.random() * 1500, fall: 0.7, decay: 0.02 + Math.random() * 0.05, loud: 0.05 + 0.16 * Math.random(), noise: 0.8, cut: 2600, after: Math.random() * 0.4 }); }),
+      flight.on('passed', ({ share }) => { hit({ pitch: 262, decay: 1.2, loud: 0.06 + 0.06 * share, parts: [1, 1.5] }); if (share > 0.25) hit({ pitch: 393, decay: 1.6, loud: 0.1, parts: [1, 2], after: 0.16 }); if (share > 0.5) hit({ pitch: 524, decay: 2.4, loud: 0.12, parts: [1, 1.5, 2], after: 0.34 }); }),
       flight.on('flare', () => hit({ pitch: 44, fall: 0.6, decay: 2.2, loud: 0.45, noise: 0.6, cut: 210 })),
       flight.on('home', () => hit({ pitch: 196, decay: 2.6, loud: 0.12, parts: [1, 1.5, 2, 3.01], after: 1.2 })),
     ];
@@ -97,9 +109,10 @@ export class ShipSound {
 
   #positions() {
     const p = this.parts, at = {};
-    for (const k of ['charge', 'cooling', 'stabiliser', 'lever', 'sound']) if (p[k]) at[k] = p[k].state;
+    for (const k of ['charge', 'crossing', 'cooling', 'stabiliser', 'lever', 'sound']) if (p[k]) at[k] = p[k].state;
     if (p.tablet) at.tablet = p.tablet.tablet.up ? 1 : 0;
     at.target = this.flight.target?.id ?? '';
+    at.feed = this.ship.controls.feed;
     return at;
   }
 
@@ -122,7 +135,7 @@ export class ShipSound {
     const now = this.#positions();
     for (const k of Object.keys(now)) {
       if (now[k] === this.was[k]) continue;
-      if (k === 'lever') this.sound.hit({ pitch: 92, fall: 0.5, decay: 0.24, loud: 0.42, noise: 0.35, cut: 420 });
+      if (k === 'lever' || k === 'feed') this.sound.hit({ pitch: 92, fall: 0.5, decay: 0.24, loud: 0.42, noise: 0.35, cut: 420 });
       else if (k !== 'target' || now[k]) this.#relay();
     }
     this.was = now;
@@ -130,17 +143,19 @@ export class ShipSound {
     this.hum.set((0.07 + 0.04 * r.load) * (0.35 + 0.65 * bus) * open, { pitch: 52 * sag });
     this.under.set(0.04 * open, { pitch: 38 * sag });
     const charging = c.charge ? 1 : 0;
-    this.drive.set(clamp(r.charge * 1.4) * (0.035 + 0.05 * charging) * open, { pitch: (78 + 118 * r.charge ** 1.3) * sag, cut: 260 + 420 * r.charge });
+    this.drive.set(Math.max(clamp(r.charge * 1.4) * (0.035 + 0.05 * charging), over0(flight) * 0.05) * open, { pitch: (78 + 118 * Math.max(r.charge ** 1.3, 0.9 * over0(flight))) * sag, cut: 260 + 420 * r.charge });
     const push = Math.max(ship.throttle, ship.brake);
     this.engine.set(push * 0.34 * open, { cut: 70 + 190 * push });
 
     // The star. `near` is its presence before there is any gas: nothing a few radii out, and all of it at the surface.
-    const cruising = flight.phase === 'cruise', skim = flight.skim, depth = cruising ? clamp(skim.depth, 0, 1.3) : 0, deep = clamp(depth);
-    const star = this.#star(), near = cruising && Number.isFinite(skim.height) ? clamp(1 - skim.height / 9) ** 2 : 0, pace = 0.45 + 0.55 * view.speed;
-    const ember = 1 - star.fierce, out = open * 0.7; // all of the star together, set so that the limiter is only reached at the very bottom
-    this.rumble.set((2.2 * near ** 1.3 + 1.1 * deep ** 1.4) * (0.8 + 0.5 * ember) * out, { cut: 46 + 22 * star.fierce + 14 * deep });
-    this.weight.set((0.07 * near ** 1.6 + 0.12 * deep ** 1.6) * (0.75 + 0.5 * ember) * out, { pitch: (36 + 12 * star.fierce + 7 * deep) * (1 + 0.03 * r.stress) });
-    this.roar.set(0.95 * deep ** 2 * (1 + 0.5 * clamp(depth - 1, 0, 0.3) / 0.3) * pace * (0.75 + 0.4 * star.fierce) * out, { cut: 140 + (170 + 190 * star.fierce) * deep });
+    // Beside a world it is the world's air and not the star: a wind, with no rumble of a star under it. Crossing, or where there is no air, nothing.
+    const cruising = flight.phase === 'cruise' && !flight.crossing, skim = flight.skim, world = cruising && !!flight.beside;
+    const depth = !cruising ? 0 : world ? clamp(flight.air ?? 0, 0, 1.3) : clamp(skim.depth, 0, 1.3), deep = clamp(depth);
+    const star = world ? WIND : this.#star(), near = cruising && !world && Number.isFinite(skim.height) ? clamp(1 - skim.height / 9) ** 2 : 0, pace = 0.45 + 0.55 * view.speed;
+    const ember = 1 - star.fierce, out = open * 0.7, low = world ? 0.3 : 1; // all of it together, set so that the limiter is only reached at the very bottom
+    this.rumble.set((2.2 * near ** 1.3 + 1.1 * deep ** 1.4) * (0.8 + 0.5 * ember) * low * out, { cut: 46 + 22 * star.fierce + 14 * deep });
+    this.weight.set((0.07 * near ** 1.6 + 0.12 * deep ** 1.6) * (0.75 + 0.5 * ember) * low * out, { pitch: (36 + 12 * star.fierce + 7 * deep) * (1 + 0.03 * r.stress) });
+    this.roar.set(0.95 * deep ** 2 * (1 + 0.5 * clamp(depth - 1, 0, 0.3) / 0.3) * pace * (0.75 + 0.4 * star.fierce) * out, { cut: 140 + (170 + 190 * star.fierce) * deep + (world ? 50 : 0) });
     // The scoop: what is coming in. Shut, there is nothing of it at all.
     const flow = r.scoop && cruising ? clamp(r.fuelFlow) : 0;
     this.gas.set(Math.sqrt(flow) * 1.9 * out, { cut: 210 + 480 * flow });
@@ -148,7 +163,13 @@ export class ShipSound {
     this.groan.set(clamp((r.stress - 0.3) * 1.6) * 0.12 * out, { pitch: 38 + 9 * r.stress });
     this.howl.set(clamp((depth - 0.72) / 0.33) ** 2 * 0.24 * out, { pitch: 92 + 70 * clamp((depth - 0.72) / 0.5), cut: 380 + 280 * clamp((depth - 0.72) / 0.4) });
     const go = jumping ? Math.sin(Math.PI * clamp(flight.phaseT * 1.02)) ** 0.5 : 0;
-    this.rush.set(go * 0.7, { cut: 110 + 460 * go });
+    const over = flight.crossing ? 0.25 + 0.75 * flight.speed : 0;
+    this.rush.set(Math.max(go * 0.7, over * 0.42 * open), { cut: 110 + 460 * Math.max(go, over ** 1.5) });
+
+    // The recorders: one dry click for each new frame.
+    const have = flight.pass?.frames.length ?? 0;
+    if (have > this.frames) this.sound.hit({ pitch: 880, fall: 0.75, decay: 0.03, loud: 0.09, noise: 0.5, cut: 2400 });
+    this.frames = have;
 
     // Climbing out of the gas is climbing into quiet: the deeper she has been, the deeper the hush.
     if (depth > 0) this.deepest = Math.max(this.deepest, deep);

@@ -35,7 +35,7 @@ export function buildSigns({ look, P, stage }, gaze, looking) {
   const parts = {};
   for (const [key, side, s, name] of [['signLeft', 'left', -1, 'Look left at the ship, or back'], ['signRight', 'right', 1, 'Look right at the trip and the log, or back']]) {
     // On the brass collar of the rib that stands in front of each corner post.
-    const at = (s * BAY) / 2, post = look.group({ at: [s * 6.62, -0.9, -11.05], turn: [0, -at, 0] });
+    const at = (s * BAY) / 2, post = look.group({ at: [s * 6.88, -0.9, -11.05], turn: [0, -at, 0] });
     look.mesh(S.turned([[0.07, 0], [0.07, 0.2], [0, 0.24]], 14), P.brass, { on: post, at: [0, 0, -0.2], cast: false });
     const arm = look.group({ on: post });
     // An arrowhead, tip towards the side it turns you to. Swung round, it points the other way.

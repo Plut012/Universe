@@ -1,0 +1,42 @@
+{
+ "system": "Gl 71",
+ "reviewed": "2026-12-30",
+ "rulings": {
+  "tau Ceti e": {
+   "verdict": "disputed",
+   "why": "ESPRESSO data around tau Ceti yielded no planet detections, leaving this earlier signal unconfirmed.",
+   "paper": {
+    "title": "A comprehensive study on radial velocity signals using ESPRESSO: Pushing precision to the 10 cm/s level",
+    "year": 2025,
+    "arxiv": "2507.07514"
+   }
+  },
+  "tau Cet f": {
+   "verdict": "disputed",
+   "why": "ESPRESSO data around tau Ceti yielded no planet detections, leaving this earlier signal unconfirmed.",
+   "paper": {
+    "title": "A comprehensive study on radial velocity signals using ESPRESSO: Pushing precision to the 10 cm/s level",
+    "year": 2025,
+    "arxiv": "2507.07514"
+   }
+  },
+  "tau Cet g": {
+   "verdict": "disputed",
+   "why": "ESPRESSO sees a 20-day signal, but it is not significant once activity is modelled and may be a rotation harmonic.",
+   "paper": {
+    "title": "A comprehensive study on radial velocity signals using ESPRESSO: Pushing precision to the 10 cm/s level",
+    "year": 2025,
+    "arxiv": "2507.07514"
+   }
+  },
+  "tau Cet h": {
+   "verdict": "disputed",
+   "why": "Not detected by ESPRESSO, despite stated sensitivity to 1.7 Earth masses at periods up to 100 days.",
+   "paper": {
+    "title": "A comprehensive study on radial velocity signals using ESPRESSO: Pushing precision to the 10 cm/s level",
+    "year": 2025,
+    "arxiv": "2507.07514"
+   }
+  }
+ }
+}

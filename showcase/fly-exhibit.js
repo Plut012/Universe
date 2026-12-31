@@ -11,7 +11,7 @@ export function flyExhibit(stage, options = {}) {
   chosen = options.star ?? chosen;
   const cabin = game(stage, { keep: false, seed: 7, habits: { sound: false } }), { flight, ship } = cabin, system = flight.systems.get(chosen);
   const way = [Math.sin(1), 0, -Math.cos(1)];
-  Object.assign(flight, { system, bodies: placeBodies(system, flight.dice), at: times(way, -(options.distance ?? tuning.flight.arriveDistance)), velocity: times(way, tuning.flight.arriveSpeed), heading: [0, Math.sin(-0.5), 0, Math.cos(-0.5)], turning: [0, 0, 0] });
+  Object.assign(flight, { system, beside: null, pass: null, port: false, bodies: placeBodies(system, flight.dice), at: times(way, -(options.distance ?? tuning.flight.arriveDistance)), velocity: times(way, tuning.flight.arriveSpeed), heading: [0, Math.sin(-0.5), 0, Math.cos(-0.5)], turning: [0, 0, 0] });
   ship.state.fuel = 0.3;
   ship.controls.stabiliser = stabiliser;
   ship.step(1 / 120);
@@ -25,7 +25,7 @@ export function flyExhibit(stage, options = {}) {
   document.addEventListener('pointerlockchange', held);
   bar.append(...STARS.map((id) => button(flight.systems.get(id).name, id === chosen, again(() => { chosen = id; }))), button('Stabiliser on', stabiliser, again(() => { stabiliser = !stabiliser; })),
     button('Hold the mouse', false, () => { stage.canvas.requestPointerLock()?.catch?.(() => {}); }),
-    Object.assign(document.createElement('p'), { textContent: 'Mouse, or a drag on the glass: the stick, down for nose up. W S throttle, S held brakes, Q E tilt, T the tablet. Esc lets go.' }));
+    Object.assign(document.createElement('p'), { textContent: 'Mouse, or a drag on the glass: the stick, down for nose up. W S throttle, S held brakes, A D tilt, T the tablet. Esc lets go.' }));
   (document.getElementById('strip') ?? document.body.firstElementChild).after(bar);
   const { dispose } = cabin;
   cabin.dispose = () => { document.removeEventListener('pointerlockchange', held); if (stage.held) document.exitPointerLock(); stage.held = false; bar.remove(); dispose(); };

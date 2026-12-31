@@ -19,6 +19,8 @@ import { cabinTests } from './cabin.js';
 import { flyingTests } from './flying.js';
 import { handsAndTablet } from './hands-and-tablet.js';
 import { starPower } from './star-power.js';
+import { saturnTests } from './saturn.js';
+import { planetTests } from './planets.js';
 
 const results = [];
 const rad = (d) => (d * Math.PI) / 180;
@@ -296,6 +298,8 @@ const GROUPS = {
   cabinTests: () => cabinTests({ test, ok, near, stars, stage, run }),
   flyingTests: () => flyingTests({ test, ok, near, stars, stage, run }),
   handsAndTablet: () => handsAndTablet({ test, ok, near, stars, stage, run }),
+  saturnTests: () => saturnTests({ test, ok, near, stars, stage, run }),
+  planetTests: () => planetTests({ test, ok, near, stars, stage, run }),
   starPower: () => starPower({ test, ok, near, stars, stage, run }),
 };
 skipping = false;

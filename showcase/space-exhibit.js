@@ -33,12 +33,13 @@ export function spaceBench(stage) {
   const at = { distance: 8, around: 0, u: [0, 0, 1], v: [1, 0, 0], yaw: 0, pitch: 0, moving: true };
   let playing = null; // a recorded dive: { views, t }
   let flareAt = null; // seconds since a flare was asked for
+  const around = flight.worlds; // the Sun's planets
   let jumping = false;
   const aim = new THREE.Quaternion(), now = new THREE.Quaternion(0, 0, 0, 1), m = new THREE.Matrix4();
 
   function go(id, distance = at.distance) {
     const system = flight.systems.get(id);
-    Object.assign(flight, { system, bodies: placeBodies(system, flight.dice), phase: 'cruise', trip: null, target: null, flare: 0, visit: flight.visit + 1 });
+    Object.assign(flight, { system, worlds: id === 'sun' ? around : [], bodies: placeBodies(system, flight.dice), phase: 'cruise', trip: null, target: null, flare: 0, visit: flight.visit + 1 });
     Object.assign(at, { distance, yaw: 0, pitch: 0, arrived: null });
     playing = flareAt = null;
     jumping = false;
@@ -57,7 +58,7 @@ export function spaceBench(stage) {
     const h = at.distance - 1;
     if (at.moving && !stage.calm.matches) at.around += (Math.min(0.7, (h + 0.1) * 0.3) * dt) / at.distance;
     const up = plus(times(at.u, Math.cos(at.around)), at.v, Math.sin(at.around)), along = plus(times(at.u, -Math.sin(at.around)), at.v, Math.cos(at.around));
-    flight.at = times(up, at.distance);
+    Object.assign(flight, { beside: null, pass: null, port: false, at: times(up, at.distance) }); // the star is what this bench is for, at the Sun as well
     // Far off you look at the star. Close in you look along it, with the horizon low in the window.
     const dip = Math.acos(1 / at.distance), near = 1 - Math.min(1, Math.max(0, (at.distance - 2.2) / 4)) ** 0.6;
     const down = (90 * DEG) * (1 - near) + (dip - 9 * DEG) * near;
@@ -102,7 +103,7 @@ export function spaceBench(stage) {
     if (jumping) return;
     const trial = new Flight({ ship: new Ship({ seed: 9 }), stars: stage.stars, seed: 9 }), system = flight.system;
     const way = unit(times(flight.at, -1));
-    Object.assign(trial, { system, bodies: flight.bodies, at: times(way, -tuning.flight.arriveDistance), velocity: times(way, tuning.flight.arriveSpeed), heading: [...flight.heading], visit: flight.visit });
+    Object.assign(trial, { system, beside: null, pass: null, port: false, worlds: flight.worlds, bodies: flight.bodies, at: times(way, -tuning.flight.arriveDistance), velocity: times(way, tuning.flight.arriveSpeed), heading: [...flight.heading], visit: flight.visit });
     trial.ship.state.fuel = 0.3; // as after a long jump, so there is something to dive for
     trial.ship.step(1e-3);
     const views = [];

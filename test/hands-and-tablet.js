@@ -6,6 +6,7 @@ import { Guide } from '../src/guide.js';
 import { Ship } from '../src/ship/ship.js';
 import { Sound } from '../src/sound.js';
 import { Flight } from '../src/world/flight.js';
+import { swing } from '../src/world/near-star.js';
 import { tuning } from '../src/tuning.js';
 import { arrive, dive, GOOD, GREEDY, obey, pass } from './pilots.js';
 
@@ -29,9 +30,9 @@ export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
   const arrows = (x, y, down) => { if (x) key(x > 0 ? 'ArrowRight' : 'ArrowLeft', down); if (y) key(y > 0 ? 'ArrowDown' : 'ArrowUp', down); }; // y: the way the nose is to go
   const drags = (kind) => { const to = (x, y) => { const p = glass(); return { x: p.x + x * 170, y: p.y + y * 170 }; }; return { on: (x, y) => { pointer('pointerdown', glass(), kind); pointer('pointermove', to(x, y), kind); }, off: (x, y) => pointer('pointerup', to(x, y), kind) }; };
   const ways = { keys: { on: (x, y) => arrows(x, y, true), off: (x, y) => arrows(x, y, false) }, mouse: drags('mouse'), touch: drags('touch') };
-  /** The mouse the game holds: thrown over, and then simply left, to ease back by itself. */
+  /** The mouse the game holds: thrown over, and brought back to the middle. */
   const thrown_ = (x, y) => { for (let i = 0; i < 4; i++) stage.canvas.dispatchEvent(new PointerEvent('pointermove', { movementX: x / 4, movementY: y / 4, pointerId: 1, pointerType: 'mouse', bubbles: true })); }; // in steps, as a hand goes: one leap is cut short
-  ways.stick = { on: (x, y) => { stage.held = true; const k = tuning.flight.stickReach / Math.hypot(x, y); thrown_(x * k, y * k); }, off: (x, y) => { const h = stage.cockpit.pilot.hand, k = tuning.flight.stickReach; thrown_(-h.x * k, -h.y * k); stage.held = false; } };
+  ways.stick = { on: (x, y) => { stage.held = true; const k = stage.cockpit.pilot.reach / Math.hypot(x, y); thrown_(x * k, y * k); }, off: (x, y) => { const h = stage.cockpit.pilot.hand, k = stage.cockpit.pilot.reach; thrown_(-h.x * k, -h.y * k); stage.held = false; } };
 
   await test('Let go a fifth of a second late, from any side, by keys, mouse, finger or held stick, and her target still comes to rest in the ring', () => {
     const { flight } = seat(), ring = tuning.flight.alignedDegrees, lines = [];
@@ -342,6 +343,14 @@ export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
     const all = [...flight.systems.values()].filter((s) => s.id !== 'sun');
     for (const s of all) { for (const touch of [false, true]) ok(asked(touch, s.id).id === 'turn', 'should ask for a turn'); asked(false, s.id, { phase: 'jumping', trip: { from: flight.systems.get('sun'), to: s } }); }
     for (const touch of [false, true]) for (const raised of [false, true]) ok(asked(touch, null, {}, raised).id === 'pick', 'should ask for a star');
+    // And everything it says among the planets: at each of them, coming, passing, too low and leaving; and about the port.
+    for (const touch of [false, true]) for (const { id } of flight.worlds) {
+      const x = new Flight({ ship: new Ship({ seed: 2 }), stars, seed: 2 }), g = new Guide({ ship: x.ship, flight: x, touch }), w = x.worlds.find((k) => k.id === id), say = (want, more, took = false) => { Object.assign(x, more); g.took = took; const card = g.step(0); ok(card.id === want, `${id} should say '${want}': ${card.id}`); seen.set(card.title + card.text, card); };
+      const film = { id, frames: [], taking: 0, low: false, height: 9, depth: 0, closing: 0 }, here = { crossing: null, beside: w, pass: film, away: true, port: false, at: [0, 9, 0], velocity: [0, 0, 0] }, by = id === 'earth' ? 'berth' : 'slip';
+      say('cross', { crossing: 'on', beside: null, bound: w }); say(by, here); say(by, { ...here, pass: { ...film, height: 1 } }); say('leave', { ...here, pass: { ...film, height: 0.05, depth: 0.9, closing: 1 } });
+      if (id !== 'earth') say('away', here, true); else { x.ship.state.hull = 0.5; x.ship.step(1 / 120); say('port', { ...here, port: true }); x.ship.state.fuel = 0.01; x.ship.step(1 / 120); say('earth', { crossing: null, beside: null, pass: null, port: false, bound: null, skim: { height: 400, depth: 0, closing: 0 } }); }
+      if (id !== 'earth') { const y = new Flight({ ship: new Ship({ seed: 2 }), stars, seed: 2 }), h = new Guide({ ship: y.ship, flight: y, touch }); y.bound = y.worlds.find((k) => k.id === id); y.heading = swing([0, 0, -1], y.toWorld(y.bound).direction); const card = h.step(0); ok(card.id === 'ahead', `${id} ahead: ${card.id}`); seen.set(card.title + card.text, card); h.state.trips = 2; y.heading = swing([0, 0, -1], y.toWorld(y.bound).direction.map((v) => -v)); const next = h.step(0); ok(next.id === 'pick', next.id); seen.set(next.title + next.text, next); }
+    }
     const [W, H] = tablet.read().size, foot = tablet.read().foot;
     let fullest = 0, tightest = '';
     for (const raised of [false, true]) for (const card of seen.values()) {
@@ -386,8 +395,8 @@ export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
   });
 
   await test('No label on a dial runs into another or under the bezel, and no screw covers one', () => {
-    const c = seat(), dials = [...c.look.print].filter((t) => t.words?.length && t.image.width === t.image.height && t.words.some((w) => ['HEAT', 'HULL', 'BUS', 'LOAD', 'SOUND', 'STRAIN'].includes(w.text)));
-    ok(dials.length === 6, `${dials.length} dials with names`);
+    const c = seat(), dials = [...c.look.print].filter((t) => t.words?.length && t.image.width === t.image.height && t.words.some((w) => ['HEAT', 'HULL', 'FUEL', 'POWER', 'SPEED', 'SECONDS', 'HEIGHT', 'ENGINE', 'COOL', 'FILM', 'LOAD', 'STRAIN'].includes(w.text)));
+    ok(dials.length === 11, `${dials.length} dials with names`);
     for (const { words, image } of dials) {
       const r = image.width / 250 / 2, title = words.map((w) => w.text).join(', ');
       for (const [i, a] of words.entries()) {
@@ -414,7 +423,7 @@ export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
     ok(tags === 4, `${tags} names on the four covers`);
     // The left bay's panel: no dial, glass, lamp or switch stands on a word, and no word on another.
     const { words, stands } = c.left.lettering();
-    ok(words.length >= 9 && stands.length >= 14, `${words.length} words and ${stands.length} things on the left panel`);
+    ok(words.length >= 9 && stands.length >= 12, `${words.length} words and ${stands.length} things on the left panel`);
     for (const [i, a] of words.entries()) {
       for (const b of words.slice(i + 1)) ok(a.right < b.left || b.right < a.left || a.bottom > b.top || b.bottom > a.top, `'${a.text}' runs into '${b.text}' on the left panel`);
       for (const s of stands) {

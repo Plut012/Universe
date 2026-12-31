@@ -19,7 +19,7 @@ function tape(flight) {
   return { frames, take, find, cut: (middle, before, after) => frames.slice(Math.max(0, middle - before * RATE), middle + after * RATE) };
 }
 
-const been = (flight) => [{ name: 'Sun', ly: 0, note: 'home port' }, ...(flight.system.id === 'sun' ? [] : [{ name: flight.system.name, ly: flight.system.ly }])];
+const been = (flight) => [{ name: 'Earth', ly: 0, note: 'home port' }, ...(flight.system.id === 'sun' ? [] : [{ name: flight.system.name, ly: flight.system.ly }])];
 
 /** Plays a tape back as a ship and a flight that can be read but not flown. */
 class Replay {

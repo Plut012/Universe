@@ -5,6 +5,7 @@
 //   Streams  ribbons of gas gathered out of the way she is going and drawn down into the scoop under her nose.
 //            More of them, thicker and quicker, the more is coming in; none while the scoop is shut. They turn
 //            from the star's colour to the amber of the fuel glass as they come.
+//            Beside a world it is that world's air, in that world's colours.
 //   Sheath   the gas she is ramming, glowing: tongues of it stream back from under the nose and up the glass,
 //            higher the deeper and faster she goes. At the depth that kills they are most of the window.
 import * as THREE from 'three';
@@ -87,7 +88,7 @@ const SHEATH_FRAGMENT = /* glsl */ `
 varying vec3 vRay;
 uniform mat3 uShipBack;
 uniform vec3 uBow, uHot, uBody, uLimb, uInk;
-uniform float uLevel, uTime, uPixel;
+uniform float uLevel, uTime, uPixel, uAir;
 float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise2(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -111,8 +112,8 @@ void main() {
   if (h > 1.) discard;
   float w = uPixel / reach * 2.5 + .012;
   // Flat bands, hottest against the hull, each with its edge inked.
-  vec3 colour = mix(mix(uHot, vec3(1.), .6), uBody, smoothstep(.4 - w, .4 + w, h));
-  colour = mix(colour, uLimb, smoothstep(.7 - w, .7 + w, h));
+  vec3 colour = mix(mix(mix(uHot, vec3(1.), .6), uBody, uAir), mix(uBody, uLimb, uAir * .6), smoothstep(.4 - w, .4 + w, h));
+  colour = mix(colour, mix(uLimb, uInk, uAir * .35), smoothstep(.7 - w, .7 + w, h));
   float line = max(max(1. - abs(h - .4) / (w * 1.6), 1. - abs(h - .7) / (w * 1.6)), 1. - (1. - h) / (w * 2.2));
   colour = mix(colour, uInk, clamp(line, 0., 1.) * .75);
   gl_FragColor = vec4(colour, 1.);
@@ -144,7 +145,7 @@ export class Gas {
     const v3 = (...v) => ({ value: new THREE.Vector3(...v) }), m3 = () => ({ value: new THREE.Matrix3() });
     this.streams = { uShip: m3(), uWind: v3(0, 0, -1), uMouth: v3(...MOUTH), uFlow: { value: 0 }, uTime: { value: 0 }, uHot: v3(), uFuel: v3(1, 0.71, 0.27), uInk: v3() };
     this.ribbons = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.streams, vertexShader: STREAM_VERTEX, fragmentShader: STREAM_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-    this.sheath = { uShipBack: m3(), uBow: { value: BOW }, uHot: v3(), uBody: v3(), uLimb: v3(), uInk: v3(), uLevel: { value: 0 }, uTime: { value: 0 }, uPixel: { value: 0.001 } };
+    this.sheath = { uShipBack: m3(), uBow: { value: BOW }, uHot: v3(), uBody: v3(), uLimb: v3(), uInk: v3(), uLevel: { value: 0 }, uTime: { value: 0 }, uPixel: { value: 0.001 }, uAir: { value: 0 } };
     this.fire = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20), new THREE.ShaderMaterial({ uniforms: this.sheath, vertexShader: SHEATH_VERTEX, fragmentShader: SHEATH_FRAGMENT, side: THREE.BackSide }));
     for (const [m, order] of [[this.ribbons, 24], [this.fire, -10]]) { m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); }
     this.turn = new THREE.Matrix4();
@@ -157,28 +158,39 @@ export class Gas {
    * @param course   the way she is going in the sky's frame, a unit vector or null
    * @param flow     0..1, the gas going into the scoop
    * @param fire     0 to a little over 1, from `fireAt`
-   * @param look     the star's paints, from star-look.js
+   * @param look     the paints of the star, or of the world whose air it is
+   * @param air      true beside a world: air torn past, in its own colours, with no white heat in it
    */
-  show({ heading, course, flow, fire, look, time, pixel, dt }) {
+  show({ heading, course, flow, fire, look, air = false, time, pixel, dt }) {
     const s = this.streams, f = this.sheath;
     this.turn.makeRotationFromQuaternion(heading);
     s.uShip.value.setFromMatrix4(this.turn);
     f.uShipBack.value.copy(s.uShip.value).transpose();
     if (course) this.wind.copy(course).applyMatrix3(f.uShipBack.value);
     // Gas comes from the way she is going, but never from behind her head: there is no glass there.
+    if (!Number.isFinite(this.wind.lengthSq()) || this.wind.lengthSq() < 1e-6) this.wind.set(0, 0, -1); // a frame with no course in it must not be remembered
     this.wind.z = Math.min(this.wind.z, -0.35); this.wind.normalize();
     s.uWind.value.lerp(this.wind, 1 - Math.exp(-dt / 0.4)).normalize();
+    if (!Number.isFinite(s.uWind.value.lengthSq()) || s.uWind.value.lengthSq() < 0.5) s.uWind.value.copy(this.wind);
     // The scoop takes a moment to draw, and what is in the pipe keeps coming for a moment after.
     this.flow += (flow - this.flow) * (1 - Math.exp(-dt / (flow > this.flow ? 0.25 : 0.5)));
     this.level += (fire - this.level) * (1 - Math.exp(-dt / 0.2));
     s.uFlow.value = this.flow; s.uTime.value = f.uTime.value = time;
     f.uLevel.value = this.level; f.uPixel.value = pixel;
-    s.uHot.value.set(...look.hot).lerp(f.uLimb.value.set(...look.glow), 0.5);
+    f.uAir.value = air ? 1 : 0;
+    s.uHot.value.set(...look.hot).lerp(f.uLimb.value.set(...(look.glow ?? look.limb)), 0.5);
     s.uInk.value.set(...look.deep).multiplyScalar(0.45);
     f.uHot.value.set(...look.hot); f.uBody.value.set(...look.body); f.uLimb.value.set(...look.limb);
     f.uInk.value.set(...look.deep).multiplyScalar(0.6);
     this.ribbons.visible = this.flow > 0.004;
     this.fire.visible = this.level > 0.004;
+  }
+
+  /** Takes both out of the picture, for an eye that is not the pilot's. Returns what puts them back. */
+  hide() {
+    const was = [this.ribbons.visible, this.fire.visible];
+    this.ribbons.visible = this.fire.visible = false;
+    return () => { [this.ribbons.visible, this.fire.visible] = was; };
   }
 
   dispose() {

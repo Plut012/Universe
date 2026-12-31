@@ -1,4 +1,4 @@
-// The room itself: a canopy of five panes wrapped round the seat, its thin ribs and bolts, the padded
+// The room itself: a canopy of panes wrapped round the seat, its thin ribs and bolts, the padded
 // dash, and the dark behind you. One room, three faces: forward, and a bay to each side.
 //
 // Forward the glass runs from over your head down to a low lip, and the nose drops away beyond it: the
@@ -25,11 +25,7 @@ const TOP = [DASH.y + (DASH.h / 2) * Math.cos(DASH.tilt), DASH.z + (DASH.h / 2) 
 export const LIP_AT = [TOP[0] + 0.12, TOP[1] - 0.1];
 export const LIP = (Math.atan2(-LIP_AT[0], -LIP_AT[1]) * 180) / Math.PI;
 const FOOT = -4.1, SILL = -WALL * Math.tan((LIP * Math.PI) / 180), BROW = 5.05; // the panes go down behind the lip; SILL is where the lip lets them be seen from
-const pane = (foot) => [
-  [[-2.58, foot], [-3.81, BROW], [3.81, BROW], [2.58, foot]],
-  [[-2.9, foot], [-4.13, BROW], [-6.98, 4.75], [-7.15, 2.2], [-7.05, foot]],
-  [[2.9, foot], [4.13, BROW], [6.98, 4.75], [7.15, 2.2], [7.05, foot]],
-];
+const pane = (foot) => [[[-7.05, foot], [-7.15, 2.2], [-6.98, 4.75], [-3.81, BROW], [3.81, BROW], [6.98, 4.75], [7.15, 2.2], [7.05, foot]]]; // one, with nothing standing in it
 /** The forward glass as the seat sees it, in the plane of the canopy: for the sight, and for whatever one day cracks it. */
 export const FORWARD_PANES = pane(SILL);
 /** Whether a direction in the cabin's own frame, from the middle of the seat, goes out through the forward glass. */
@@ -43,8 +39,8 @@ export function glassShows([x, y, z]) {
   });
 }
 
-// A side bay, as built for the left: the window is towards the bow (+x), the wall towards the stern.
-const SIDE_PANES = [[[-0.5, -1.1], [-0.85, 4.5], [2.6, 4.62], [2.75, -1.1]], [[3.4, -1.1], [3.3, 4.64], [6.5, 4.5], [6.85, 2.2], [6.7, -1.1]]];
+// One wide pane to each side. Forward is +x on the left and -x on the right. The right one is the wider: that is the side she looks from.
+const SIDE_PANES = { left: [[[-2.35, -1.1], [-2.5, 4.5], [6.5, 4.5], [6.85, 2.2], [6.7, -1.1]]], right: [[[-6.7, -1.1], [-6.85, 2.2], [-6.5, 4.5], [4.75, 4.5], [4.95, -1.1]]] };
 
 /** A polygon with every edge moved out by `k` (in, if negative), corners kept sharp. */
 function outset(p, k) {
@@ -53,9 +49,9 @@ function outset(p, k) {
   return edges.map((b, i) => { const a = edges[(i + n - 1) % n], t = ((b.x - a.x) * b.dy - (b.y - a.y) * b.dx) / (a.dx * b.dy - a.dy * b.dx); return [a.x + a.dx * t, a.y + a.dy * t]; });
 }
 
-function facet(look, P, on, { from, to, panes = [], rounds = [], rim = 0.3 }) {
+function facet(look, P, on, { from, to, panes = [], rim = 0.3 }) {
   const outer = S.polygon([[from, -7], [to, -7], [to, 8.5], [from, 8.5]]);
-  outer.holes.push(...panes.map((p) => new THREE.Path(p.map(([x, y]) => new THREE.Vector2(x, y)))), ...rounds.map(({ x, y, r }) => S.circleHole(r, x, y)));
+  outer.holes.push(...panes.map((p) => new THREE.Path(p.map(([x, y]) => new THREE.Vector2(x, y)))));
   look.mesh(S.cut(outer, 0.8, 0.16), P.frame, { on, at: [0, 0, -WALL] });
   const bolts = [];
   for (const p of panes) {
@@ -64,18 +60,14 @@ function facet(look, P, on, { from, to, panes = [], rounds = [], rim = 0.3 }) {
     const edge = grow(rim * 0.45);
     edge.forEach(([x, y], i) => { const [nx, ny] = edge[(i + 1) % edge.length], n = Math.round(Math.hypot(nx - x, ny - y) / 1.05); for (let k = 0; k < n; k++) bolts.push([x + ((nx - x) * k) / n, y + ((ny - y) * k) / n, -WALL + 0.94]); });
   }
-  for (const { x, y, r } of rounds) {
-    look.mesh(S.ring(r + 0.36, r - 0.04, 0.2, 0.06, 64), P.brass, { on, at: [x, y, -WALL + 0.8] });
-    for (let i = 0; i < 12; i++) bolts.push([x + Math.cos(i * 0.5236) * (r + 0.17), y + Math.sin(i * 0.5236) * (r + 0.17), -WALL + 1.0]);
-  }
   on.add(S.screws(P.steel, bolts, rim < 0.3 ? 0.055 : 0.08));
 }
 
 export function buildShell({ look, P }) {
   const bays = { left: bay(look, 1), forward: bay(look, 0), right: bay(look, -1) };
   facet(look, P, bays.forward, { from: -EDGE - 0.3, to: EDGE + 0.3, panes: pane(FOOT), rim: 0.13 });
-  facet(look, P, bays.left, { from: -15, to: EDGE + 0.3, panes: SIDE_PANES });
-  facet(look, P, bays.right, { from: -EDGE - 0.3, to: 15, rounds: [{ x: -3.6, y: 1.95, r: 2.05 }] });
+  facet(look, P, bays.left, { from: -15, to: EDGE + 0.3, panes: SIDE_PANES.left });
+  facet(look, P, bays.right, { from: -EDGE - 0.3, to: 15, panes: SIDE_PANES.right });
 
   // Padded dash under the glass, all the way round, with a brass rail along its lip.
   const leather = look.paint('#ffffff', { print: printed(15.2, 3.0, (pen, w, h) => {
@@ -98,8 +90,8 @@ export function buildShell({ look, P }) {
   const [lipY, lipZ] = LIP_AT, half = DASH.w / 2 + 0.25, fall = Math.atan2(lipY - 0.2 - FOOT, WALL - 0.3 + lipZ), far = Math.hypot(lipY - 0.2 - FOOT, WALL - 0.3 + lipZ);
   look.mesh(S.rod([-half, lipY - 0.12, lipZ], [half, lipY - 0.12, lipZ], 0.09, 12), P.leather);
   look.mesh(S.rod([-half, lipY - 0.03, lipZ], [half, lipY - 0.03, lipZ], 0.03, 8), P.brass);
-  // Where the forward dash ends and each side desk begins, a walnut cheek closes the corner.
-  for (const s of [-1, 1]) look.mesh(S.slab(1.3, 3.0, 0.5, 0.12), P.walnut, { at: [s * (DASH.w / 2 + 0.62), DASH.y - 0.9, DASH.z - 0.35], turn: [DASH.tilt, -s * 0.5, 0] });
+  // Where the forward dash ends and each side desk begins, a metal cheek closes the corner.
+  for (const s of [-1, 1]) look.mesh(S.slab(1.3, 3.0, 0.5, 0.12), P.panel, { at: [s * (DASH.w / 2 + 0.62), DASH.y - 0.9, DASH.z - 0.35], turn: [DASH.tilt, -s * 0.5, 0] });
   look.mesh(new THREE.BoxGeometry(15.4, 0.16, far), P.leather, { at: [0, (lipY - 0.28 + FOOT) / 2, (lipZ - WALL + 0.3) / 2], turn: [-fall, 0, 0] });
   look.mesh(new THREE.BoxGeometry(15.4, 2.2, 0.4), P.frameDark, { at: [0, -5.0, DASH.z + 0.1], cast: false }); // her knees are not on show
 
@@ -107,18 +99,17 @@ export function buildShell({ look, P }) {
   for (const s of [-1, 1]) {
     const post = [s * EDGE, 0, -WALL + 0.5];
     look.mesh(S.rod([post[0], -4.6, post[2]], [post[0], 8, post[2]], 0.32, 18), P.frameDark);
-    look.mesh(S.rod([s * 7.12, -4.2, -11.2], [s * 5.9, 5.2, -11.5], 0.15, 16), P.frameLight);
-    look.mesh(S.rod([s * 6.72, -1.1, -11.3], [s * 6.67, -0.7, -11.31], 0.2, 16), P.brass);
-    look.mesh(S.rod([s * 6.15, 3.3, -11.44], [s * 6.1, 3.7, -11.45], 0.2, 16), P.brass);
+    look.mesh(S.rod([s * 7.12, -4.2, -11.2], [s * 6.7, 5.2, -11.5], 0.15, 16), P.frameLight);
+    look.mesh(S.rod([s * 6.99, -1.1, -11.3], [s * 6.97, -0.7, -11.31], 0.2, 16), P.brass);
+    look.mesh(S.rod([s * 6.79, 3.3, -11.44], [s * 6.77, 3.7, -11.45], 0.2, 16), P.brass);
   }
-  // Left bay: a rib in front of the mullion. Cables along the brow, as every working ship has.
-  look.mesh(S.rod([3.2, -1.6, -11.4], [2.9, 4.8, -11.7], 0.24, 18), P.frameLight, { on: bays.left });
+  // Cables along the brow, as every working ship has.
   look.mesh(S.bar([[-7.2, 4.55, -10.0], [-5.4, 4.2, -9.9], [-3.4, 4.3, -9.85], [-1.2, 4.0, -9.8], [1.5, 4.25, -9.85], [4.2, 4.1, -9.9], [7.0, 4.5, -10.0]], 0.08, 64), P.soot);
   look.mesh(S.bar([[-7.2, 4.65, -10.05], [-5.0, 4.35, -9.9], [-3.0, 4.4, -9.85], [-1.4, 4.12, -9.8], [-0.4, 4.3, -9.9]], 0.05, 48), P.red);
 
   // Behind and beneath: the rest of the hull, dark. It keeps the sky to the windows.
   const dark = look.paint(C.frameDark, { side: THREE.BackSide });
-  for (const [geometry, how, y] of [[new THREE.CylinderGeometry(15.6, 15.6, 16, 40, 1, true, -2.05, 4.1), dark, 1], [new THREE.CircleGeometry(17, 32).rotateX(-Math.PI / 2), P.frameDark, -4.6], [new THREE.CircleGeometry(17, 32).rotateX(Math.PI / 2), P.frameDark, 6.4]])
+  for (const [geometry, how, y] of [[new THREE.CylinderGeometry(15.6, 15.6, 16, 40, 1, true, -1.72, 3.44), dark, 1], [new THREE.CircleGeometry(17, 32).rotateX(-Math.PI / 2), P.frameDark, -4.6], [new THREE.CircleGeometry(17, 32).rotateX(Math.PI / 2), P.frameDark, 6.4]])
     look.mesh(geometry, how, { at: [0, y, 0], cast: false }).renderOrder = 999; // drawn last: nearly all of it is hidden
   // A locker abaft each bay, so the wall behind is a wall and not a void.
   for (const s of [-1, 1]) {

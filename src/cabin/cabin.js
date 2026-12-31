@@ -12,6 +12,7 @@
 // `log` is the list of places already visited, oldest first: { name, ly, note? }.
 // `guide` (src/guide.js) works out the hint the tablet shows; without it the tablet has only its chart.
 // `pilot` (src/pilot.js) steers, and turns the head with the right mouse button; without it the glass is only glass.
+// `ledger` (src/world/ledger.js) is what she has recorded; without it the rack on the right stays empty.
 // `sound`, if given, is { on, set(on) }: what the switch by the speaker works.
 //
 // What a star does to her is shown here and decided nowhere here: `cabin.harm` (harm.js) draws flicker, the burst lamp, smoke,
@@ -49,9 +50,9 @@ export function lightFrom(view) {
     fills: across * across * (3 - 2 * across), shade: look.cast, glare: look.veil, flash: 0 };
 }
 
-export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ name: 'Sun', ly: 0, note: 'home port' }], guide = null, pilot = null, sound = null }) {
+export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ name: 'Sun', ly: 0, note: 'home port' }], guide = null, pilot = null, sound = null, ledger = null }) {
   const paint = new Look({ ink: '#17100f', key: '#ffe9c6', shade: '#565a7a', from: DOME.toArray(), lamps: 9 });
-  const P = paints(paint), env = { look: paint, P, stage, ship, flight, guide, pilot, sound };
+  const P = paints(paint), env = { look: paint, P, stage, ship, flight, guide, pilot, sound, sky, ledger };
   const sun = paint.sun, centre = new THREE.Vector3(0, 0, -5);
   Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 12, bottom: -12, near: 1, far: 60 });
   sun.shadow.camera.updateProjectionMatrix();
@@ -100,10 +101,11 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     ship.on('destroyed', () => { kick = 1.6; }),
     flight.on('flare', () => { kick = 1.6; }),
     flight.on('arrived', ({ system, rough }) => { kick = Math.min(1.6, 1 + 0.6 * rough); if (system.id !== 'sun') log.push({ name: system.name, ly: system.ly }); }),
+    flight.on('crossing', ({ on }) => { kick = Math.max(kick, on ? 0.5 : 0.9); }),
     flight.on('home', ({ towed, destroyed }) => {
       // A trip she did not come back from was never written down.
-      if (destroyed) while (log.length > 1 && log.at(-1).name !== 'Sun') log.pop();
-      else log.push({ name: 'Sun', ly: 0, note: towed ? 'towed home' : 'home' });
+      if (destroyed) while (log.length > 1 && log.at(-1).ly !== 0) log.pop();
+      else log.push({ name: 'Earth', ly: 0, note: towed ? 'towed home' : 'home' });
     }),
   ];
 
@@ -180,7 +182,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       view.yaw += wander(t * 2.6, 3, 9) * 0.008 * slow;
       view.roll = (wander(t * 1.9, 3, 10) * 0.016 + wander(t * 12, 3, 11) * 0.004) * slow;
       // Pushed back in the seat as she goes, and thrown forward as she stops.
-      pressed.target = flight.phase === 'jumping' ? 0.9 : Math.min(0.35, ship.controls.throttle * 0.25) - 0.2 * (ship.controls.brake ?? 0);
+      pressed.target = flight.phase === 'jumping' ? 0.9 : flight.crossing ? clamp(0.1 - 0.9 * flight.felt[2], -0.6, 0.6) : Math.min(0.35, ship.controls.throttle * 0.25) - 0.2 * (ship.controls.brake ?? 0);
       view.at[2] = -0.5 * side + pressed.value * k + wander(t * 3.7, 3, 12) * slow * 0.08;
       return view;
     },
@@ -194,9 +196,9 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
       lamp = harm.update(dt, s);
       s.power = power * lamp.flicker;
       s.pulse = 0.5 + 0.5 * Math.sin(t * 8.5);
-      shakeNow = r.shake + kick * 0.5 + (ship.controls.charge ? 0.22 * r.charge ** 3 : 0); // she strains before she goes
-      // The heave is the star's: it comes with depth, a little before the gas is thick enough to shake her, and goes on growing to the end.
-      heave += (clamp(s.view.depth * 0.75) ** 1.5 * (0.5 + 0.5 * s.view.speed) + r.shake * 0.5 + kick * 0.35 - heave) * Math.min(1, dt * 5);
+      shakeNow = r.shake + kick * 0.5 + (ship.controls.charge ? 0.22 * r.charge ** 3 : 0) + (flight.crossing ? 0.03 + 0.12 * flight.speed ** 2 : 0); // she strains before she goes
+      // The heave comes with depth, in a star's gas or a world's air: a little before it is thick enough to shake her, and on growing to the end.
+      heave += (clamp(Math.max(s.view.depth, s.view.air ?? 0) * 0.75) ** 1.5 * (0.5 + 0.5 * s.view.speed) + r.shake * 0.5 + kick * 0.35 - heave) * Math.min(1, dt * 5);
       kick = Math.max(0, kick - dt * 2.2);
       const tremor = (s.calm ? 0.3 : 1) * tuning.cabin.needleTremble * (r.shake + kick * 0.6);
       s.tremble = (i) => tremor * wander(t * 27, 11, i);
@@ -241,6 +243,7 @@ export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ nam
     dispose() {
       for (const f of off) f();
       harm.dispose();
+      right.dispose();
       paint.dispose();
       sky.dispose();
     },

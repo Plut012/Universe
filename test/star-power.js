@@ -10,7 +10,9 @@ import { makeSpace } from '../src/space/space.js';
 import { seatView } from '../src/cabin/seat.js';
 import { placeBodies } from '../src/world/near-star.js';
 import { tuning } from '../src/tuning.js';
-import { arrive, hover } from './pilots.js';
+import { arrive, dropBeside, hover } from './pilots.js';
+import { Flight } from '../src/world/flight.js';
+import { swing, unit } from '../src/world/near-star.js';
 
 const f = (v, n = 2) => v.toFixed(n), RATE = 24000;
 const rising = (list) => list.every((v, i) => !i || v > list[i - 1]);
@@ -31,7 +33,7 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
     const c = stage.enter((s) => game(s, { keep: false, seed: 11, habits: { sound: false }, ...options })), { flight, ship } = c;
     c.pilot.update = () => {};
     if (id) {
-      Object.assign(flight, { system: flight.systems.get(id), bodies: placeBodies(flight.systems.get(id), flight.dice).slice(0, 1) });
+      Object.assign(flight, { system: flight.systems.get(id), bodies: placeBodies(flight.systems.get(id), flight.dice).slice(0, 1), worlds: [], beside: null, port: false, crossing: null, pass: null, away: true });
       ship.state.fuel = 0.3;
       c.hold = hover(flight, how);
       flight.step = c.hold;
@@ -225,19 +227,27 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
   });
 
   await test('A flat face of the dash under a star is one tone, not speckled', () => {
-    const c = seated('sirius', { depth: 0.8, mend: true });
-    run(2);
-    // A bare patch of the cream plate, between the heat dial and the fuel glass.
-    const at = new THREE.Vector3(-1.95, -0.28, 0.13).applyMatrix4(c.forward.desk.matrixWorld).project(stage.camera), W = stage.canvas.width, H = stage.canvas.height;
-    const R = Math.round(H / 90), px = new Uint8Array(4 * (2 * R) ** 2);
-    stage.step(0, true);
-    gl.readPixels(Math.round(((at.x + 1) / 2) * W) - R, Math.round(((at.y + 1) / 2) * H) - R, 2 * R, 2 * R, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    const light = []; for (let i = 0; i < px.length; i += 4) light.push(px[i] + px[i + 1] + px[i + 2]);
-    const middle = [...light].sort((a, b) => a - b)[light.length >> 1], odd = light.filter((v) => Math.abs(v - middle) > 70).length / light.length;
-    ok(middle > 120, `the patch should be lit paint, not ink or shadow: ${middle}`);
-    ok(odd < 0.06, `${f(100 * odd, 1)}% of a flat patch differs from the rest of it`);
+    const lines = [];
+    for (const [id, depth] of [['sirius', 0.8], ['sirius', 0.3], ['barnards-star', 0.8]]) {
+      seated(id, { depth, mend: true });
+      run(2);
+      // Specks are single points that differ from the points on both sides of them, which agree with each other. Drawn
+      // things have edges, and an edge has a neighbour like itself. Counted over the dash: the bottom fifth of the picture.
+      const W = stage.canvas.width, H = stage.canvas.height, h = Math.round(H * 0.2), px = new Uint8Array(W * h * 4);
+      stage.step(0, true);
+      gl.readPixels(0, Math.round(H * 0.03), W, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const light = (i) => px[i] + px[i + 1] + px[i + 2];
+      let specks = 0;
+      for (let y = 1; y < h - 1; y++) for (let x = 1; x < W - 1; x++) {
+        const i = (y * W + x) * 4, here = light(i), left = light(i - 4), right = light(i + 4), up = light(i - W * 4), down = light(i + W * 4);
+        if (Math.abs(left - right) < 24 && Math.abs(up - down) < 24 && Math.abs(left - up) < 24 && Math.abs(here - left) > 70) specks++;
+      }
+      const share = specks / (W * h);
+      ok(share < 0.0006, `${id} at ${depth}: ${f(100 * share, 3)}% of the dash is single specks`);
+      lines.push(`${id} at ${depth}: ${f(100 * share, 3)}%`);
+    }
     stage.leave();
-    return `${f(100 * odd, 1)}% of the patch is off its tone (lightness ${middle} of 765)`;
+    return `specks on the dash: ${lines.join('; ')}`;
   });
 
   await test('The end is white at once, short, and then home; with reduced motion it is not white', () => {
@@ -355,6 +365,128 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
     const gone = await heard(doomed.flight, 3, { each: (t) => { if (t > 1.2 && died === null) { died = t; doomed.flight.step = (dt) => Object.getPrototypeOf(doomed.flight).step.call(doomed.flight, dt); doomed.ship.destroy('hull'); } }, from: 1.85 });
     ok(doomed.flight.phase === 'destroyed' && gone.loud < 0.002, `half a second after the end there should be silence: ${f(gone.loud, 4)}`);
     lines.push(`after the end ${f(gone.loud, 4)}`);
+    return lines.join('\n      ');
+  });
+
+  // --- Planets, crossings, port and recorders ----------------------------------------------------------------
+
+  await test('In the deep air of Venus and Jupiter the scoop, the gas going in, the air torn past and the shake follow the real readings, as that world’s air and not as a star’s fire; at Mars there is nothing; crossing there is nothing', () => {
+    const space = makeSpace(stage.renderer, stars), lines = [];
+    const sirius = beside('sirius', { depth: 1, mend: true });
+    for (let i = 0; i < 240; i++) { sirius.hold(1 / 60); space.update(1 / 60, seatView(sirius.flight.view)); }
+    const starFire = space.fire;
+    ok(!space.airy && starFire > 0.7, `at a star it is fire: ${f(starFire)}`);
+    try {
+      for (const id of ['venus', 'jupiter']) {
+        const flight = new Flight({ ship: new Ship({ seed: 7 }), stars, seed: 7 }), { ship } = flight, seen = [];
+        ok(dropBeside(flight, id), `should be beside ${id}`);
+        ship.state.fuel = 0.3;
+        const hold = hover(flight, { depth: -0.6, mend: true });
+        for (const depth of [-0.6, 0.2, 0.5, 0.8, 1]) {
+          hold.depth = depth;
+          for (let i = 0; i < 240; i++) { hold(1 / 60); space.update(1 / 60, seatView(flight.view)); }
+          const v = flight.view;
+          ok(v.depth === 0 && Math.abs(v.air - Math.max(0, depth)) < 0.02, `${id} at ${depth}: the view should say air ${depth} and no depth in a star: air ${f(v.air)}, depth ${f(v.depth)}`);
+          seen.push({ depth, streams: space.streams, fire: space.fire, shake: ship.readings.shake, scoop: ship.readings.scoop });
+        }
+        ok(!seen[0].scoop && seen[0].streams === 0 && seen[0].fire === 0, `${id}: above its air, nothing: ${JSON.stringify(seen[0])}`);
+        ok(seen.slice(1).every((s) => s.scoop) && rising(seen.map((s) => s.streams)) && rising(seen.slice(1).map((s) => s.fire)) && rising(seen.map((s) => s.shake)), `${id}: gas, torn air and shake should all grow with depth: ${seen.map((s) => `${s.depth}: ${f(s.streams)} ${f(s.fire)} ${f(s.shake)}`).join('; ')}`);
+        ok(space.airy && seen.at(-1).fire < 0.75 * starFire, `${id}: it should be air, in that world’s colours, and lower than a star’s fire: ${f(seen.at(-1).fire)} against ${f(starFire)}`);
+        lines.push(`${id}: ${seen.map((s) => `${s.depth} gas ${f(s.streams)} air ${f(s.fire)} shake ${f(s.shake)}`).join('; ')}`);
+        // The crossing drive, from down in it: at once there is nothing going in and nothing on her bow to show.
+        hold.depth = 0.5; for (let i = 0; i < 60; i++) hold(1 / 60);
+        delete flight.step;
+        flight.heading = swing([0, 0, -1], unit(flight.at)); // nose to the sky, so that the world is not in the way
+        const why = flight.cross(true);
+        ok(why === null, `${id}: the crossing drive should start: ${why}`);
+        flight.step(1 / 30);
+        ok(flight.view.flow === 0 && flight.view.air === 0 && flight.view.depth === 0, `${id}: crossing, the view should have no gas and no air in it: ${JSON.stringify([flight.view.flow, flight.view.air])}`);
+        for (let i = 0; i < 300; i++) { flight.step(1 / 60); space.update(1 / 60, seatView(flight.view)); }
+        ok(space.streams === 0 && space.fire === 0, `${id}: crossing, nothing should be drawn of either: ${f(space.streams)}, ${f(space.fire)}`);
+      }
+      const flight = new Flight({ ship: new Ship({ seed: 7 }), stars, seed: 7 });
+      ok(dropBeside(flight, 'mars'), 'should be beside Mars');
+      const hold = hover(flight, { depth: 1 }), broke = [];
+      flight.ship.on('broke', (e) => broke.push(e.what));
+      for (let i = 0; i < 600; i++) { hold(1 / 60); space.update(1 / 60, seatView(flight.view)); }
+      const r = flight.ship.readings;
+      ok(flight.pass.height < 0.05 && !r.scoop && r.fuelFlow < 0.01 && r.shake < 0.08 && r.worn === 0 && !broke.length && space.streams === 0 && space.fire === 0, `low over Mars nothing should happen to her: height ${f(flight.pass.height, 3)}, shake ${f(r.shake)}, harm ${f(r.worn)}, streams ${f(space.streams)}`);
+      lines.push(`Mars, ${f(flight.pass.height, 3)} radii up: shake ${f(r.shake)}, nothing going in, nothing on her bow`);
+    } finally { space.dispose(); }
+    return lines.join('\n      ');
+  });
+
+  await test('Ice breaks her in the same order as a star; in port at Earth her marks go as she is mended and nothing breaks again; a recorder’s picture has neither her fuel nor her fire in it', () => {
+    const ship = new Ship({ seed: 4 }), broke = [];
+    ship.on('broke', (e) => broke.push(`${e.what} by ${e.by}`));
+    ship.strike(0.55, 'ice'); ship.step(1 / 120, {});
+    ok(broke.join() === 'lamp by hull,smoke by hull,sparks by hull,glass by hull' && Math.abs(ship.readings.worn - 0.55) < 0.01, `a blow from the rings should break her in order: ${broke}, harm ${f(ship.readings.worn)}`);
+    ship.state.soot = 1.8;
+    // Mended as a port mends her.
+    const seen = [];
+    for (let t = 0; t < tuning.port.mendSeconds * 1.3; t += 1 / 60) { ship.mend(1 / 60); ship.step(1 / 60, {}); seen.push(ship.readings.worn); }
+    ok(seen.every((v, i) => !i || v <= seen[i - 1]) && seen[30] < 0.55 && seen[30] > 0.3 && ship.readings.worn === 0 && ship.readings.soot === 0 && ship.readings.hull === 1, `her harm should go steadily, with the mending: ${f(seen[30])} after half a second, ${f(ship.readings.worn)} at the end, soot ${f(ship.readings.soot)}`);
+    ok(broke.length === 4, `nothing should break while she is being mended: ${broke}`);
+    // And in the game: hurt, in port at Earth, she is whole in a few seconds, and it shows.
+    const c = seated(null);
+    ok(c.flight.port && c.flight.beside?.id === 'earth', 'a new game is in port at Earth');
+    Object.assign(c.ship.state, { hull: 0.35, hurtFrom: 0.35, worn: 0.65, soot: 1.2 }); c.ship.mend(0);
+    run(0.3);
+    const hurt = c.state().harm;
+    ok(hurt.dome < 0.2 && hurt.cable && hurt.crack > 0, `hurt, it should show: ${JSON.stringify(hurt)}`);
+    run(tuning.port.mendSeconds + 3);
+    const whole = c.state().harm;
+    ok(c.ship.readings.worn === 0 && whole.dome === 1 && !whole.cable && whole.crack === 0 && whole.soot === 0, `mended in port, nothing should show: ${JSON.stringify(whole)}`);
+    stage.leave();
+    // A recorder looks through its own eye: her bow is not in it.
+    const space = makeSpace(stage.renderer, stars), target = new THREE.WebGLRenderTarget(64, 64), eye = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    try {
+      const { flight, hold } = beside('sirius', { depth: 0.9, mend: true });
+      for (let i = 0; i < 120; i++) { hold(1 / 60); space.update(1 / 60, seatView(flight.view)); }
+      ok(space.fire > 0.5 && space.streams > 0.3, 'she should have fire on her bow and gas going in');
+      const through = space.sky.renderThrough.bind(space.sky), mine = () => space.sky.scene.children.filter((m) => m.visible && (m.renderOrder === 24 || m.renderOrder === -10)).length;
+      let inPicture = null;
+      space.sky.renderThrough = (...all) => { inPicture = mine(); return through(...all); };
+      ok(mine() === 2, `both should be in the pilot’s own view: ${mine()}`);
+      space.renderThrough(stage.renderer, eye, target);
+      ok(inPicture === 0 && mine() === 2, `neither should be in a recorder’s picture, and both back afterwards: ${inPicture} in it, ${mine()} after`);
+    } finally { target.dispose(); space.dispose(); }
+    return `ice: ${broke.join(', ')}; mended from 0.55 over ${tuning.port.mendSeconds} s`;
+  });
+
+  await test('Sound at the planets: deep air is a wind that grows with depth, with far less under 120 Hz than a star; over Mars and while crossing past the Sun nothing of a star is heard', async () => {
+    const lines = [], depths = [0.2, 0.5, 0.8, 1], at = [];
+    const world = (id, depth) => { const flight = new Flight({ ship: new Ship({ seed: 7 }), stars, seed: 7 }); ok(dropBeside(flight, id), `should be beside ${id}`); flight.ship.state.fuel = 0.3; const hold = hover(flight, { depth, mend: true }); flight.step = hold; hold(1 / 60); return flight; };
+    const quiet = await heard(world('jupiter', -0.8), 4);
+    for (const depth of depths) at.push(await heard(world('jupiter', depth), 4));
+    const loud = [quiet, ...at].map((h) => h.loud);
+    ok(rising(loud) && loud.at(-1) > 3 * loud[0], `Jupiter’s air should be louder at every step down: ${loud.map((v) => f(dB(v), 1)).join(', ')} dB`);
+    for (const h of at) ok(h.peak < 0.95 && h.high < 0.12, `never clipped or shrill: peak ${f(h.peak)}, ${f(100 * h.high)}% above 2 kHz`);
+    const star = await heard(beside('barnards-star', { depth: 0.8, mend: true }).flight, 4);
+    ok(at[2].low < 0.6 * star.low, `a world’s air should have little of a star’s rumble in it: ${f(100 * at[2].low, 1)}% under 120 Hz against ${f(100 * star.low, 1)}% at Barnard’s Star`);
+    lines.push(`Jupiter: ${loud.map((v) => f(dB(v), 1)).join(', ')} dB; ${f(100 * at[2].low, 1)}% under 120 Hz at 0.8, against ${f(100 * star.low, 1)}% at a star`);
+    const mars = await heard(world('mars', 1), 4);
+    ok(mars.loud < 1.1 * quiet.loud, `low over Mars she should sound as she does far from anything: ${f(dB(mars.loud), 1)} dB against ${f(dB(quiet.loud), 1)}`);
+    // Crossing close past the Sun, and beside a world: the voices that are a star's are at nothing.
+    const levels = async (flight) => {
+      const context = new OfflineAudioContext(1, RATE, RATE), sound = new Sound(), noise = new ShipSound(sound, { ship: flight.ship, flight });
+      sound.on = true; sound.start(context);
+      for (let i = 0; i < 20; i++) { flight.step(0.05); noise.update(0.05); }
+      const got = { rumble: noise.rumble.level, weight: noise.weight.level, roar: noise.roar.level, howl: noise.howl.level };
+      noise.dispose(); await context.startRendering();
+      return got;
+    };
+    const crossing = new Flight({ ship: new Ship({ seed: 7 }), stars, seed: 7 });
+    ok(dropBeside(crossing, 'venus', 8), 'beside Venus');
+    crossing.heading = swing([0, 0, -1], unit(crossing.at)); ok(crossing.cross(true) === null, 'crossing drive on');
+    Object.assign(crossing, { at: [0, 0, 5], velocity: [3, 0, 0] }); crossing.ship.controls.throttle = 0.2; // five of the Sun's radii from its middle
+    const past = await levels(crossing);
+    ok(crossing.crossing && Object.values(past).every((v) => v === 0), `crossing five radii from the Sun, nothing of a star should sound: ${JSON.stringify(past)}`);
+    const near = await levels(world('mars', 1));
+    ok(Object.values(near).every((v) => v === 0), `over Mars, nothing of a star should sound: ${JSON.stringify(near)}`);
+    const falling = beside('sirius', { depth: -0.15, mend: true }), fall = await levels(falling.flight);
+    ok(fall.rumble > 0.05, `and falling to a star, its rumble is there: ${f(fall.rumble)}`);
+    lines.push(`Mars ${f(dB(mars.loud), 1)} dB, far out ${f(dB(quiet.loud), 1)} dB; star voices crossing past the Sun ${JSON.stringify(past)}`);
     return lines.join('\n      ');
   });
 

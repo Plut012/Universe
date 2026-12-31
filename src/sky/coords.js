@@ -43,6 +43,9 @@ export function attitudeFor(target, aim, out = new Quaternion()) {
   return facing(target, out).multiply(facing(aim).invert());
 }
 
+/** Days since noon on 1 January 2000, which is how the planets' orbits are given. */
+export const dayNow = (date = new Date()) => date.getTime() / 86400000 - 10957.5;
+
 /** The Sun's direction from Earth, good to about a hundredth of a degree this century. */
 export function sunDirection(date = new Date()) {
   const n = date / 86400000 - 10957.5;

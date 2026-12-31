@@ -1,0 +1,33 @@
+{
+ "system": "Gl 54.1",
+ "reviewed": "2026-12-30",
+ "rulings": {
+  "YZ Cet b": {
+   "verdict": "confirmed",
+   "why": "CARMENES reanalysis with 229 more velocities and an activity model keeps it, resolving the alias to 2.02 days.",
+   "paper": {
+    "title": "The CARMENES search for exoplanets around M dwarfs. Characterization of the nearby ultra-compact multiplanetary system YZ Ceti",
+    "year": 2020,
+    "arxiv": "2002.01772"
+   }
+  },
+  "YZ Cet c": {
+   "verdict": "confirmed",
+   "why": "CARMENES reanalysis with 229 more velocities and an activity model keeps it at 3.06 days.",
+   "paper": {
+    "title": "The CARMENES search for exoplanets around M dwarfs. Characterization of the nearby ultra-compact multiplanetary system YZ Ceti",
+    "year": 2020,
+    "arxiv": "2002.01772"
+   }
+  },
+  "YZ Cet d": {
+   "verdict": "confirmed",
+   "why": "CARMENES reanalysis with 229 more velocities and an activity model keeps it at 4.66 days.",
+   "paper": {
+    "title": "The CARMENES search for exoplanets around M dwarfs. Characterization of the nearby ultra-compact multiplanetary system YZ Ceti",
+    "year": 2020,
+    "arxiv": "2002.01772"
+   }
+  }
+ }
+}

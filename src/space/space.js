@@ -13,12 +13,14 @@ import * as THREE from 'three';
 import { Sky } from '../sky/sky.js';
 import { unpack } from '../sky/catalogue.js';
 import { gasDepth } from '../world/near-star.js';
+import { airAt, heightOver } from '../world/worlds.js';
 import { tuning } from '../tuning.js';
 import { bakeCells, RAY_VERTEX } from './cells.js';
 import { Flames } from './flames.js';
 import { lookFor } from './star-look.js';
 import { Motes } from './motes.js';
 import { Gas, fireAt } from './gas.js';
+import { ICE, Planet } from './planet.js';
 import { Tunnel } from './tunnel.js';
 import { STAR_FRAGMENT } from './star.glsl.js';
 
@@ -39,6 +41,7 @@ function chance(seed, salt = 0) {
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+const dotted = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const nameNumber = (name) => [...name].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) | 0, 7);
 
 /** Paints one star or companion. Kept and reused from visit to visit. */
@@ -178,7 +181,7 @@ class Body {
 export function makeSpace(renderer, stars) {
   const sky = new Sky(stars, NIGHT);
   const cells = bakeCells(renderer);
-  const bodies = [], motes = new Motes(sky.scene), tunnel = new Tunnel(sky.scene), gust = new Gas(sky.scene);
+  const bodies = [], planets = new Map(), motes = new Motes(sky.scene), tunnel = new Tunnel(sky.scene), gust = new Gas(sky.scene);
   const way = new THREE.Vector3(), at = new THREE.Vector3();
   let travelled = false;
   const heading = new THREE.Quaternion(), tilt = new THREE.Quaternion();
@@ -218,6 +221,17 @@ export function makeSpace(renderer, stars) {
         const power = (b.facts.temperature / 5772) ** 1.5 * (b.facts.radius < 0.05 ? 0.02 : 1) / b.distance ** 1.1 + (body.flash * 1.5 + body.struck * 0.6) * Math.exp(-(b.distance - 1) / 4);
         if (power > best) { best = power; lit = { body, b }; }
       });
+      // Planets: behind the star while they are farther off than it is, and in front of it beside one.
+      let world = null;
+      for (const planet of planets.values()) planet.hide();
+      for (const w of view.worlds ?? []) {
+        if (!planets.has(w.id)) planets.set(w.id, new Planet(w.facts, sky.scene));
+        planets.get(w.id).place(w, { pixel, order: view.beside === w.id ? 14 : w.far < view.star.distance ? 13 : 2 });
+        if (!world || w.distance < world.distance) world = w;
+      }
+      // How much of the sky its lit side takes: a big bright world drowns the faint stars, and lights the cabin.
+      const day = world ? clamp(0.5 - 0.5 * dotted(world.direction, world.away) * 1.15) : 0, looms = world && !view.crossing ? smooth(0.08, 0.75, Math.asin(Math.min(1, 1 / world.distance))) * day : 0;
+      most = Math.max(most, 0.45 * looms);
       // Eyes adjust: beside a fierce star only the brightest others are left.
       // Blinded at once, and slow to get the dark back: the stars come out one by one after a dive.
       dazzle += (most - dazzle) * (1 - Math.exp(-dt / (most > dazzle ? 0.6 : 2.6)));
@@ -225,14 +239,22 @@ export function makeSpace(renderer, stars) {
       // Down in the gas, sparks of it go by.
       const main = bodies[0], cruising = view.phase === 'cruise';
       const gas = cruising && !space.calm ? Math.exp(-Math.max(0, view.star.distance - 1) / main.depth) : 0;
-      at.set(...view.star.direction).multiplyScalar(-view.star.distance);
       // Gas thick enough to take fuel from is thick enough to see go by: that is how fast she is going.
-      motes.move(at, clamp((gas / (gas + 0.12)) * 1.5 * (0.3 + 0.7 * view.speed) * tuning.space.sparks), Math.min(0.35, (view.star.distance - 0.9) * 0.12),
+      if (view.beside && world) {
+        // Beside a world: its high air, and ice glittering by the rings.
+        const { facts } = world, high = dotted(view.at, facts.pole), out = Math.sqrt(Math.max(0, dotted(view.at, view.at) - high * high)), ring = facts.rings.find((r) => out >= r.from && out < r.to);
+        const ice = ring ? clamp(ring.thick * 2.5) * smooth(0.12, 0.01, Math.abs(high)) : 0, air = airAt(facts, heightOver(facts, view.at));
+        motes.move(at.set(...view.at), space.calm ? 0 : clamp(Math.max(ice, (air / (air + 0.12)) * 1.4 * (0.3 + 0.7 * view.speed)) * tuning.space.sparks), Math.max(ice, air) > 0.05 ? 0.14 : 0.3, space.calm ? 0 : 0.85 * Math.min(1, view.speed * 1.5), dt, ice > 0.05 ? ICE : planets.get(world.id).look);
+      } else if (view.crossing) motes.move(at.set(...view.at), 0, Math.max(0.1, view.pace * 0.35), space.calm ? 0 : 0.5 + 0.5 * view.crossing, dt, ICE); // dust again, drawn wider apart the faster she goes
+      else motes.move(at.set(...view.star.direction).multiplyScalar(-view.star.distance), clamp((gas / (gas + 0.12)) * 1.5 * (0.3 + 0.7 * view.speed) * tuning.space.sparks), Math.min(0.35, (view.star.distance - 0.9) * 0.12),
         cruising && !space.calm ? 0.85 * Math.min(1, view.speed * 1.5) : 0, dt, main.look);
 
       // Fuel going in under the nose, and the fire on her bow. With reduced motion they are there, and all but still.
       slow += dt * (space.calm ? 0.1 : 1);
-      gust.show({ heading, course: view.course && way.set(...view.course), flow: cruising ? view.flow ?? 0 : 0, fire: cruising ? fireAt(view.depth ?? 0, view.speed) : 0, look: main.look, time: slow, pixel, dt });
+      // Beside a world it is that world's air she takes and rams, in that world's colours and with no white heat in it; crossing, there is neither.
+      const place = view.beside && world ? planets.get(world.id).look : null, down = cruising && !view.crossing;
+      gust.show({ heading, course: view.course && way.set(...view.course), flow: down ? view.flow ?? 0 : 0, fire: !down ? 0 : place ? 0.6 * fireAt(view.air ?? 0, view.speed) : fireAt(view.depth ?? 0, view.speed),
+        look: place ?? main.look, air: !!place, time: slow, pixel, dt });
 
       // The jump.
       const travelling = !cruising && !!view.from && !!view.to;
@@ -252,9 +274,9 @@ export function makeSpace(renderer, stars) {
         if (travelled && !space.calm) tunnel.pop = 1;
         // Before the lever: as the drive charges the stars begin to lean the way she will go.
         const strain = view.aim && view.charge ? view.charge ** 3 : 0;
-        if (strain) way.set(...view.aim);
+        if (strain) way.set(...view.aim); else if (view.crossing && view.course) way.set(...view.course);
         tunnel.show({ way, go: 0.07 * strain, home: !!strain && Math.hypot(...view.origin) > NEAR_LY && way.dot(at.set(...view.origin).normalize()) < -0.999, dt, pace: 0.25 * strain, hoops: 0, open: 0.3, own: strain ? [21, 22, 23, 24].map((k) => chance(view.seed + 1, k)) : null });
-        sky.starUniforms.uStreak.value.copy(way).multiplyScalar(space.calm ? 0 : 0.5 * strain);
+        sky.starUniforms.uStreak.value.copy(way).multiplyScalar(space.calm ? 0 : 0.5 * strain + 0.35 * (view.crossing ?? 0));
       }
       tunnel.pop *= Math.exp(-dt / 0.22);
       travelled = travelling;
@@ -272,6 +294,13 @@ export function makeSpace(renderer, stars) {
         light.glare = lit.body.look.veil;
         light.flash = clamp(lit.body.flash);
       }
+      if (looms > light.strength) {
+        const { look } = planets.get(world.id);
+        light.direction.set(...world.direction).applyQuaternion(tilt.copy(heading).invert());
+        light.colour.setRGB(...look.body);
+        light.shade.setRGB(...look.cast);
+        Object.assign(light, { strength: looms * 0.75, fills: looms * 0.8, glare: 0, flash: 0 });
+      }
       light.fire = gust.level;
       if (go * 0.3 > light.strength) {
         light.direction.copy(way).applyQuaternion(tilt.copy(heading).invert());
@@ -281,11 +310,15 @@ export function makeSpace(renderer, stars) {
       }
     },
 
+    /** Settles when the maps of every planet shown so far are here. */
+    get mapped() { return Promise.all([...planets.values()].map((p) => p.ready)); },
     /** How thickly sparks of gas are going by, 0 to 1. */
     get sparks() { return motes.points.visible ? motes.uniforms.uShow.value : 0; },
     /** How much gas is seen going into the scoop, 0 to 1, and how high the fire stands on her bow, 0 to a little over 1. */
     get streams() { return gust.ribbons.visible ? gust.flow : 0; },
     get fire() { return gust.fire.visible ? gust.level : 0; },
+    /** Whether what stands on her bow is a world's air, in its colours, and not a star's fire. */
+    get airy() { return gust.sheath.uAir.value === 1; },
     /** How plainly the dust shows that tells the pilot which way she is going, 0 to 1. */
     get dust() { return motes.points.visible ? motes.uniforms.uDust.value : 0; },
 
@@ -300,11 +333,18 @@ export function makeSpace(renderer, stars) {
     render(renderer) { sky.render(renderer); },
 
     /** Draws the outside through a second eye, such as the ship's camera. That eye is turned in the sky's own frame. */
-    renderThrough(renderer, camera, target, options) { sky.renderThrough(renderer, camera, target, options); },
+    renderThrough(renderer, camera, target, { dust = true, ...options } = {}) {
+      const shown = motes.points.visible; motes.points.visible = shown && dust; // a camera is focused far beyond the dust
+      const hid = gust.hide(); // and what is on her own bow is not what a recorder is pointed at
+      sky.renderThrough(renderer, camera, target, options);
+      motes.points.visible = shown;
+      hid();
+    },
 
     dispose() {
       disposed = true;
       for (const body of bodies) body.dispose();
+      for (const planet of planets.values()) planet.dispose();
       motes.dispose();
       gust.dispose();
       tunnel.dispose();

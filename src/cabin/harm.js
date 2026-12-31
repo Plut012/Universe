@@ -2,6 +2,7 @@
 //
 //   Lamps flicker   live: while her frame is being worked (strain past the first creak), while her core nears its
 //                   amber line, and afterwards whenever she is shaken with wiring already hurt.
+//                   It makes no odds what works her: a star's gas, a planet's air, or ice.
 //   A lamp bursts   the cabin's own lamp, overhead. From then on she is lit by the star and her dials alone.
 //   Smoke           from behind the dash, thick while she is being hurt and a thread of it for as long as she is.
 //   Sparks          a cable shaken out of the brow, arcing. Worst while she is shaken; never quite quiet again.
@@ -9,7 +10,7 @@
 //   Soot            burnt on to the glass from below each time her skin is scorched.
 //
 // The last four and the lamp are marks: they are drawn from `readings.worn` and `readings.soot`, which are saved with
-// the ship and cleared only when she is mended at home. The moment each happens is told by the ship's 'broke' event.
+// the ship and go only as she is mended in port, at Earth, or with the new hull she wakes in. The moment each happens is told by the ship's 'broke' event.
 import * as THREE from 'three';
 import { printed, scatter } from '../look/print.js';
 import * as S from '../look/shapes.js';
@@ -95,7 +96,7 @@ export function buildHarm({ look, P, ship, flight }, { left }) {
     pen.globalAlpha = 1;
   }, { density: 48 });
   const sootPaint = new THREE.MeshBasicMaterial({ map: soot, transparent: true, depthTest: false, depthWrite: false });
-  for (const side of [0, 1]) {
+  for (const side of [0, 1, -1]) {
     // Forward the glass goes on down behind the lip, and the soot with it.
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(15, side ? 6.4 : 9.4), sootPaint), holder = new THREE.Group();
     pane.position.set(0, side ? 1.9 : 0.4, -WALL - 0.1);

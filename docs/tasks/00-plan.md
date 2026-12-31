@@ -12,7 +12,51 @@ Read `conventions.md` with every task.
 Second stretch, from the owner's playtest (`docs/inspiration/notes.md`, 2026-12-30):
 - [x] **07 The real dive.** Momentum, a long fall, a star that can destroy you, and a joystick to fly it with. Depends on: 06.
 - [x] **08 A window to look through.** A slim cockpit without words, and the hologram tablet. Depends on: 07.
-- [x] **09 The star's power.** Fuel pouring in, roar, rattle, damage. Depends on: 08.
+- [x] **09 The star's power.** Fuel pouring in, roar, rattle, damage; since joined to the planets, so that deep air does the same in its own colours. Depends on: 08.
+
+Third stretch, from the new vision (2026-12-30):
+- [x] **10 The Saturn pass.** Planets as things, a crossing drive, one close pass. Depends on: 08. **Built; its gate is not passed until the owner has flown it ten times** (`./run.sh --showcase`, The Saturn pass).
+- [x] **11 Real planets.** `tools/worlds.py` and `data/worlds.json`; see `docs/worlds.md`. Not read by the game until 10.
+- [ ] **12 Real stars.** Check every star within 20 light-years against current distances: add the missing ones (Teegarden's Star, GJ 3323, brown dwarfs), correct the wrong ones, drop any that are not really near. Same line as the planets: catalogues and code, no typing. It changes the chart, so it needs the jump tests. Depends on: nothing.
+
+- [x] **13 Cockpit and controls.** From the owner: "the cockpit ui and controls are bad". The stick, the open window, the panel. Research and reasons in `docs/research/cockpit-and-controls.md`. **Waits for the owner's hand.**
+
+- [x] **14 The other planets, and Earth as the port.** All nine worlds to cross to and pass; a new game, the jump home, a tow and waking all end in orbit of Earth; recordings are safe only there. Depends on: 10, 13. **Waits for the owner's hand** (`./run.sh --showcase`, The pass).
+
+**Found while building 14, for the playtest and for selling**
+- Crossing from Earth, a script that keeps the world 3 to 5 seconds ahead, over many dates: Venus and Mercury 27 to 51 s, Mars 29 to 54, Jupiter 32 to 50, Saturn 44 to 60, Uranus 51 to 68, Neptune 52 to 70, Pluto 62 to 86. Most of it is slowing down: nerve is worth more than distance. If the far ones still drag, the number is `cross.wayInSeconds`; under 27 it changes Saturn.
+- The throttle's range follows from the world she is bound for, so the same place on the lever is a different speed on the way to Mercury and to Pluto. The hoop and the seconds are what to fly by.
+- One pass at 0.2 radii up: of 20 scripts one was lost at Venus, one at Saturn, two at Neptune, and none elsewhere, each of them by flying into it. Where there is no air nothing but the ground pushes back, so Mercury, Mars and Pluto are the easy ones. Pay, or something else, will have to know that.
+- Jupiter's air is the shallowest of the deep ones (0.08 radii to Venus's 0.22), because its pull is strong: that is true, and it makes Jupiter the hardest place to take on gas.
+- Making port takes 10 to 12 s from beside Earth, however clumsily, because she settles by herself once low, slow and shut down (`port` in the tuning). It is the one place where something moves her that is neither engine nor gravity.
+- From the outer planets Earth stands within two degrees of the Sun and of its neighbours, so in the ring the port wins. To reach Venus from Neptune, go by way of Earth, or put the nose well to the side of it.
+- A planet behind the Sun, or behind the world she is beside, is not named. In orbit of Earth one can be gone for ten seconds or so, and then comes round.
+- `src/world/ledger.js` has `aboard` and `ashore`, by world: the best share and how many passes. Selling can read `ashore`; it does not yet know what has been paid for.
+- Events: `port` every time she settles, `home` only when she has been away. `ship.mend` fills and mends; `refit` is only for a new hull.
+- In software rendering a frame low over any of them costs what the Sirius dive does (290 to 320 ms, against 302). Not measured on a real graphics card.
+
+- [x] **15 The side views.** Left is engineering, right is survey, each a wide window over one working station; nothing in them stands for something that is not there. Depends on: 13, 14.
+
+**Found while building 15**
+- The spare power (`FEEDS` in `src/ship/ship.js`): an unfed engine has 55% of its push. FILM fed is worth about 1.4 times the film, for slightly more ships lost on a bold pass of Saturn (11 of 24 against 9). COOL fed, a good pilot leaves Sirius with 81% of the hull instead of 29%, five seconds later and with a little less fuel; at Barnard's Star the weak engine cannot hold her in the gas and the tank stays half empty. ENGINE is exactly how she flew before. The numbers: `ship.unfedEngine`, `ship.fedCooling`, `world.fedFilm`.
+- The film's pictures are taken through `renderThrough` from where she is, straight down, at most five a second. They are not in a saved game; the frames' worth is.
+- For selling: `ledger.ashore` is what there is to sell, and the book's right-hand page is where a price would go.
+- For parts: the four bays on the left wall already show a part when `ship.parts` has it. Nothing gives one yet.
+- For another ship: panes are `SIDE_PANES` in `src/cabin/shell.js`, the rack is `CANS` in `src/cabin/right.js`, the mug and cactus are this ship's own.
+
+**Found while building 13, for the playtest**
+- The question to settle by feel: should the stick stay (now) or spring back (menu)? Full turn, then hands off: staying, a click stops her within 12°; springing back, she runs on 22° in 1.5 s. Before, it was 57° in 4.5 s.
+- `flight.sideGrip` bends her course after her nose near planets: 4 s for a right angle, not 10, and she loses less speed than before. It is off on the fall to a star, which is as it was. Whether stars should have it too is a question for whoever flies.
+- Low and level, Saturn's edge is in the glass only about a quarter of the time. The ball and HEIGHT are there for that. If it is not enough, the next thing to try is letting her roll by herself until what is below is underneath.
+- Dials come from `dial` in `src/cabin/kit.js` and caution lights from the list `LIGHTS` in `src/cabin/forward.js`: a new one is a name there and one line saying when. A second ship wants the panel's layout as data; it is one table, `X`, already.
+
+**Found while building 10, for its gate and what follows**
+- Gears became one drive: engaged, the throttle picks a speed by ratios, 0.1 to 75 solar radii a second; let go, she stops in about a second beside whatever is near. True distances work: Sun to Saturn is 44 to 70 s, depending on nerve. No squeezing was needed.
+- Beside a world all lengths are in its radii (`flight.beside`), so the handling that was tuned for stars is the same there. `flight.fromStar` is where she is whatever she is beside.
+- Scripted passes, over 30 years of ring tilts: wide (1.5 radii up) fills about 10 in a hundred of the film and is never lost; low 23, lost about one time in ten; bold 40, lost about half the time, nearly always to the rings. Nobody human has flown it. If the rings kill too readily, the number is `world.ice`, and it is touchy: making one crossing of the B ring certain death, instead of 1% of a hull left, took low passes from 3 lost in 40 to 17; for how much height matters, `world.recordFrom`. Flown level and low, Saturn's edge is in the glass about 40% of the time, as at Sirius: the nose has to dip to see it.
+- To add a world: its shape in `src/world/world-facts.js`, its paints in `src/space/planet.js`. Since 14 there is a painter for each kind.
+- H does nothing while still in the solar system: the way back to Earth is F.
+- Old saves load, and find Saturn there.
 
 **Found while building 07, for 08 and 09**
 - Going round a star the nose sits 5° to 15° over its edge, so the star is at the very bottom of today's glass or just under it: at Sirius its edge shows for about a tenth of a skim, at Barnard's Star for most of it. Window below the nose is worth more than window above.
@@ -28,14 +72,19 @@ Second stretch, from the owner's playtest (`docs/inspiration/notes.md`, 2026-12-
 - Lamps go amber and red and nothing is ever green: no part of the cabin says all is well.
 - Not done: the right bay has only its porthole, so from the forward seat its wall is a sixth of a wide screen. Half the whole picture is glass; three quarters of its height in the middle.
 
-**Found while building 09, for whoever plays gate 1B and writes what comes after**
-- Nobody has heard it. Levels, spectrum and the order of things are measured (`test/star-power.js`); whether the rumble is felt, the howl frightens and the hush is a reward is for ears. `showcase/#power` is the place to judge it: Sound on, drag the depth.
-- Harm is one number, `readings.worn`: the worst of hull lost and core past amber since she was last home. The scripted good pilot at Sirius comes out with the lamp burst, smoke, the cable down and a crack (hull 0.38, core peaking 0.85); at Barnard's Star with nothing but a flicker. If that is too much at Sirius, the four sliders "Harm at which..." move the ladder without touching the flight.
-- A greedy dive is over in about a second and a half of gas, so the ladder has no time: fire up the glass, the lamp, white. The slow ladder belongs to whoever lingers at 0.8 to 0.95.
-- After the lamp bursts the cabin is dark until home, lit by the dials and whatever star is near. That is meant; `EMBER` in `src/cabin/harm.js` is how much of it is left.
-- `test/pilots.js` has `hover(flight, { depth })`, which holds a real ship at one depth. The exhibit, the sound tests and the picture tests all stand on it.
-- `./test.sh` now gives each group of tests its own page, three at a time, and fails if a group named in `test/tests.js` comes back empty.
-- Not done: the scoop has no part you can see on the dash (it is heard, felt as a jolt, and seen as gas going in); smoke does not fog the whole cabin; the sound far out and a third of the way in are the same, by design, so the first sign of a star is to the eye.
+**Found while building 09, and joining it to the planets**
+- Nobody has heard it. Levels, spectrum and the order of things are measured (`test/star-power.js`); whether the rumble is felt, the howl frightens and the hush is a reward is for ears. `showcase/#power` is the place to judge it: Sound on, drag the depth, at a star and then beside Jupiter.
+- Harm is one number, `readings.worn`: the worst of hull lost and core past amber since she was last mended. As it climbs a lamp bursts, she smokes, a cable arcs and the glass cracks, always in that order, whatever did it: a star, deep air or ice. The four sliders "Harm at which..." move the ladder without touching the flight.
+- It mends where she mends. In port at Earth `ship.mend` takes the marks away at the pace it mends the hull, so the crack is seen to draw back; a new hull after the end has none.
+- Deep air does what a star's gas does, from the same readings: the scoop opens, gold gas winds in, the air she rams stands on her bow in that world's own colours with no white heat in it, she is shaken, and it roars as a wind with almost none of a star's rumble. Mars, Mercury and Pluto are silent and still. `view.air` is to a world what `view.depth` is to a star; beside a world `depth` stays 0, as 14 left it.
+- Crossing, there is no gas, no fire and no voice of a star, however near the Sun she passes.
+- Recorders: `space.renderThrough` takes her fuel and her fire out of the picture; cabin marks were never in it.
+- Fuel coming in shows on the dash as a small light under FUEL and a shiver of its needle. The long fuel glass went with the old dash.
+- After the lamp bursts the cabin is dark until port, lit by the dials and whatever is near. That is meant; `EMBER` in `src/cabin/harm.js` is how much of it is left.
+- `test/pilots.js` has `hover(flight, { depth })`, which holds a real ship at one depth of a star or of the world she is beside, and `dropBeside(flight, id)`. The exhibit and the sound and picture tests stand on them.
+- `./test.sh` gives each group of tests its own page, three at a time, and fails if a group named in `test/tests.js` comes back empty.
+- Changed on main's side to make this fit: planets and the catalogue's stars are now painted with the depth test on (they still write none), so that the solid fire on her bow hides what is behind it and pays for itself.
+- Not done: smoke does not fog the whole cabin; the sound far out and a third of the way in are the same, by design, so the first sign of a star is to the eye; ice has main's own clatter and nothing of mine added.
 
 **GATE 1B: the dive again.** It works when you can see out, you fly by feel, you know without being told that the star will kill you, and you go in anyway.
 

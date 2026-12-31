@@ -66,3 +66,12 @@ Images are in `~/rig/docs/art_inspiration/`: `highfleet_ui.jpg`, `elite_dangerou
 - "the gravity that we start in around the earth makes it very confusing, it just keeps pulling me around and around"
 
 What the code showed: the stick stays where the mouse left it, so she turns until its middle is found again, which a mouse cannot feel. And her berth is 0.75 radii over Earth, once round in about 38 s. Left alone she turns with it and it looks still; the first touch ends that, and Earth swings away at nearly 10 degrees a second.
+
+## After the two reviews, 2026-12-31
+The owner on `docs/reviews/2026-12-31-*.md`:
+- **Flying:** agrees with the review, including the slower quarter turn. "I want to feel realistic while also slightly futuristic."
+- **Ships:** the Surveyor first, the Diver next.
+- **Later:** "I always loved the feel in Elite Dangerous of taking off and landing at a spaceport. Some kind of intense and vibey garage thing."
+- **Exploration:** does not like the review's build ideas. "I'd like to lean on more ... a super vibey and creative chart map that the Pilot feels is really their own. In this sense, we can provide both progression as well as an immersive way to understand location. I'm imagining something of a futuristic hologram kind of pop-up." Simple, elegant, done well.
+- **Selling:** nobody should have to return anywhere to sell or profit from data. Perhaps later, for physical things that are carried.
+- A longer playtest is coming. The controls of task 16 have not been judged yet.

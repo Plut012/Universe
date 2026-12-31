@@ -14,8 +14,8 @@ A complete space exploration sim in our real universe. That is the core requirem
 2. **Jump**, and arrive at speed with a star in the window.
 3. **Notice.** The ship chimes by itself and marks what she senses, where it truly lies: a direction and a rough class, not the answer. There is no scan screen.
 4. **Make a pass.** Pick one, cross to it, and fly by. The recorders run themselves while you are close: lower, slower and steadier records more, and gravity, heat and rough air push back. The flying is the survey.
-5. **Risk it or bank it.** Unsold findings are lost with the ship. Fuel, heat and hull say how much farther you can go.
-6. **Dock and sell** at Earth. Findings become credits, and some point to somewhere new.
+5. **Risk it.** Findings not yet sent are lost with the ship. Fuel, heat and hull say how much farther you can go.
+6. **Send and sell** from wherever you are; data never has to be carried back. Findings become credits, and some point to somewhere new. Only things you can hold, if there ever are any, would need bringing home. *(Agreed 2026-12-31. How sending works is open; today recordings still go ashore at Earth.)*
 7. **Spend** on parts, or on another ship.
 
 ## Focus now
@@ -24,7 +24,7 @@ A complete space exploration sim in our real universe. That is the core requirem
 - **Immersion.** A simple UI that belongs to the ship.
 - **Progression.** Credits, parts and ships.
 
-**Not now, but never blocked:** mining, combat, walking round the ship, trade, landing, other people.
+**Not now, but never blocked:** taking off from and landing at a port, with an intense, vibey garage; mining, combat, walking round the ship, trade, landing, other people.
 
 ## The world
 - **No invented entities.** If no catalogue lists it, it is not in the game. A star with no known planets has none here.
@@ -47,6 +47,7 @@ A new feature may add one page to the tablet and one instrument to the cabin. If
 ## Progression
 - **Credits** come from findings. New, distant, dangerous and carefully done pays more; repeating yourself pays little.
 - **Parts** fit slots and are seen, heard and felt in the cabin. A part should let you do something new, not only raise a number.
+- **The next ships:** the Surveyor (far-going, great window, slow to turn), then the Diver (sheds heat, heavy, slit windows). Reasons in `docs/reviews/2026-12-31-flight-realness.md`.
 - **Ships** differ in character: handling, window, slots, sound and cabin. A dearer ship is better at something and worse at something else.
 - Money never buys away the danger of a star.
 - Destroyed, you keep your ship, parts and credits, and lose what you had not sold.

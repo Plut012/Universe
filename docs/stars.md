@@ -35,10 +35,14 @@ Told apart by brightness in Gaia's light: the faintest stars here reach about ma
 - **Gaia's own archive is CC BY-NC**, and the 10 parsec sample's table states no licence. So neither is kept: they are asked, compared and dropped. The same goes for the Gaia Catalogue of Nearby Stars (CC BY-NC).
 
 ## How sure
-Checked 2026-12-31. All 124 were found in the 10 parsec sample, 77 also in Gaia DR4. Half agree within 0.02%, nine in ten within 0.17%, and all but one within 2%. CNS5 and the 10 parsec sample both lean on Gaia's third release, so their agreement shows that nothing was misread; DR4 is the newer measurement.
+Checked 2026-12-31. Of 124, 123 were found in the 10 parsec sample at their place, and 77 also in Gaia DR4. The last, WISE J0855-0714, is in the sample under its name at the same distance, but a little to one side: it moves faster than the check allows. Half agree within 0.02%, nine in ten within 0.17%, and all but one within 2%. CNS5 and the 10 parsec sample both lean on Gaia's third release, so their agreement shows that nothing was misread; DR4 is the newer measurement.
 - **EZ Aquarii** is the one that is not settled: 11.1 light-years here, from an older measurement; DR4 has one of its three stars at 11.7. It says `unsure`.
 - **Kruger 60, Ross 614 and Gl 661** rest on Hipparcos, to within 1 to 3%; **Wolf 424** (Gl 473) and **UV Ceti** differ by up to about 1% between catalogues. All are close pairs.
 - **Alpha Centauri** is 4.34. The 10 parsec sample still has 4.39, from an earlier orbit.
+
+## What went, 2026-12-31, and where it really is
+- **Only just outside:** Gl 555 (HN Librae, with its one planet) 20.4 light-years, not 19.8; Gl 338 20.7, not 19.0; Gl 644 21.2, not 18.7; GJ 3522 22.1, not 14.6; Gl 300 26.5, not 19.2. They come back if our edge moves out.
+- **Never near:** HIP 82724 about 205 light-years, HIP 83609 2,200, HIP 82725 7,900 and HIP 58910 8,200, by Gaia; slips of the Hipparcos satellite. For HIP 67593 no catalogue has any star within 20 light-years at that place.
 
 ## Known gaps
 - **Stars too close to their neighbour to be listed alone** are missing as companions, not as places: two of EZ Aquarii's three, and one each at GJ 1005, GJ 1245, Gl 268 and Gl 570. No source we may keep gives their brightness.

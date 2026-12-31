@@ -55,6 +55,7 @@ Fourth stretch, from the owner's playtest of 2026-12-31:
 - How it is made, what is still unsure and what is missing: `docs/stars.md`. 80 systems and 105 stars, where there were 83 and 108. HIP 58910, 83609, 82724 and 82725 are 200 to 8,000 light-years away and gone; so are six more. Seven came in, Teegarden's Star and GJ 3323 among them.
 - Range is still a cliff: at 7 light-years 3 systems can be reached by hops, at 7.5 60, at 9 (today) 79, at 10 all 80. In one jump from the Sun: 6 at 9, 7 at 10, 10 at 11, 20 at 12. Gl 169.1 is the one that waits for more range.
 - GJ 1061 is 12.0 light-years away, not 14.0, and GJ 1005 19.6, not 16.3: the two that moved farthest.
+- HN Librae (Gl 555) and its planet went, being 20.4 light-years away; five planets came in, at Teegarden's Star and GJ 3323.
 - **She cannot jump to a brown dwarf.** The 19 near ones are in `stars.dark`, with where they are and nothing made up; no part of the game shows them yet. The hologram could, as dark marks: Luhman 16 and WISE J0855-0714 are the nearest things to us after Barnard's Star.
 - `facts.distance` of any star has the light-years, the error and who measured it, for a survey page.
 - New stars have catalogue names nobody loves (LSR J1835+3259, WISE J1540-5101). A star's name for the dials is in `FAMILIAR` in `src/sky/catalogue.js`.

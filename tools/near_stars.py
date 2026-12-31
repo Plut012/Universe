@@ -16,7 +16,7 @@ from pathlib import Path
 DATA = Path(__file__).resolve().parent.parent / "data"
 CNS5 = DATA / "sources/cns5.csv"
 LY_PER_PC, NEAR_LY = 3.26156, 20.0
-SERVICE = "https://dc.g-vo.org/tap/sync"
+SERVICE = "https://dc.g-vo.org/tap/async"
 QUERY = """SELECT cns5_id, gj_id, component_id, n_components, primary_flag, gj_system_primary, hip_id, ra, dec, epoch, parallax, parallax_error, parallax_bibcode,
 pmra, pmdec, g_mag, bp_mag, rp_mag, g_mag_resulting, g_rp_resulting FROM cns5.main WHERE parallax > 100 ORDER BY parallax DESC"""
 # CNS5 is complete far beyond this, so a star said to be nearer and not in it was misplaced.
@@ -127,19 +127,31 @@ def fields(row):
 
 # --- Fetching and checking -------------------------------------------------------------------------
 
-def ask(query):
-    ask = urllib.request.Request(f"{SERVICE}?{urllib.parse.urlencode({'REQUEST': 'doQuery', 'LANG': 'ADQL', 'FORMAT': 'csv', 'MAXREC': 20000, 'QUERY': ' '.join(query.split())})}", headers={"User-Agent": "generic-client"})
+def call(address, **form):
+    """A page of the catalogue service. With a form, it is posted."""
+    asked = urllib.request.Request(address, data=urllib.parse.urlencode(form).encode() if form else None, headers={"User-Agent": "generic-client"})
+    with urllib.request.urlopen(asked, timeout=90) as reply: return reply.geturl(), reply.read().decode()
+
+def ask(query, patience=900):
+    """The answer to a query, as CSV. Left with the service as a job and called for, since a look through all of Gaia takes minutes when it is busy."""
     try:
-        with urllib.request.urlopen(ask, timeout=170) as reply: text = reply.read().decode()
+        job, _ = call(SERVICE, LANG="ADQL", FORMAT="csv", MAXREC=20000, REQUEST="doQuery", QUERY=" ".join(query.split()))
+        call(f"{job}/phase", PHASE="RUN")
+        until = time.monotonic() + patience
+        while (phase := call(f"{job}/phase")[1].strip()) in ("PENDING", "QUEUED", "EXECUTING"):
+            if time.monotonic() > until: sys.exit("The catalogue service is taking too long. Try again later.")
+            time.sleep(5)
+        if phase != "COMPLETED": sys.exit(f"The catalogue service gave up ({phase}): {call(f'{job}/error')[1][:300]}")
+        text = call(f"{job}/results/result")[1]
     except OSError as error: sys.exit(f"The catalogue service did not answer: {error}")
-    if text.lstrip().startswith("<") or len(text.splitlines()) > 20000: sys.exit(f"The catalogue service did not answer with a table: {text[:300]}")
+    if text.lstrip().startswith("<") or len(text.splitlines()) > 20000: sys.exit(f"The catalogue service did not answer with a whole table: {text[:300]}")
     return text
 
 def gather():
     text = ask(QUERY)
     CNS5.write_text(text)
     (CNS5.parent / "cns5.txt").write_text(f"""The Fifth Catalogue of Nearby Stars (CNS5), Golovin et al. 2023, A&A 670, A19.
-Table cns5.main at {SERVICE}, fetched {date.today()}: every row with a parallax over 100 mas, twenty of its columns, values unchanged.
+Table cns5.main at https://dc.g-vo.org/tap, fetched {date.today()}: every row with a parallax over 100 mas, twenty of its columns, values unchanged.
 Licence: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
 
 Most of its parallaxes are from the European Space Agency mission Gaia (https://www.cosmos.esa.int/gaia), processed by the Gaia Data Processing and Analysis Consortium.

@@ -95,7 +95,7 @@ export function buildHarm({ look, P, ship, flight }, { left }) {
     if (level > 0) { pen.globalAlpha = Math.min(0.6, 0.2 + 0.12 * level); pen.fillStyle = '#100c0d'; pen.fillRect(0, h - 0.16 * level - 0.5, w, 0.16 * level + 0.5); }
     pen.globalAlpha = 1;
   }, { density: 48 });
-  const sootPaint = new THREE.MeshBasicMaterial({ map: soot, transparent: true, depthTest: false, depthWrite: false });
+  const sootPaint = new THREE.MeshBasicMaterial({ map: soot, transparent: true, depthWrite: false }); // tested against the cabin's own mask, so only the glass that shows is painted
   for (const side of [0, 1, -1]) {
     // Forward the glass goes on down behind the lip, and the soot with it.
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(15, side ? 6.4 : 9.4), sootPaint), holder = new THREE.Group();
@@ -138,7 +138,7 @@ export function buildHarm({ look, P, ship, flight }, { left }) {
     for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.283, rad = k % 2 ? 0.05 : 0.15 + 0.1 * level; pen.lineTo(px(from[0] + Math.cos(a) * rad), py(from[1] + Math.sin(a) * rad)); }
     pen.fill(); pen.restore();
   }, { density: 96 });
-  const cracked = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH), new THREE.MeshBasicMaterial({ map: crack, transparent: true, depthTest: false, depthWrite: false }));
+  const cracked = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH), new THREE.MeshBasicMaterial({ map: crack, transparent: true, depthWrite: false }));
   cracked.position.set(0, 0.4, -WALL - 0.08); cracked.renderOrder = 2; cracked.visible = false;
   look.glass.add(cracked);
   look.print.add(crack);
@@ -148,7 +148,7 @@ export function buildHarm({ look, P, ship, flight }, { left }) {
   look.mesh(S.bar([[0, 0, 0], [0.05, -CABLE * 0.4, 0.02], [-0.04, -CABLE * 0.75, 0], [0, -CABLE, 0]], 0.05, 20), P.red, { on: cable, cast: false });
   look.mesh(S.rod([0, -CABLE, 0], [0.03, -CABLE - 0.14, 0], 0.025, 6), P.brass, { on: cable, cast: false });
   const drop = new Spring(1.52, { speed: 5.5, ratio: 0.16 }), tipAt = new THREE.Vector3();
-  const arc = look.lamp(look.group({ on: cable, at: [0, -CABLE - 0.1, 0.4] }), '#cfe4ff', 9);
+  const arc = look.lamp(look.group({ on: cable, at: [0, -CABLE - 0.1, 0.4] }), '#cfe4ff', 6.5);
   let arcing = 0, nextArc = 2;
 
   // --- Smoke, and the small bright things that fly: sparks, and splinters of the lamp -----------------

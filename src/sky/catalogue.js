@@ -6,7 +6,7 @@ const FAMILIAR = { 'Rigil Kentaurus': 'Alpha Centauri', Toliman: 'Alpha Centauri
   'Gl 65A': 'BL Ceti', 'Gl 65B': 'UV Ceti', 'Gl 244B': 'Sirius B', 'Gl 280B': 'Procyon B', 'Gl 71': 'Tau Ceti',
   'Gl 820A': '61 Cygni A', 'Gl 820B': '61 Cygni B', 'Gl 845': 'Epsilon Indi', 'Gl 780': 'Delta Pavonis',
   'Gl 702A': '70 Ophiuchi A', 'Gl 702B': '70 Ophiuchi B', 'Gl 54.1': 'YZ Ceti', 'Gl 388': 'AD Leonis', 'Gl 873': 'EV Lacertae' };
-const familiar = (name) => FAMILIAR[name] ?? name;
+export const familiar = (name) => FAMILIAR[name] ?? name;
 
 export async function loadCatalogue(base = new URL('../../data/', import.meta.url)) {
   const [bin, json] = await Promise.all([

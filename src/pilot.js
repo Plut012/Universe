@@ -236,6 +236,7 @@ export class Pilot {
     const holding = this.#focused();
     if (holding && (k.startsWith('Arrow') || k === ' ' || k === 'Enter')) return;
     const tablet = this.cabin.tablet;
+    if (tablet?.up && tablet.key?.(k, down, e.shiftKey)) { this.#chart(); return this.#taken(e); } // whatever is raised may have keys of its own
     if (tablet?.up && (k.startsWith('Arrow') || k === 'Enter')) {
       if (down && k === 'Enter') { if (!e.repeat && !tablet.set()) tablet.raise(false); this.#chart(); } else if (down) tablet.step(k === 'ArrowRight' || k === 'ArrowUp' ? 1 : -1);
       return this.#taken(e);

@@ -21,6 +21,11 @@ import { tuning } from '../tuning.js';
 const RAD = Math.PI / 180, AU_KM = 149597870.7, SUN_KM = 695700, EARTH_KM = 6371, OBLIQUITY = 23.4392911 * RAD;
 const baked = (await (await fetch(new URL('../../data/worlds.json', import.meta.url))).json()).systems;
 
+/** What the catalogues list round a star, under the star's own name there, whether or not she can fly to them yet: orbits, and how sure anyone is. */
+export const listed = (host) => baked[host] ?? [];
+/** Every star the catalogues list something round. */
+export const HOSTS = Object.keys(baked);
+
 /** Where a planet is on `day` (counted from noon on 1 January 2000, which is what the orbits are given for), in astronomical units from its star, in the axes of src/sky/coords.js. */
 export function placeOnOrbit({ axisAU: a, eccentricity: e, inclination, node, periapsis, longitude, days }, day) {
   const mean = (longitude + (360 * day) / days - periapsis) * RAD;

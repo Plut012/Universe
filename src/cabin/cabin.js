@@ -51,7 +51,7 @@ export function lightFrom(view) {
 }
 
 export function makeCabin(stage, { ship, flight, sky, light = null, log = [{ name: 'Sun', ly: 0, note: 'home port' }], guide = null, pilot = null, sound = null, ledger = null }) {
-  const paint = new Look({ ink: '#17100f', key: '#ffe9c6', shade: '#565a7a', from: DOME.toArray(), lamps: 9 });
+  const paint = new Look({ ink: '#17100f', key: '#ffe9c6', shade: '#565a7a', from: DOME.toArray(), lamps: 11 }); // nine of her own, and two for the hologram
   const P = paints(paint), env = { look: paint, P, stage, ship, flight, guide, pilot, sound, sky, ledger };
   const sun = paint.sun, centre = new THREE.Vector3(0, 0, -5);
   Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 12, bottom: -12, near: 1, far: 60 });

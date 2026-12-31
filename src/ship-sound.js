@@ -80,7 +80,7 @@ export class ShipSound {
         else hit({ pitch: 47, fall: 0.6, decay: 0.3, loud: (0.1 + 0.16 * hard) * k, noise: 0.3, cut: 170 });
       }),
       flight.on('jets', ({ check, hard }) => {
-        const k = tuning.cabin.turnFelt * (1 - 0.6 * this.hush), loud = (0.05 + 0.27 * hard ** 1.3) * (check ? 0.55 : 1) * k;
+        const k = tuning.cabin.turnFelt * (1 - 0.6 * this.hush), loud = (0.07 + 0.38 * hard ** 1.3) * (check ? 0.55 : 1) * k;
         if (k <= 0) return;
         hit({ pitch: check ? 48 : 58, fall: 0.55, decay: check ? 0.34 : 0.26, loud, noise: 0.35, cut: check ? 190 : 250 });
         if (!check) hit({ pitch: 124, fall: 0.6, decay: 0.05, loud: loud * 0.3, noise: 0.5, cut: 520 }); // the valve

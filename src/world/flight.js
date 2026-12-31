@@ -68,8 +68,8 @@ const about = (axis, angle) => [...times(axis, Math.sin(angle / 2)), Math.cos(an
 const IDLE = { from: null, nearest: null, away: false };
 /** How she lies to the nearest star: `height` over its face in radii of the main star, `depth` in its gas (0 above it, 1 where it kills, more below) and `closing`, radii a second towards it. */
 const CLEAR = { height: Infinity, depth: 0, closing: 0 };
-/** Her jets at rest: `firing` 'start', 'check' or null; whether a turn is `owed` its check; and the seconds before they can be heard again. */
-const COLD = { firing: null, owed: false, wait: 0 };
+/** Her jets at rest: `firing` 'start', 'check' or null; whether a turn is `owed` its check, and how fast it got (`peak`); how much is `asked` and `since` when; and the seconds before they can be heard again. */
+export const COLD = { firing: null, owed: false, peak: 0, asked: 0, since: 0, wait: 0 };
 /** How many frames there are on the recorders' film. */
 export const FRAMES = 16;
 /** A fresh film: `frames` are { patch, good }, one for each patch of ground she has been over, in the order she came to them; `good` is 0 to 1. `taking` is how well it is going now, and `low` whether she has been near enough to count. `resting`: she has been in port, and has not yet been clear of it. */
@@ -513,21 +513,23 @@ export class Flight {
 
   /**
    * What does the turning. Small changes of rate are the gyros' and nobody hears of them. A change of more than `jetsFrom` (for a ship of mass 1; less
-   * for a heavy one) is the jets', and 'jets' says when they fire: once as a turn starts, and once more, with `check`, as she is stopped again.
-   * `hard` is 0 to 1, by how much they have to change, and `twist` says which way round they push.
+   * for a heavy one) is the jets', and 'jets' says when they fire: once as a turn starts, and once more, with `check`, as it is stopped. A hand
+   * moves in strokes, so a start is told a tenth of a second into it, when it is plain how much is being asked, and a turn that only slackens
+   * between two of them is still the same turn. `hard` is 0 to 1, by how much they have to change, and `twist` says which way round they push.
    */
   #fire(own, wanted, dt) {
     const t = tuning.flight, { jets, twist, ship } = this, from = t.jetsFrom / DEG / ship.mass, top = Math.hypot(t.pitchRate, t.yawRate) / 1.4;
     // A tilt is quicker than the other two, and is not heard as a harder turn for that.
-    const share = [1, 1, t.yawRate / t.rollRate], [w, a] = [own, twist].map((v) => v.map((x, i) => x * share[i])), change = wanted.map((v, i) => (v - own[i]) * share[i]);
-    const spin = size(w), more = size(change), checks = dot(w, a) < 0;
+    const share = [1, 1, t.yawRate / t.rollRate], [w, a] = [own, twist].map((v) => v.map((x, i) => x * share[i])), more = size(wanted.map((v, i) => (v - own[i]) * share[i]));
+    const spin = size(w), slows = dot(w, a) < 0, tell = (check, hard) => { Object.assign(jets, { firing: check ? 'check' : 'start', owed: !check, peak: spin, asked: 0, since: 0, wait: 0.25 }); this.#events.emit('jets', { check, hard: clamp(hard / top), twist: [...twist] }); };
     jets.wait = Math.max(0, jets.wait - dt);
-    if (jets.firing === 'start' && (checks || more < from / 2)) jets.firing = null;
-    if (jets.firing === 'check' && (!checks || spin < from / 4)) jets.firing = null;
-    const now = checks ? (spin > from * (jets.owed ? 0.5 : 1) && size(a) > from ? 'check' : null) : more > from ? 'start' : null;
-    if (!now || jets.firing || jets.wait) return;
-    Object.assign(jets, { firing: now, owed: now === 'start', wait: 0.25 });
-    this.#events.emit('jets', { check: now === 'check', hard: clamp((now === 'check' ? spin : more) / top), twist: [...twist] });
+    if (jets.firing === 'start' ? slows || more < from / 2 : !slows || spin < from / 4) jets.firing = null;
+    if (jets.owed) jets.peak = Math.max(jets.peak, spin);
+    const asks = !slows && more > from * (jets.owed ? 2.2 : 1) * (jets.since ? 0.6 : 1);
+    jets.since = asks ? jets.since + dt : 0; jets.asked = asks ? Math.max(jets.asked, more) : 0;
+    if (jets.wait) return;
+    if (jets.owed && slows && spin < jets.peak * 0.7) tell(true, jets.peak);
+    else if (jets.since > 0.1 && !jets.firing) tell(false, jets.asked);
   }
 
   /** Keeps `aiming` up to date with the hand, and returns the degrees off the target, or null without one. */
@@ -639,6 +641,7 @@ export class Flight {
     this.turning = [this.dice.between(-0.5, 0.5) * rough, this.dice.between(-1, 1) * rough, 0]; // a rough jump leaves it tumbling
     this.tossed = [0, 0, 0];
     this.#quiet();
+    if (size(this.turning) > t.jetsFrom / DEG) Object.assign(this.jets, { owed: true, peak: size(this.turning) }); // tumbling, she has it to pay back
     this.speed = 0;
     this.flare = 0;
     this.nextFlare = this.dice.between(20, 34) + t.flareWarningSeconds;

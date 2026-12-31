@@ -17,8 +17,8 @@
 //
 // What a star does to her is shown here and decided nowhere here: `cabin.harm` (harm.js) draws flicker, the burst lamp, smoke,
 // the arcing cable, the crack and the soot from `ship.readings`; the shake and its slow heave come from `readings.shake` and
-// `flight.view.depth`; the light from under the nose from `light().fire` and the fuel going in.
-// What her weight does to whoever is aboard is `cabin.weight` (weight.js). `cabin.state().harm` says what shows.
+// `flight.view.depth`; the light from under the nose from `light().fire` and the fuel going in. `cabin.state().harm` says what shows.
+// What her weight does to whoever is aboard is `cabin.weight` (weight.js).
 import * as THREE from 'three';
 import { Look } from '../look/look.js';
 import { Spring } from '../controls/motion.js';

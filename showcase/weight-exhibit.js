@@ -2,6 +2,7 @@
 // the side jets. Off, each is as it was before there was any of it. "The turn" and "The run" fly the same thing every time, by the ship's own mark and
 // throttle, so that what differs is only the switches; or hold the mouse and fly it yourself. Nothing here is saved, and leaving puts every number back.
 import { game } from '../src/game.js';
+import { COLD } from '../src/world/flight.js';
 import { cross, plus, size, swing, times, turned, unit } from '../src/world/near-star.js';
 import { tuning } from '../src/tuning.js';
 import { dropBeside } from '../test/pilots.js';
@@ -29,7 +30,7 @@ export function weightExhibit(stage, options = {}) {
   /** Back where it begins: clear of Saturn, which lies off to one side, at rest or going along at a steady pace. */
   const begin = (throttle) => {
     const nose = turned([0, 0, -1], seat.heading), warm = throttle > 0;
-    Object.assign(flight, { at: [...seat.at], heading: [...seat.heading], turning: [0, 0, 0], tossed: [0, 0, 0], twist: [0, 0, 0], velocity: times(nose, throttle * tuning.flight.topSpeed), jets: { firing: null, owed: false, wait: 0 } });
+    Object.assign(flight, { at: [...seat.at], heading: [...seat.heading], turning: [0, 0, 0], tossed: [0, 0, 0], twist: [0, 0, 0], velocity: times(nose, throttle * tuning.flight.topSpeed), jets: { ...COLD } });
     Object.assign(ship.state, { fuel: 1, burn: throttle, warm: warm ? 1 : 0, lit: warm }); Object.assign(c, { throttle, brake: 0, pitch: 0, yaw: 0, roll: 0, mark: null });
   };
   let script = null, t = 0;

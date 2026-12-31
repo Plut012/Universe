@@ -81,7 +81,7 @@ export async function livingShip({ test, ok, near, stars }) {
       ok(good.fuelMost - good.from > 2 * (timid.fuelMost - timid.from), `good at ${name} should bring much more than timid`);
       ok(greedy.destroyed && greedy.to === 0, lines.at(-1));
       for (const d of [timid, good, greedy]) ok(d.firstGas > 20 && d.firstGas < 40, `the fall at ${name} took ${f(d.firstGas, 0)} s`);
-      hurt += good.hull < 0.99;
+      hurt += all.reduce((sum, d) => sum + d.hull, 0) / all.length < 0.99; // as a rule, over the five
     }
     ok(hurt >= 5, `only ${hurt} of the good pilots had a scratch on them`);
     return lines.join('\n      ');

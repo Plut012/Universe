@@ -11,6 +11,7 @@ import { Dice } from '../src/world/random.js';
 import { fromSeat, noseInCabin, seatView } from '../src/cabin/seat.js';
 import { tuning } from '../src/tuning.js';
 import { CAUSES, toggle, weightExhibit } from '../showcase/weight-exhibit.js';
+import { turnTo } from './hand.js';
 import { dB, heard } from './listen.js';
 import { arrive, dropBeside, hover, jumpTo, sunward } from './pilots.js';
 
@@ -85,6 +86,8 @@ export async function weightTests({ test, ok, near, stars, stage, run }) {
     const held = (axis, seconds) => { const flight = alone(), said = listen(flight); fly(flight, 6, (t) => { flight.ship.controls[axis] = t < seconds ? 1 : 0; }); return words(said); };
     for (const axis of AXES) for (const seconds of [0.6, 1, 3]) ok(held(axis, seconds) === 'start,check', `the stick held for ${seconds} s, ${axis}: ${held(axis, seconds)}`);
     ok(words(turn(60, 1, (x) => ok(x.cross(true) === null, 'crossing'))) === 'start,check', 'crossing to a planet it is the same');
+    // By a person's hand, which comes in strokes and slackens between them, it is still one turn.
+    for (const degrees of [30, 60, 90]) for (const seed of [1, 2, 3]) { const flight = alone(1, seed), said = listen(flight); turnTo(flight, 'follow', degrees, 30, { seed }); ok(words(said) === 'start,check' && said[0].hard > 0.3, `${degrees}° by hand, ${seed}: ${said.map((s) => `${s.what} ${f(s.hard)}`)}`); }
     // Nothing is asked of her: out in the open, in port, high over a world, and falling to a star through its gas.
     const berth = new Flight({ ship: new Ship({ seed: 3 }), stars, seed: 3 }), high = alone(); dropBeside(high, 'saturn', 7); high.velocity = [0, 0, 0]; high.ship.controls.throttle = 0; fly(high, 2);
     for (const [where, flight] of [['in the open', alone()], ['in port', berth], ['held high over Saturn', high], ['falling to Sirius', arrive(stars, 'sirius', { seed: 7 })]]) { const said = listen(flight); fly(flight, where === 'falling to Sirius' ? 25 : 60); ok(!said.length, `left alone ${where}: ${words(said)}`); }

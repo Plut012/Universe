@@ -28,7 +28,7 @@
   "flight": {
     "thrust": 0.42, "topSpeed": 1.5, "gripFrom": 0.4, "brakes": 0.4, "pitchRate": 0.72, "yawRate": 0.47, "rollRate": 1, "sideGrip": 2, "sidePush": 1, "openHeight": 32, "turnSeconds": 0.45, "buffet": 0.2, "gusts": 0.15,
     "settle": 1.6, "settleDegrees": 35, "letGoDegrees": 22, "helpHeight": 4, "stickReach": 486, "stickSlack": 0.06, "stickCatch": 0.12, "stickRest": 0.35,
-    "follow": 3.8, "brakeAt": 0.8, "jetsFrom": 9, "markLead": 28, "markPixels": 11, "markSlack": 3, "markDegrees": 6,
+    "follow": 3.8, "brakeAt": 0.7, "jetsFrom": 9, "markLead": 28, "markPixels": 11, "markSlack": 3, "markDegrees": 6,
     "arriveDistance": 30, "arriveSpeed": 0.75, "homeDistance": 26,
     "gravity": 0.2, "gravityContrast": 0.35, "companionPull": 2.2, "companionSpread": 0.8, "tide": 3,
     "light": 1.8, "lightContrast": 2, "gasDepth": 0.5, "gasContrast": 1, "scoopGas": 0.02, "killGas": 0.45,

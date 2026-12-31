@@ -9,11 +9,8 @@ import { Ship } from '../src/ship/ship.js';
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 const TICK = 1 / 30, RAD = Math.PI / 180;
 
-/**
- * Points the nose at a direction in the sky, as a hand on the stick would that knows her weight: it begins to check a turn before the nose is there,
- * allowing for `early` seconds of the way she is still turning.
- */
-export function steer(flight, way, early = 0.15) {
+/** Points the nose at a direction in the sky, as a hand on the stick would. `early`: how many seconds of the way she is still turning they allow for, and so begin to check her. */
+export function steer(flight, way, early = 0) {
   const [x, y, z, w] = flight.view.heading, local = turned(way, [-x, -y, -z, w]);
   const c = flight.ship.controls, [up, right] = flight.turning.map((w) => w * early);
   c.yaw = local[2] > 0 ? Math.sign(local[0] || 1) : clamp((local[0] - right) * 3, -1, 1);
@@ -184,7 +181,10 @@ export function crossTo(flight, id, { hold = 5, drop = 14, limit = 150 } = {}) {
     return unit(plus(times(size(nearest) > 1e-6 ? unit(nearest) : unit(cross(direction, [0, 1, 0])), 9), from, -1));
   };
   ship.controls.throttle = 0;
-  const lined = pass(flight, () => dot(turned([0, 0, -1], flight.heading), way()) > 0.9999, () => steer(flight, way()), 40);
+  // Falling towards the world she is beside, they do not wait to be lined up: as soon as the nose is away from it, she is driven off it.
+  const falls = () => flight.beside && !flight.port && dot(flight.velocity, flight.at) < 0 && size(flight.at) < 13;
+  const lined = pass(flight, () => dot(turned([0, 0, -1], flight.heading), way()) > 0.9999, () => { steer(flight, way()); ship.controls.throttle = falls() && dot(turned([0, 0, -1], flight.heading), unit(flight.at)) > 0.3 ? 1 : 0; }, 40);
+  ship.controls.throttle = 0;
   // In orbit the world she is beside may be in the way: it goes by.
   let why = 'blocked';
   const waited = pass(flight, () => (why = flight.cross(true)) !== 'blocked', () => steer(flight, way()), 60);

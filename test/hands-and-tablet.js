@@ -201,7 +201,7 @@ export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
       press('p'); press('p', false); wide = null; refusals = 1e9; doc.documentElement.requestFullscreen = () => Promise.reject(new Error('no'));
       $('paused').click(); await tick(120); if (s.paused) await tick(3000); ok(!s.paused && !s.held && page.getComputedStyle($('menu')).display !== 'none', 'refused for good, she flies all the same');
       go(3); // past the slow start
-      const calls = []; s.sound.context = { currentTime: 0, resume: () => calls.push('on'), suspend: () => calls.push('off'), close: () => {} }; s.sound.master = { gain: { cancelScheduledValues() {}, setTargetAtTime: (v) => calls.push(v) } }; s.sound.on = true; c.noise.update = () => {};
+      const calls = []; s.sound.context = { currentTime: 0, resume: () => calls.push('on'), suspend: () => calls.push('off'), close: () => {} }; s.sound.master = { gain: { cancelScheduledValues() {}, setTargetAtTime: (v) => calls.push(v) } }; s.sound.on = true; c.noise.update = () => {}; s.sound.hit = () => {}; // the engine's thud and the like, which this stand-in has no way to play
       const calm = $('paused').hidden && !$('cabin').inert && !s.paused;
       ok(calm, 'and nothing is left over from all that');
 

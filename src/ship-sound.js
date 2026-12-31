@@ -76,11 +76,11 @@ export class ShipSound {
         const k = tuning.cabin.pushFelt * (1 - 0.6 * this.hush);
         if (flight.phase !== 'cruise' || this.wait.thud > 0 || k <= 0) return; // a jump takes the engine out with a blow of its own
         this.wait.thud = 0.3;
-        if (on) { hit({ pitch: 56, fall: 0.5, decay: 0.42, loud: 0.3 * k, noise: 0.35, cut: 210 }); hit({ pitch: 38, fall: 1.25, decay: 0.7, loud: 0.1 * k, kind: 'triangle', after: 0.06 }); }
+        if (on) { hit({ pitch: 56, fall: 0.5, decay: 0.42, loud: 0.22 * k, noise: 0.35, cut: 210 }); hit({ pitch: 38, fall: 1.25, decay: 0.7, loud: 0.08 * k, kind: 'triangle', after: 0.06 }); }
         else hit({ pitch: 47, fall: 0.6, decay: 0.3, loud: (0.1 + 0.16 * hard) * k, noise: 0.3, cut: 170 });
       }),
       flight.on('jets', ({ check, hard }) => {
-        const k = tuning.cabin.turnFelt * (1 - 0.6 * this.hush), loud = (0.09 + 0.2 * hard) * (check ? 0.55 : 1) * k;
+        const k = tuning.cabin.turnFelt * (1 - 0.6 * this.hush), loud = (0.05 + 0.27 * hard ** 1.3) * (check ? 0.55 : 1) * k;
         if (k <= 0) return;
         hit({ pitch: check ? 48 : 58, fall: 0.55, decay: check ? 0.34 : 0.26, loud, noise: 0.35, cut: check ? 190 : 250 });
         if (!check) hit({ pitch: 124, fall: 0.6, decay: 0.05, loud: loud * 0.3, noise: 0.5, cut: 520 }); // the valve

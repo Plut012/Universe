@@ -8,6 +8,7 @@ import { flyExhibit } from './fly-exhibit.js';
 import { passExhibit } from './pass-exhibit.js';
 import { powerExhibit } from './power-exhibit.js';
 import { handExhibit } from './hand-exhibit.js';
+import { weightExhibit } from './weight-exhibit.js';
 
 export const exhibits = [
   { id: 'long-wave', title: 'Long Wave', make: longWave, notice: 'Notice: does turning the knob feel good with nothing else happening?' },
@@ -18,6 +19,7 @@ export const exhibits = [
   { id: 'chart', title: 'The tablet', make: chartExhibit, notice: 'Notice: is it faint enough to forget and plain enough to read? Which stars can you reach, at 5 light-years and at 16?' },
   { id: 'ship', title: 'The ship outside', make: shipExhibit, notice: 'Notice: the cabin with the painted outside behind the glass. Does the star light the cabin from where it truly is?' },
   { id: 'hand', title: 'The hand', make: handExhibit, notice: 'Notice: which habit do you stop thinking about? Hold the mouse, bring five stars into the ring, then change habit and do it again. Try Tab as well.' },
+  { id: 'weight', title: 'Her weight', make: weightExhibit, notice: 'Notice: with Sound on and your eyes half shut, press The turn. Do you know that something heavy started, carried, and had to be stopped? Take one of the four away and press it again.' },
   { id: 'fly', title: 'Flying', make: flyExhibit, notice: 'Notice: is the fall long enough to choose in? Keep the nose a ring’s width off the star’s edge: does she swing round it like something heavy?' },
   { id: 'pass', title: 'The pass', make: passExhibit, notice: 'Notice: do you want to go round again? At Saturn, stay wide of the rings over the poles, or go between them and the clouds. Would you know each world without its name?' },
   { id: 'power', title: 'The star’s power', make: powerExhibit, notice: 'Notice: turn the sound on, cover the dash with a hand and drag the depth. Could you say how deep she is? Is the quiet far out a relief? Then let it hurt her. Try Jupiter and Mars after a star.' },

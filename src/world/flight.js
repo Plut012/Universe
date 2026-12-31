@@ -429,7 +429,7 @@ export class Flight {
   #hold({ gravity, pull }, pace) {
     const t = tuning.world, { ship } = this;
     this.holding = 0;
-    if (!this.beside || pace > t.still || ship.burn > 0.02 || ship.brake > 0.02) return [0, 0, 0];
+    if (!this.beside || pace > t.still || Math.max(ship.throttle, ship.burn) > 0.02 || ship.brake > 0.02) return [0, 0, 0];
     // They give way over a stretch of height and of speed, not all at once.
     const able = clamp((1 - gravity / t.thrusters) / 0.4) * clamp((1 - pace / t.still) / 0.4), want = plus(times(pull, -1), this.velocity, -0.5), most = Math.min(1, t.thrusters / (size(want) || 1));
     this.holding = clamp((size(want) * most * smooth(able)) / t.thrusters);

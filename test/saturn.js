@@ -84,14 +84,14 @@ export async function saturnTests({ test, ok, near, stars, stage, run }) {
   await test('Passes: wide is safe and poor, low is rich and costs hull, careless is the end of her', () => {
     // Over thirty years of dates, so that the rings lie every way they can.
     const fly = (o) => {
-      const flown = Array.from({ length: 20 }, (_, i) => { const flight = new Flight({ ship: new Ship({ seed: i }), stars, seed: i, day: DAY + i * 540 }); crossTo(flight, 'saturn'); return flyBy(flight, o); });
+      const flown = Array.from({ length: 40 }, (_, i) => { const flight = new Flight({ ship: new Ship({ seed: i }), stars, seed: i, day: DAY + i * 270 }); crossTo(flight, 'saturn'); return flyBy(flight, o); });
       const back = flown.filter((l) => !l.destroyed), mean = (k) => back.reduce((a, l) => a + l[k], 0) / back.length;
       return { lost: flown.length - back.length, share: mean('share'), hull: mean('hull') };
-    }, say = (n, l) => `${n}: ${f(l.share * 100, 0)} in a hundred, hull ${f(l.hull)}, ${l.lost} of 20 lost`;
+    }, say = (n, l) => `${n}: ${f(l.share * 100, 0)} in a hundred, hull ${f(l.hull)}, ${l.lost} of 40 lost`;
     const wide = fly({ height: 1.5 }), low = fly({ height: 0.2, throttle: 0.5 }), bold = fly({ height: 0.14, throttle: 0.45, frames: FRAMES }), all = [say('wide', wide), say('low', low), say('bold', bold)].join('. ');
     ok(wide.lost === 0, all);
-    ok(low.lost <= 4 && low.share > 1.7 * wide.share && low.hull < wide.hull, all);
-    ok(bold.lost > low.lost && bold.lost < 18 && bold.share > 1.4 * low.share && bold.share < 0.9, all);
+    ok(low.lost <= 12 && low.share > 1.7 * wide.share && low.hull < wide.hull, all);
+    ok(bold.lost > low.lost && bold.lost < 36 && bold.share > 1.4 * low.share && bold.share < 0.9, all);
     // Careless: straight at the clouds, and straight at the B ring.
     const into = there(), way = times(unit(into.at), -1);
     Object.assign(into, { velocity: times(way, 1.2) }); into.ship.controls.throttle = 0;

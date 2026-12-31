@@ -276,7 +276,7 @@ SABOTAGE = [
     ("an old game wakes with its engine cold", "src/ship/ship.js", "if (state.burn === undefined)", "if (false)", "The engine lights"),
     ("a turn put away is forgotten", "src/world/flight.js", "jets: { ...COLD, ...d.jets }", "jets: { ...COLD, wait: 9 }", "The engine lights"),
     ("coming round is not felt", "src/world/flight.js", "inShip(plus(push, bent), this.heading)", "inShip(push, this.heading)", "While her course"),
-    ("the side jets hiss for ever", "src/ship-sound.js", "0.15 * flight.bending ** 0.8", "0.1", "While her course"),
+    ("the side jets hiss for ever", "src/ship-sound.js", "flown && !flight.crossing && flight.bending > 0.01 ? 0.15 * flight.bending ** 0.8 * open : 0", "flown ? 0.1 : 0", "While her course"),
     ("her weight drowns a star", "src/ship-sound.js", "const k = tuning.cabin.turnFelt *", "const k = 6 * tuning.cabin.turnFelt *", "Sound of her weight"),
     ("the exhibit leaves her light", "showcase/weight-exhibit.js", "put(off.get(id)); off.delete(id);", "off.delete(id);", "The exhibit of her weight"),
     ("head turns the wrong way", "src/cabin/cabin.js", "const WAYS = { left: 1, forward: 0, right: -1 };", "const WAYS = { left: -1, forward: 0, right: 1 };", "head turns"),

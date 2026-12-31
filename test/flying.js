@@ -222,7 +222,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       const landed = begin(stars, flying, 99); pass(landed.flight, () => landed.flight.phase === 'cruise', () => {}, 20);
       ok(landed.resumed && landed.flight.system.id === 'sirius' && landed.flight.view.star.distance > 24, `saved in a jump before the real dive, she came out ${landed.flight.view.star.distance} radii off`);
       console.warn = (m) => warned.push(m);
-      for (const spoil of [(d) => delete d.flight.at, (d) => (d.flight.system = 'nowhere'), (d) => (d.flight.heading = [null, 0, 0, 1]), (d) => (d.flight.phase = 'jumping'), (d) => (d.ship = {})]) {
+      for (const spoil of [(d) => delete d.flight.at, (d) => (d.flight.system = 'nowhere'), (d) => (d.flight.heading = [null, 0, 0, 1]), (d) => (d.flight.phase = 'jumping'), (d) => (d.ship = {}), (d) => delete d.ship.controls]) {
         const bad = recall(); spoil(bad);
         const fresh = begin(stars, bad, 3);
         ok(!fresh.resumed && fresh.flight.system.id === 'sun' && fresh.ship.readings.fuel === 1, `a spoiled save gave ${fresh.flight.system.id}`);
@@ -232,7 +232,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       forget();
       ok(recall() === null, 'forgotten');
     } finally { console.warn = warn; if (was === null) localStorage.removeItem('space-console.game'); else localStorage.setItem('space-console.game', was); }
-    ok(warned.length === 5, `each spoiled save should be mentioned in the console: ${warned.length}`);
+    ok(warned.length === 6, `each spoiled save should be mentioned in the console: ${warned.length}`);
   });
 
   // --- The card -------------------------------------------------------------------------------------------

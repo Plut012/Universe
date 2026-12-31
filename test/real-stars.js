@@ -17,11 +17,13 @@ function spread(systems, ly) {
 }
 
 export async function realStars({ test, ok, near, stars }) {
-  const systems = gatherSystems(stars), all = [...stars.named.values()].filter((s) => s.system);
+  // Gathered when first asked for: if that fails, a test must say so, not the whole page fall silent.
+  let found; const there = () => (found ??= gatherSystems(stars)), all = [...stars.named.values()].filter((s) => s.system);
   const text = await (await fetch('../data/sources/cns5.csv')).text(), [head, ...lines] = text.trim().split('\n').map((l) => l.trim().split(','));
   const rows = lines.map((l) => Object.fromEntries(head.map((h, i) => [h, l[i]]))).map((r) => ({ ...r, ly: LY / r.parallax }));
 
   await test('Every near star is where the catalogue has it, with the measurement it rests on, and the ones people know are as far as they are', () => {
+    const systems = there();
     for (const s of all) {
       near(s.ly, LY / s.parallax, 0.006, `${s.name}, light-years from its own parallax`);
       ok(s.measured && s.parallaxError > 0, `${s.name} says who measured it, and how surely`);
@@ -39,6 +41,7 @@ export async function realStars({ test, ok, near, stars }) {
   });
 
   await test('None that belongs within 20 light-years is missing, and what was never near is gone', () => {
+    const systems = there();
     const at = (r) => { const t = (2000 - r.epoch) / 3.6e6, dec = +r.dec + (r.pmdec || 0) * t; return [+r.ra + ((r.pmra || 0) * t) / Math.cos(dec * Math.PI / 180), dec]; };
     const off = (s, [ra, dec]) => Math.hypot((((s.ra - ra + 540) % 360) - 180) * Math.cos(dec * Math.PI / 180), s.dec - dec), within = rows.filter((r) => r.ly < 20);
     for (const r of within) ok([...all, ...stars.dark.values()].some((s) => off(s, at(r)) < 0.03), `GJ ${r.gj_id} ${r.component_id}, ${r.ly.toFixed(2)} light-years, is missing`);
@@ -48,6 +51,7 @@ export async function realStars({ test, ok, near, stars }) {
   });
 
   await test('A brown dwarf is in the list and says it is dark; it is no system, nothing is worked out for it, and she cannot be sent there', () => {
+    const systems = there();
     const { flight } = begin(stars, null, 5, DAY), ids = new Set(systems.keys());
     near(stars.dark.size, 19, 0, 'brown dwarfs');
     for (const s of stars.dark.values()) {
@@ -66,6 +70,7 @@ export async function realStars({ test, ok, near, stars }) {
   });
 
   await test('From the Sun: six systems in one jump of 9 light-years, all but one by hops; 8 opens most of them, 7 hardly any', () => {
+    const systems = there();
     const lines = [];
     for (const [ly, direct, hops] of [[7, 2, 3], [8, 3, 64], [9, 6, 79], [10, 7, 80], [12, 20, 80]]) {
       const got = spread(systems, ly);
@@ -76,6 +81,7 @@ export async function realStars({ test, ok, near, stars }) {
   });
 
   await test('A game saved before the stars were mended still opens: at a star that has gone, one that has moved, one with a new name, or bound for one', () => {
+    const systems = there();
     const saved = (change) => {
       const world = begin(stars, null, 5, DAY), flight = arrive(stars, 'wolf-359', { seed: 5 });
       const data = JSON.parse(JSON.stringify(packed({ ...world, flight, ship: flight.ship }, {})));

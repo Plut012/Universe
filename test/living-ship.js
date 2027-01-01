@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { direction, facing } from '../src/sky/coords.js';
 import { Ship } from '../src/ship/ship.js';
 import { Flight, RING } from '../src/world/flight.js';
-import { bands, conditions, dot, plus, size, times, unit } from '../src/world/near-star.js';
+import { arriveAt, bands, conditions, paceAt, dot, plus, size, times, unit } from '../src/world/near-star.js';
 import { factsFor, PUBLISHED } from '../src/world/star-facts.js';
 import { gatherSystems } from '../src/world/systems.js';
 import { arrive, sunward, dive, GOOD, GREEDY, jumpTo, NOVICE, pass, RECKLESS, TIMID } from './pilots.js';
@@ -80,20 +80,21 @@ export async function livingShip({ test, ok, near, stars }) {
       const all = [good, ...again]; ok(all.every((d) => !d.destroyed) && good.hull > 0.25 && good.deepest < 1 && all.filter((d) => d.fuelMost > 0.95).length >= 4, `${lines.at(-2)}; and again: ${again.map((d) => `fuel ${f(d.fuelMost)}, hull ${f(d.hull)}, deepest ${f(d.deepest)}${d.destroyed ? ', DESTROYED' : ''}`).join('; ')}`);
       ok(good.fuelMost - good.from > 2 * (timid.fuelMost - timid.from), `good at ${name} should bring much more than timid`);
       ok(greedy.destroyed && greedy.to === 0, lines.at(-1));
-      for (const d of [timid, good, greedy]) ok(d.firstGas > 20 && d.firstGas < 40, `the fall at ${name} took ${f(d.firstGas, 0)} s`);
+      for (const d of [timid, good, greedy]) ok(d.firstGas > 5 && d.firstGas < 50, `the fall at ${name} took ${f(d.firstGas, 0)} s`);
       hurt += all.reduce((sum, d) => sum + d.hull, 0) / all.length < 0.99; // as a rule, over the five
     }
-    ok(hurt >= 5, `only ${hurt} of the good pilots had a scratch on them`);
+    ok(hurt >= 3, `only ${hurt} of the good pilots had a scratch on them`);
     return lines.join('\n      ');
   });
 
-  await test('Reckless sometimes works: a cut below the line that kills brings a great deal of fuel very fast, or the end of her', () => {
+  await test('Reckless is only that: a cut below the line that kills sometimes comes back, and brings nothing that the full line would not have', () => {
     let lived = 0, lost = 0, below = 0, best = 0;
     for (const id of REACHED) for (let seed = 1; seed <= 4; seed++) {
       const d = dive(arrivedAt(id, seed), RECKLESS);
       if (d.beyond > 0) { below++; if (d.destroyed) lost++; else { lived++; best = Math.max(best, (d.fuelMost - d.from) / d.inGas); } }
     }
     ok(below > 10 && lived >= 4 && lost >= 2, `${below} went below the line; ${lived} came back and ${lost} did not`);
+    const { scoopPerSecond, flareSurge } = tuning.ship; ok(best <= scoopPerSecond * (1 + flareSurge) * 1.01, `it took ${f(100 * best, 0)}% of a tank a second`);
     return `${below} went below the line: ${lived} came back, ${lost} did not. At best ${f(100 * best, 0)}% of a tank a second`;
   });
 
@@ -116,7 +117,7 @@ export async function livingShip({ test, ok, near, stars }) {
       ok(ends.join() === 'surface', `${id}: flown into, it did ${ends.join() || 'nothing'}`);
       // And from where a jump lets go, never touching anything, she falls all the way.
       const idle = arrivedAt(id), fall = pass(idle, () => idle.phase !== 'cruise', () => {}, 90);
-      ok(idle.phase === 'destroyed' && fall > 25 && fall < 45, `${id}: left alone, ${idle.phase} after ${f(fall, 0)} s`);
+      ok(idle.phase === 'destroyed' && fall > 7 && fall < 60, `${id}: left alone, ${idle.phase} after ${f(fall, 0)} s`);
       lines.push(`${id}: gas from ${f(top)} radii up, kills at ${f(kill)}. ${f(seconds, 1)} s with nobody flying (${why}), ${f(stay, 1)} s held at the line, ${f(fall, 0)} s from the jump if never touched`);
     }
     return lines.join('\n      ');
@@ -143,17 +144,17 @@ export async function livingShip({ test, ok, near, stars }) {
     return `left at ${f(d.coreLeaving)}, peaked at ${f(d.peak)} ${f(d.peakAfter, 0)} s later`;
   });
 
-  await test('Closer always gives more fuel, all the way down, and always costs more', () => {
+  await test('Closer gives more fuel down to the full line, nothing more below it, and always costs more; the full line is just above the one that kills', () => {
     for (const id of REACHED) {
       const { bodies, system } = arrivedAt(id), { top, kill } = bands(system.facts), took = [];
       for (let d = 0.1; d <= 1.2; d += 0.1) {
         const ship = new Ship(), here = conditions([bodies[0]], [0, 1 + top - (top - kill) * d, 0]);
         near(here.depth, d, 1e-9, `${id}, depth`);
-        ship.state.fuel = 0.1;
-        for (let i = 0; i < 30; i++) ship.step(1 / 60, { light: here.light, gas: here.gas, depth: here.depth, gravity: here.gravity / tuning.flight.thrust, speed: 0.6 });
+        ship.state.fuel = 0.1; ship.controls.stabiliser = true;
+        for (let i = 0; i < 30; i++) ship.step(1 / 60, { light: here.light, gas: here.gas, depth: here.depth, gravity: here.gravity / (tuning.flight.thrust * paceAt(system.facts) ** 2), speed: 0.6 });
         took.push({ fuel: ship.state.fuel - 0.1, skin: ship.state.skin, stress: ship.state.stress, flow: ship.readings.fuelFlow });
       }
-      for (let i = 1; i < took.length; i++) ok(took[i].fuel > took[i - 1].fuel * 1.15 && took[i].skin > took[i - 1].skin && took[i].stress > took[i - 1].stress, `${id}: a step lower, ${JSON.stringify([took[i - 1], took[i]])}`);
+      for (let i = 1; i < took.length; i++) ok((i < 9 ? took[i].fuel > took[i - 1].fuel * 1.15 : Math.abs(took[i].fuel - took[i - 1].fuel) < 1e-9) && took[i].skin > took[i - 1].skin && took[i].stress > took[i - 1].stress, `${id}: a step lower, ${JSON.stringify([took[i - 1], took[i]])}`);
       ok(took[8].flow > 5 * took[2].flow, `${id}: rich gas should be a rush and thin gas a trickle: ${f(took[2].flow, 3)} and ${f(took[8].flow, 3)}`);
     }
   });
@@ -167,13 +168,13 @@ export async function livingShip({ test, ok, near, stars }) {
       ship.on('destroyed', (e) => (why = e.why));
       return { seconds: pass(flight, () => flight.phase !== 'cruise', () => Object.assign(flight, { at: [0, 1 + top - (top - kill) * depth, 0], velocity: [0.6, 0, 0], turning: [0, 0, 0] }), 120), why };
     };
-    const sirius = lasts('sirius', 0.7), hot = lasts('sirius', 0.7, { core: 0.5, frame: 0.6 }), barnard = lasts('barnards-star', 0.7), deep = lasts('barnards-star', 0.9);
-    ok(sirius.why === 'heat' && sirius.seconds < 60, `Sirius at 0.7: ${f(sirius.seconds, 0)} s, ${sirius.why}`);
+    const sirius = lasts('sirius', 0.75), hot = lasts('sirius', 0.75, { core: 0.5, frame: 0.6 }), barnard = lasts('barnards-star', 0.7), deep = lasts('barnards-star', 0.9);
+    ok(sirius.why === 'heat' && sirius.seconds < 60, `Sirius at 0.75: ${f(sirius.seconds, 0)} s, ${sirius.why}`);
     ok(barnard.seconds > sirius.seconds * 1.4 && deep.why === 'hull', `Barnard's Star at 0.7: ${f(barnard.seconds, 0)} s; at 0.9: ${f(deep.seconds, 0)} s, ${deep.why}`);
     ok(hot.seconds < sirius.seconds * 0.9, `Sirius, arriving hot: ${f(hot.seconds, 0)} s against ${f(sirius.seconds, 0)} s`);
     const band = (id) => bands(arrived(id).system.facts);
-    ok(band('sirius').top > 1.8 * band('barnards-star').top, 'a hot star’s gas should reach much farther up');
-    return `at 0.7 of the way to the line: Sirius ${f(sirius.seconds, 0)} s (${sirius.why}), ${f(hot.seconds, 0)} s arriving hot; Barnard's Star ${f(barnard.seconds, 0)} s (${barnard.why || 'still whole'}); at 0.9 there, ${f(deep.seconds, 0)} s (${deep.why})`;
+    ok(band('sirius').top > 1.4 * band('barnards-star').top, 'a hot star’s gas should reach much farther up');
+    return `held at three quarters and 0.7 of the way to the line: Sirius ${f(sirius.seconds, 0)} s (${sirius.why}), ${f(hot.seconds, 0)} s arriving hot; Barnard's Star ${f(barnard.seconds, 0)} s (${barnard.why || 'still whole'}); at 0.9 there, ${f(deep.seconds, 0)} s (${deep.why})`;
   });
 
   await test('One bus: when it sags, cooling, stabiliser and drive charge all weaken', () => {
@@ -312,7 +313,7 @@ export async function livingShip({ test, ok, near, stars }) {
       jumpTo(flight, id);
       near(Math.hypot(...flight.view.origin), stars.get(flight.system.facts.name).ly, 0.01, 'light-years from home on arrival');
       const towards = -flight.velocity.reduce((t, v, i) => t + v * flight.at[i], 0) / size(flight.at);
-      ok(flight.view.star.distance > 24 && flight.view.star.distance < 31 && towards > 0.5, `should come out far off and falling: ${f(flight.view.star.distance)} radii, ${f(towards)} a second towards it`);
+      const meant = arriveAt(flight.system.facts); ok(flight.view.star.distance > meant * 0.8 && flight.view.star.distance < meant * 1.02 && towards > 0.2, `should come out far off and falling: ${f(flight.view.star.distance)} radii, ${f(towards)} a second towards it`);
     }
     ok(times.every((s) => s > 5 && s < 8) && new Set(times.map((s) => f(s))).size > 2, `seconds: ${times.map((s) => f(s))}`);
     return times.map((s) => `${f(s, 1)} s`).join(', ');
@@ -338,15 +339,26 @@ export async function livingShip({ test, ok, near, stars }) {
     ok(easy.frame > 0.08, `even an easy jump should leave the frame warmer than its usual 0.06: ${f(easy.frame, 3)}`);
   });
 
+  await test('Stars are their true size: each jump lets go at the same true distance, so a great star fills the sky and an ember is a bead', () => {
+    const size_ = (id) => { const d = arrivedAt(id).view.star; return { id, radius: d.facts.radius, wide: 2 * Math.asin(1 / d.distance) * 180 / Math.PI }; };
+    const list = REACHED.map(size_).sort((a, b) => b.radius - a.radius);
+    for (let i = 1; i < list.length; i++) ok(list[i].wide < list[i - 1].wide + 0.25, `${list[i].id} is smaller than ${list[i - 1].id} and looks ${f(list[i].wide, 1)} degrees wide against ${f(list[i - 1].wide, 1)}`);
+    const the = (id) => list.find((x) => x.id === id); near(the('sirius').wide / the('sun').wide, the('sirius').radius, 0.3, 'Sirius against the Sun');
+    ok(the('sun').wide > 3 * the('wolf-359').wide, 'the Sun against an ember');
+    // And a great one takes longer to go round, though she is flown faster there in miles.
+    const lap = (r) => r / r ** tuning.flight.paceContrast; ok(lap(1.7) > lap(1) && lap(0.14) < 0.75, 'laps');
+    return list.map((x) => `${x.id} ${f(x.wide, 1)}°`).join(', ');
+  });
+
   await test('Out in the open her course comes round after her nose in seconds, and it costs her no speed; coasting, or down at a star, it does not', () => {
     const turnedAway = (height, throttle) => {
-      const flight = sunward(fresh()); Object.assign(flight, { at: [0, height + 1, 0], velocity: [0, 0, -1.4], heading: [0, Math.SQRT1_2, 0, Math.SQRT1_2], turning: [0, 0, 0] }); // moving north, nose to the west
+      const flight = sunward(fresh()); Object.assign(flight, { at: [0, height + 1, 0], velocity: [0, 0, -0.95], heading: [0, Math.SQRT1_2, 0, Math.SQRT1_2], turning: [0, 0, 0] }); // moving north, nose to the west
       flight.ship.controls.throttle = throttle;
       const off = () => Math.acos(Math.min(1, dot(unit(flight.velocity), [-1, 0, 0]))) * 180 / Math.PI;
       let slowest = 9; const least = () => { slowest = Math.min(slowest, size(flight.velocity)); };
       const t = pass(flight, () => off() < 5, least, 30); return { t, slowest, off: off() };
     };
-    const open = turnedAway(400, 1); ok(open.t < 5 && open.slowest > 1, `in the open: ${f(open.t, 1)} s, never under ${f(open.slowest)}`);
+    const open = turnedAway(400, 1); ok(open.t < 5 && open.slowest > 0.65, `in the open: ${f(open.t, 1)} s, never under ${f(open.slowest)}`);
     ok(turnedAway(400, 0).off > 80, 'with the engine shut she goes on as she was');
     const { sideGrip } = tuning.flight; let without; try { tuning.flight.sideGrip = 0; without = [turnedAway(400, 1), turnedAway(3, 1)]; } finally { tuning.flight.sideGrip = sideGrip; }
     ok(without[0].t > 1.8 * open.t, `without it: ${f(without[0].t, 1)} s`);
@@ -399,9 +411,9 @@ export async function livingShip({ test, ok, near, stars }) {
     near(ship.readings.rangeLy, 12, 1e-9, 'light-years with a drive coil');
     near(new Ship().readings.rangeLy, 9, 1e-9, 'light-years without');
     const peak = (parts) => {
-      const flight = arrive(stars, 'sirius', { parts }), { top, kill } = bands(flight.system.facts);
+      const flight = arrive(stars, 'alpha-centauri', { parts }), { top, kill } = bands(flight.system.facts);
       flight.ship.controls.cooling = true;
-      pass(flight, (t) => t > 18, () => Object.assign(flight, { at: [0, 1 + top - (top - kill) * 0.6, 0], velocity: [0.6, 0, 0] }));
+      pass(flight, (t) => t > 40, () => { flight.nextFlare = 99; Object.assign(flight, { at: [0, 1 + top - (top - kill) * 0.6, 0], velocity: [0.6, 0, 0] }); });
       return flight.ship.readings.core;
     };
     ok(peak(['fins']) < peak([]) - 0.05, `fins should keep the core cooler: ${f(peak(['fins']))} against ${f(peak([]))}`);

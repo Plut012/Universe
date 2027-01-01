@@ -1,7 +1,7 @@
 // The dive by itself: the real game, just out of a jump at whichever star you ask for, with room in the
 // tank. Nothing here is saved, and nothing you do in it touches the game you have going.
 import { game } from '../src/game.js';
-import { placeBodies, times } from '../src/world/near-star.js';
+import { arriveAt, arriveSpeed, placeBodies, times } from '../src/world/near-star.js';
 import { tuning } from '../src/tuning.js';
 
 const STARS = ['sirius', 'barnards-star', 'alpha-centauri', 'uv-ceti', 'sun'];
@@ -11,7 +11,7 @@ export function flyExhibit(stage, options = {}) {
   chosen = options.star ?? chosen;
   const cabin = game(stage, { keep: false, seed: 7, habits: { sound: false } }), { flight, ship } = cabin, system = flight.systems.get(chosen);
   const way = [Math.sin(1), 0, -Math.cos(1)];
-  Object.assign(flight, { system, beside: null, pass: null, port: false, bodies: placeBodies(system, flight.dice), at: times(way, -(options.distance ?? tuning.flight.arriveDistance)), velocity: times(way, tuning.flight.arriveSpeed), heading: [0, Math.sin(-0.5), 0, Math.cos(-0.5)], turning: [0, 0, 0] });
+  Object.assign(flight, { system, beside: null, pass: null, port: false, bodies: placeBodies(system, flight.dice), at: times(way, -(options.distance ?? arriveAt(system.facts))), velocity: times(way, arriveSpeed(system.facts)), heading: [0, Math.sin(-0.5), 0, Math.cos(-0.5)], turning: [0, 0, 0] });
   ship.state.fuel = 0.3;
   ship.controls.stabiliser = stabiliser;
   ship.step(1 / 120);

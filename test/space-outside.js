@@ -84,7 +84,7 @@ export async function spaceOutside({ test, ok, near, stars, renderer }) {
     ok(bs >= rs && rs + gs + bs > 600, `Sirius should be blue-white: ${[rs, gs, bs].map(Math.round)}`);
     ok(rb > 2 * bb && rb > gb, `Barnard’s Star should be red: ${[rb, gb, bb].map(Math.round)}`);
     const floodS = differing(sirius.px, emptyS) / SIZE ** 2, floodB = differing(barnard.px, emptyB) / SIZE ** 2;
-    ok(floodS > 4 * floodB && floodS > 0.3 && floodB < 0.2, `share of the window changed: Sirius ${floodS.toFixed(2)}, Barnard ${floodB.toFixed(2)}`);
+    ok(floodS > 2 * floodB && floodS > 0.5 && floodB < 0.32, `share of the window changed: Sirius ${floodS.toFixed(2)}, Barnard ${floodB.toFixed(2)}`);
     ok(dimmestS < dimmestB - 3, `faintest star still shown: beside Sirius ${dimmestS.toFixed(1)}, beside Barnard’s Star ${dimmestB.toFixed(1)}`);
     return `Sirius changes ${(floodS * 100).toFixed(0)}% of the window from 8 radii, Barnard’s Star ${(floodB * 100).toFixed(0)}%`;
   }));
@@ -104,10 +104,10 @@ export async function spaceOutside({ test, ok, near, stars, renderer }) {
   }));
 
   await test('A companion hangs at its true size and colour', () => with_((space) => {
-    // Alpha Centauri B seen from 7 of its own radii, 14 degrees left of A, which is 30 radii off.
+    // Alpha Centauri B seen from 9 of its own radii, 14 degrees left of A, which is 30 radii off.
     const way = [-Math.sin(14 * DEG), 0, -Math.cos(14 * DEG)], b = facts('Alpha Centauri B');
-    const pic = picture(space, view('Alpha Centauri', 30, { companions: [{ direction: way, distance: 7, facts: b }] }));
-    const cx = -Math.tan(14 * DEG) * scale, wanted = Math.tan(Math.asin(1 / 7)) * scale;
+    const pic = picture(space, view('Alpha Centauri', 30, { companions: [{ direction: way, distance: 9, facts: b }] }));
+    const cx = -Math.tan(14 * DEG) * scale, wanted = Math.tan(Math.asin(1 / 9)) * scale;
     near(inkedEdge(pic, cx, 0, 0, 1, wanted), wanted, 4, 'edge of the companion');
     const [r, g, bl] = pic.at(cx, 0, 4), [ar, ag, ab] = pic.at(0, 0, 2);
     ok(r > bl * 1.3 && bl / r < ab / ar, `B is the cooler and should be the oranger: B ${[r, g, bl].map(Math.round)}, A ${[ar, ag, ab].map(Math.round)}`);
@@ -142,12 +142,12 @@ export async function spaceOutside({ test, ok, near, stars, renderer }) {
   await test('Wherever fuel can be taken sparks of gas go by, and the stars are slow to come back after a blaze', () => with_((space) => {
     const sparks = (name, distance, speed = 0.6) => { for (let i = 0; i < 6; i++) space.update(1 / 30, view(name, distance, { speed })); return space.sparks; };
     // Heights a good pilot fills the tank from (see the pilots in living-ship.js).
-    const said = [['Sirius', 2.15], ["Barnard's Star", 1.23], ['Sun', 1.6]].map(([name, d]) => { const s = sparks(name, d); ok(s > 0.4, `${name} at ${d}: sparks ${s.toFixed(2)}`); return `${name} ${s.toFixed(2)}`; });
-    ok(sparks('Sirius', 8) < 0.05 && sparks("Barnard's Star", 4) < 0.05, 'no sparks up in the dark');
+    const said = [['Sirius', 1.33], ["Barnard's Star", 1.22], ['Sun', 1.27]].map(([name, d]) => { const s = sparks(name, d); ok(s > 0.4, `${name} at ${d}: sparks ${s.toFixed(2)}`); return `${name} ${s.toFixed(2)}`; });
+    ok(sparks('Sirius', 5) < 0.05 && sparks("Barnard's Star", 4) < 0.05, 'no sparks up in the dark');
     ok(space.dust > 0.2, `but a little dust, to be moving through: ${space.dust}`);
     space.update(1 / 30, view('Sirius', 8, { speed: 0 })); ok(space.dust === 0, 'and none that shows when she is still');
     const faintest = () => space.sky.starUniforms.uFaintest.value;
-    for (let i = 0; i < 90; i++) space.update(1 / 30, view('Sirius', 2.15));
+    for (let i = 0; i < 90; i++) space.update(1 / 30, view('Sirius', 1.33));
     const blind = faintest();
     for (let i = 0; i < 15; i++) space.update(1 / 30, view("Barnard's Star", 8));
     const soon = faintest();

@@ -1,10 +1,13 @@
-// Space near a star, squeezed so that falling into it takes half a minute.
+// Space near a star, squeezed so that falling into it takes less than a minute, and so that a great star is great.
 //
 // TRUE    radius, temperature, mass and companions, from star-facts.js.
-// BENT    1. Lengths are in radii of the main star, so every star is a similar size to fly round. One scale
-//            holds all the way in: nothing here slows a ship down because it is near.
-//         2. Speed. She covers up to about one radius a second. At the Sun that is twice the speed of light,
-//            and a real fall from where a jump lets go would take days.
+//         How big a star looks from where a jump lets go: that is 10 of the Sun's radii out at every star (`arriveAt`),
+//         but for the smallest, which would be specks, and come 36 of their own radii out.
+// BENT    1. Lengths are in radii of the main star, for the sums. One scale holds all the way in: nothing here slows
+//            a ship down because it is near.
+//         2. Speed. At the Sun she covers up to one radius a second, twice the speed of light; a real fall from where a
+//            jump lets go would take days. At a greater star she is faster, but by less than it is greater
+//            (`paceContrast`), so Sirius is slow and vast to go round and an ember quick and small.
 //         3. A companion d true radii away is put at 1 + companionSpread x ln(d), plus its own
 //            width for room to pass. Sirius B is really about 2,500 Sirius radii out; here it is
 //            about 7. Its size stays true. Which side it is on is chance.
@@ -55,11 +58,18 @@ export function placeBodies({ facts, companions }, dice) {
 /** The height, in a star's own radii, over which its gas thins by e. */
 export const gasDepth = ({ temperature, radius, mass }) => tuning.flight.gasDepth * (((temperature / SUN_K) * radius) / mass) ** tuning.flight.gasContrast;
 
-/** Heights above a star, in its own radii: `top`, where there is first gas worth scooping, and `kill`, below which no ship lasts. */
+/** Heights above a star, in its own radii: `top`, where there is first gas worth scooping, `full`, where the scoop has all it can take, and `kill`, below which no ship lasts. */
 export function bands(facts) {
-  const depth = gasDepth(facts);
-  return { top: depth * Math.log(1 / tuning.flight.scoopGas), kill: depth * Math.log(1 / tuning.flight.killGas) };
+  const depth = gasDepth(facts), top = depth * Math.log(1 / tuning.flight.scoopGas), kill = depth * Math.log(1 / tuning.flight.killGas);
+  return { top, full: top - (top - kill) * tuning.flight.fullDepth, kill };
 }
+
+/** How much quicker everything goes at this star, in its own radii, than at the Sun. Under 1 at a great star, over 1 at a small one. */
+export const paceAt = ({ radius }) => radius ** (tuning.flight.paceContrast - 1);
+/** How far from a star's middle a jump lets go, in its own radii: the same true distance at every star, unless that is absurd. */
+export const arriveAt = ({ radius }) => Math.min(tuning.flight.arriveMost, Math.max(tuning.flight.arriveLeast, tuning.flight.arriveDistance / radius));
+/** How fast she is falling at it then: slowly enough, at a great star, that there is time to look about. */
+export const arriveSpeed = (facts) => Math.min(tuning.flight.arriveSpeed * paceAt(facts), (arriveAt(facts) - 1 - bands(facts).top) / tuning.flight.arriveSeconds);
 
 /**
  * What it is like at `at`: { height above the nearest surface, nearest (that body), pull (vector), light, gas, gravity, tide, touching,
@@ -67,7 +77,7 @@ export function bands(facts) {
  */
 export function conditions(bodies, at) {
   const t = tuning.flight, main = bodies[0].facts;
-  const surface = t.gravity * (main.mass / main.radius ** 2) ** t.gravityContrast;
+  const surface = t.gravity * (main.mass / main.radius ** 2) ** t.gravityContrast * paceAt(main) ** 2; // quicker, along the same path
   const here = { height: Infinity, nearest: bodies[0], pull: [0, 0, 0], light: 0, gas: 0, depth: 0, tide: 0, gravity: 0, touching: false };
   for (const body of bodies) {
     const to = plus(body.at, at, -1), far = size(to), radii = far / body.radius, { temperature, radius, mass } = body.facts;

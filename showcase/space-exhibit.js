@@ -5,7 +5,7 @@ import { Look } from '../src/look/look.js';
 import { makeSpace } from '../src/space/space.js';
 import { Ship } from '../src/ship/ship.js';
 import { Flight } from '../src/world/flight.js';
-import { placeBodies, plus, times, unit } from '../src/world/near-star.js';
+import { arriveAt, arriveSpeed, placeBodies, plus, times, unit } from '../src/world/near-star.js';
 import { PUBLISHED } from '../src/world/star-facts.js';
 import { tuning } from '../src/tuning.js';
 import { dive, GOOD } from '../test/pilots.js';
@@ -103,7 +103,7 @@ export function spaceBench(stage) {
     if (jumping) return;
     const trial = new Flight({ ship: new Ship({ seed: 9 }), stars: stage.stars, seed: 9 }), system = flight.system;
     const way = unit(times(flight.at, -1));
-    Object.assign(trial, { system, beside: null, pass: null, port: false, worlds: flight.worlds, bodies: flight.bodies, at: times(way, -tuning.flight.arriveDistance), velocity: times(way, tuning.flight.arriveSpeed), heading: [...flight.heading], visit: flight.visit });
+    Object.assign(trial, { system, beside: null, pass: null, port: false, worlds: flight.worlds, bodies: flight.bodies, at: times(way, -arriveAt(system.facts)), velocity: times(way, arriveSpeed(system.facts)), heading: [...flight.heading], visit: flight.visit });
     trial.ship.state.fuel = 0.3; // as after a long jump, so there is something to dive for
     trial.ship.step(1e-3);
     const views = [];

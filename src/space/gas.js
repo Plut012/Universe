@@ -10,7 +10,7 @@
 //            higher the deeper and faster she goes. At the depth that kills they are most of the window.
 import * as THREE from 'three';
 
-const STREAMS = 14, SEGMENTS = 24;
+const STREAMS = 9, SEGMENTS = 24;
 /** Where the scoop is, in the cabin's own frame: under the nose, below the foot of the glass. */
 export const MOUTH = [0, -5.0, -12.4];
 /** The point of the bow, as a direction from the seat. The sheath is widest there. */

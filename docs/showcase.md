@@ -66,7 +66,7 @@ The real game, clear of Saturn, with a switch for each of the four things that m
 - **Honesty:** what pushes her is what the flight says pushes her. How loud it is, and how far a head moves, are invented.
 
 ## Flying (`#fly`)
-The real game, coming out of a jump at Sirius, Barnard's Star, Alpha Centauri, UV Ceti or the Sun, with room in the tank. Nothing in it is saved. Press "Hold the mouse" to fly with it; Esc lets go. T raises the tablet. **Notice:** does the half minute of falling feel long enough to choose in, and does it frighten you? Keep the nose a ring's width off the star's edge: does she swing round it like something heavy? Then nearer, or slower: do you know when you are too low? Go in too deep once, on purpose.
+The real game, coming out of a jump at Sirius, Barnard's Star, Alpha Centauri, UV Ceti or the Sun, with room in the tank. Nothing in it is saved. Press "Hold the mouse" to fly with it; Esc lets go. T raises the tablet. **Notice:** do the stars feel big, and different from one another? Sirius is ten seconds of falling and Barnard's Star forty: is either wrong? Keep the winged dot a ring's width above the gold line: does she swing round the star like something heavy? Then nearer: do you know when you are too low? Go in too deep once, on purpose.
 
 ## The pass (`#pass`)
 The real game, beside whichever of the nine worlds you pick, just let go of the crossing drive. "Again" puts you back. Earth is there too, to practise making port. **Notice:** do you want to go round again, and would you know each world without its name?

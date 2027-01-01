@@ -118,11 +118,11 @@ export class Ship {
     s.finGlow = towards(s.finGlow, clamp(s.skin / t.skinLimit * 0.7 + (pumped / t.coolingPower) * 0.45 * clamp((Math.max(s.frame, s.core) - 0.12) * 4)), dt, 1.2);
 
     // Fuel.
-    const flow = s.fuel > 0 ? (around.gas / tuning.flight.killGas) * (0.35 + 0.65 * around.speed) * (1 + around.surge * t.flareSurge) : 0, filled = s.fuel === 1;
+    const flow = s.fuel > 0 ? clamp(around.depth / tuning.flight.fullDepth) ** 3 * (1 + around.surge * t.flareSurge) : 0, filled = s.fuel === 1;
     s.fuelFlow = towards(s.fuelFlow, clamp(flow), dt, 0.3);
     s.fuel = clamp(s.fuel + (flow * t.scoopPerSecond - throttle * t.burnPerSecond * (0.5 + 0.5 * throttle)) * dt);
     if (s.fuel === 1 && !filled && flow > 0.02) this.#events.emit('full');
-    const open = s.fuel < (s.scoop ? 1 : 0.99) && around.gas > tuning.flight.scoopGas * (s.scoop ? 0.6 : 1);
+    const open = s.fuel < (s.scoop ? 1 : 0.99) && around.depth > (s.scoop ? -0.1 : 0);
     if (open !== s.scoop) { s.scoop = open; this.#events.emit('scoop', { open }); }
 
     // The jump charges only as well as the bus can feed it, and leaks away if let go.

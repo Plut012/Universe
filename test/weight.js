@@ -55,7 +55,7 @@ export async function weightTests({ test, ok, near, stars, stage, run }) {
       for (const [i, axis] of AXES.entries()) { ok(peak.start[i] < limit[i] * 1.001 && peak.start[i] > limit[i] * 0.98, `${axis}, ${f(fuel, 1)} of a tank: started at ${f(peak.start[i], 1)}°/s², and ${f(limit[i], 1)} is the most`); ok(peak.check[i] < limit[i] * check * 1.001 && peak.check[i] > limit[i] * 1.1, `${axis}: stopped at ${f(peak.check[i], 1)}, and ${f(limit[i] * check, 1)} is the most`); }
       lines.push(`${fuel > 0.5 ? 'full' : 'empty'}: started at ${peak.start.map((v) => f(v, 0)).join(', ')} and stopped at ${peak.check.map((v) => f(v, 0)).join(', ')}°/s² (pitch, yaw, roll)`);
       // A mark put down anywhere, over and over, and once more in the gas of a star, where what the gas does is not hers.
-      const wild = alone(fuel), dice = new Dice(4), low = arrive(stars, 'sirius', { seed: 7 }), at = [0, 1.95, 0]; let next = 0;
+      const wild = alone(fuel), dice = new Dice(4), low = arrive(stars, 'sirius', { seed: 7 }), at = [0, 1.3, 0]; let next = 0;
       const anywhere = (flight) => (t) => { if (t < next) return; next = t + dice.between(0.3, 1.6); flight.ship.controls.mark = aside(flight.heading, dice.between(-150, 150), dice.between(-60, 60)); };
       flown(wild, 40, anywhere(wild)); next = 0; flown(low, 8, (t) => { Object.assign(low, { at: [...at], velocity: [0, 0, 0] }); low.ship.state.fuel = fuel; anywhere(low)(t); }); ok(size(low.tossed) > 0.005, 'and the gas did throw her');
       for (let i = 0; i < 3; i++) ok(peak.start[i] < limit[i] * 1.001 && peak.check[i] < limit[i] * check * 1.001, `by marks, ${AXES[i]}: ${f(peak.start[i], 1)} and ${f(peak.check[i], 1)}°/s²`);
@@ -129,7 +129,7 @@ export async function weightTests({ test, ok, near, stars, stage, run }) {
   await test('The seat goes by what pushes her and not by the lever: pressed back as she gathers speed, let go as she reaches it with the throttle still open, thrown forward by the brakes, pulled aside by a turn under power', () => {
     const c = seat(), { flight, ship } = c, k = ship.controls; sunward(flight); Object.assign(flight, { at: times(unit(flight.at), 200), velocity: [0, 0, 0] }); run(0.5);
     k.throttle = 1; run(1.2); const pressed = c.weight.at.back; ok(pressed > 0.2, `after a second of all she has: ${f(pressed)}`);
-    for (let t = 0; t < 45; t++) { ship.state.fuel = 1; run(1); } const steady = c.weight.at; ok(k.throttle === 1 && size(flight.velocity) > 1.4 && Math.abs(steady.back) < 0.02 && Math.abs(steady.aside) < 0.02, `at ${f(size(flight.velocity))} radii a second, throttle open, the seat has let go: ${f(steady.back, 3)}`);
+    for (let t = 0; t < 45; t++) { ship.state.fuel = 1; run(1); } const steady = c.weight.at; ok(k.throttle === 1 && size(flight.velocity) > 0.95 && Math.abs(steady.back) < 0.02 && Math.abs(steady.aside) < 0.02, `at ${f(size(flight.velocity))} radii a second, throttle open, the seat has let go: ${f(steady.back, 3)}`);
     const cruise = steady.back, from = nose(flight); let least = 0; k.yaw = 1; for (let i = 0; i < 180; i++) { run(1 / 60); least = Math.min(least, c.weight.read().aside); } k.yaw = 0;
     ok(off(from, nose(flight)) > 40 && least < -0.08, `turning right under power she is pulled round to the right, and leaves you to the left: ${f(least)}`);
     run(12); k.throttle = 0; run(1.5); ok(Math.abs(c.weight.at.back) < 0.02, 'shut, she coasts and nothing presses'); k.brake = 1; run(0.8); const thrown = c.weight.at.back; ok(thrown < -0.15, `the brakes: ${f(thrown)}`); k.brake = 0; run(4); ok(Math.abs(c.weight.at.back) < 0.02, 'and let go');
@@ -158,7 +158,7 @@ export async function weightTests({ test, ok, near, stars, stage, run }) {
     ok(round.felt[0] !== 0 && got[5].side > 0.02 && got.at(-1).side < 0.1 * got[5].side, `the side jets: ${f(got[5].side, 3)} at first, ${f(got.at(-1).side, 4)} once her course is round`);
     const one = under(0.8, 60, far); one.step(STEP); const heading = [...one.velocity]; one.step(STEP); const push = times(plus(one.velocity, heading, -1), 1 / STEP), right = turned([1, 0, 0], one.heading);
     near(one.felt[0], dot(push, right), 0.02, 'what is felt is all that changes her course'); ok(one.felt[0] > 0.2 && one.bending > 0.2, `pushed to the right: ${f(one.felt[0])}, ${f(one.bending)}`);
-    for (const [what, flight] of [['along her nose', under(0.8, 0, far)], ['with the engine shut', under(0, 60, far)], ['on the fall to a star', under(0.8, 60)], ['in a berth', new Flight({ ship: new Ship({ seed: 3 }), stars, seed: 3 })]]) { flight.step(STEP); flight.step(STEP); ok(flight.bending < 0.01, `${what}: ${f(flight.bending, 3)}`); }
+    for (const [what, flight] of [['along her nose', under(0.8, 0, far)], ['with the engine shut', under(0, 60, far)], ['on the fall to a star', under(0.8, 60, (x) => Object.assign(x, { at: times(unit(x.at), 9) }))], ['in a berth', new Flight({ ship: new Ship({ seed: 3 }), stars, seed: 3 })]]) { flight.step(STEP); flight.step(STEP); ok(flight.bending < 0.01, `${what}: ${f(flight.bending, 3)}`); }
     const berth = await voices(new Flight({ ship: new Ship({ seed: 3 }), stars, seed: 3 }), 2); ok(berth.every((v) => v.side === 0 && v.gyros === 0 && v.engine === 0), 'and in port nothing of the three is heard');
   });
 

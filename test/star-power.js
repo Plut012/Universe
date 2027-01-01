@@ -112,7 +112,7 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
         }
         ok(seen[0].streams === 0 && seen[0].fire === 0 && seen[1].streams === 0 && seen[1].fire === 0, `${id}: above the gas there should be neither: ${JSON.stringify(seen.slice(0, 2))}`);
         ok(rising(seen.slice(1).map((s) => s.streams)) && rising(seen.slice(2).map((s) => s.fire)), `${id}: both should grow all the way down: ${seen.map((s) => `${s.depth}: ${f(s.streams)} ${f(s.fire)}`).join('; ')}`);
-        ok(seen[2].streams > 0.03 && seen.at(-1).fire > 0.7 && seen.at(-1).light === seen.at(-1).fire, `${id}: fuel should show from the first of the gas, and the fire fill the glass at the bottom: ${f(seen[2].streams)}, ${f(seen.at(-1).fire)}`);
+        ok(seen[3].streams > 0.03 && seen.at(-1).fire > 0.7 && seen.at(-1).light === seen.at(-1).fire, `${id}: fuel should show well before the good of it, and the fire fill the glass at the bottom: ${f(seen[3].streams)}, ${f(seen.at(-1).fire)}`);
         lines.push(`${id}: ${seen.map((s) => `${s.depth} gas ${f(s.streams)} fire ${f(s.fire)}`).join('; ')}`);
       }
       // A full tank in thick gas: the scoop is shut, so nothing is drawn going in. The fire is there all the same.
@@ -135,8 +135,8 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
   /** The top two thirds of the picture, which is glass and ribs and nothing with a needle on it. */
   const glass = () => { const W = stage.canvas.width, H = stage.canvas.height, h = Math.round(H * 0.68), px = new Uint8Array(W * h * 4); stage.step(1 / 60, true); gl.readPixels(0, Math.round(H * 0.3), W, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
 
-  await test('With the dash covered, pictures at eight depths can be put in order by what is in the glass alone, at three stars', () => {
-    const lines = [], depths = [-1, -0.4, 0.1, 0.3, 0.5, 0.7, 0.85, 1];
+  await test('With the dash covered, pictures at seven depths can be put in order by what is in the glass alone, at three stars', () => {
+    const lines = [], depths = [-0.4, 0.1, 0.3, 0.5, 0.7, 0.85, 1];
     for (const id of ['sirius', 'barnards-star', 'alpha-centauri']) {
       const scores = depths.map((depth) => {
         seated(id, { depth, mend: true });
@@ -152,7 +152,7 @@ export async function starPower({ test, ok, near, stars, stage, run }) {
         return (100 * moved) / n + (0.3 * bright) / n / 7.65;
       });
       ok(rising(scores), `${id}: the pictures should come out in order of depth: ${scores.map((s, i) => `${depths[i]}: ${f(s, 1)}`).join(', ')}`);
-      ok(scores.at(-1) > 2.2 * scores[0], `${id}: the bottom should look nothing like far out: ${f(scores[0], 1)} to ${f(scores.at(-1), 1)}`);
+      ok(scores.at(-1) > 2.2 * scores[0], `${id}: the bottom should look nothing like the dark above it: ${f(scores[0], 1)} to ${f(scores.at(-1), 1)}`);
       lines.push(`${id}: ${scores.map((s) => f(s, 1)).join(' < ')}`);
     }
     stage.leave();

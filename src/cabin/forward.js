@@ -81,7 +81,7 @@ export function buildForward(env) {
   // Under FUEL, a small light for fuel coming in: brighter and quicker the more she is taking. Dark while the scoop is shut.
   const scoop = { level: 0, paint: jewel(look, P, middle, { at: [X.fuel, DY - SMALL - 0.17, top], size: 0.05, dark: '#3a2a1c', bezel: P.soot }) };
   let pour = 0;
-  const gasBug = bug(height, BIG, look.paint(C.amber, { flat: 0.8 })), killBug = bug(height, BIG, look.paint(RED, { flat: 0.8 })), homeBug = bug(fuel, SMALL, P.brass);
+  const gasBug = bug(height, BIG, look.paint(C.amber, { flat: 0.8 })), fullBug = bug(height, BIG, look.paint('#ffdc74', { flat: 0.9 })), killBug = bug(height, BIG, look.paint(RED, { flat: 0.8 })), homeBug = bug(fuel, SMALL, P.brass);
 
   // The ball: a true globe in a ring, turning as she turns, its pole kept to the sky.
   const ballAt = look.group({ on: middle, at: [X.ball, DY, top] });
@@ -236,7 +236,7 @@ export function buildForward(env) {
       height.needles[1].update(dt, down ? heightAt(down.height) + s.tremble(7) * 0.3 : 1);
       height.needles[0].update(dt, down ? heightAt(down.height - down.closing * 3) : 1);
       gasBug.arm.visible = down?.top > 0; killBug.arm.visible = !!down;
-      if (down) { gasBug.update(dt, heightAt(down.top)); killBug.update(dt, heightAt(down.kill)); }
+      if (down) { gasBug.update(dt, heightAt(down.top)); fullBug.update(dt, heightAt(down.full)); killBug.update(dt, heightAt(down.kill)); }
       if (down) {
         // The pole of the globe is up. Nose up, more sky comes round to the front, as it does in the window.
         const [x, y, z, q] = s.nose; up.set(...down.up).applyQuaternion(lies.set(-x, -y, -z, q));
@@ -265,7 +265,8 @@ export function buildForward(env) {
       const say = (l, bad, watch) => lampTo(l, dt, bad ? beat : watch ? steady : 0, bad ? RED : C.amber);
       const ground = down?.kill === 0 && down.closing > 0 ? down.height / down.closing : Infinity; // no air to be deep in: seconds to the ground
       // LOW as well for a ship left to herself, slow and with the engine shut, that a world has begun to pull down: a quarter of a minute before it matters.
-      say(lights.low, depth > 0.8 || ground < 2, depth > 0.55 || ground < 4 || (cruising && flight.sinking < 14)); say(lights.ice, ice?.seconds < 2.5, ice?.seconds < 6); say(lights.flare, flare > 0.3, flare > 0);
+      const [deep, deeper] = flight.beside ? [0.55, 0.8] : [0.78, 0.95]; // at a star the best of the fuel is just above the end of her: see edges.js
+      say(lights.low, depth > deeper || ground < 2, depth > deep || ground < 4 || (cruising && flight.sinking < 14)); say(lights.ice, ice?.seconds < 2.5, ice?.seconds < 6); say(lights.flare, flare > 0.3, flare > 0);
       lampTo(lights.rec, dt, flight.pass?.taking > 0.03 ? (0.4 + 0.6 * flight.pass.taking) * s.power : 0, C.lit);
       warnLight(worst === 2 ? 0.5 + 0.4 * s.pulse : worst === 1 ? 0.3 : 0);
       warnTint.set(worst === 2 ? '#ff4a30' : C.amber);

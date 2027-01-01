@@ -150,3 +150,10 @@ By the session that asked for this. Where it differs from the above, this holds.
 | Wolf 359 | 5.8 | 2.9° | 24 / 47 s | 9 s |
 
   Still arithmetic, not flown. The five-second fall at Sirius may be too short to choose in; the first test should say.
+
+## 8. As it was built
+The owner's answer: build it, and "the line between fuel and danger should be quite thin". So it differs from parts 3, 4 and 7:
+- Full rate is at 0.9 of the way down, not 0.7, and the rate goes by the cube of the depth, so that thin gas pays little.
+- Speed goes as radius to the power 0.8, not 0.75, and no jump lets go more than 36 of a star's own radii out, so the smallest are 3.2 to 3.3 degrees wide.
+- The gas is a little deeper than proposed: at the Sun it begins 0.86 radii up, is full at 0.24 and kills at 0.18.
+- The beads turn gold at the full rate, and red when she is bound for the red within three seconds. There is no new sound yet.

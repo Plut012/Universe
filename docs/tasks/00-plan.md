@@ -23,6 +23,16 @@ Third stretch, from the new vision (2026-12-30):
 
 - [x] **14 The other planets, and Earth as the port.** All nine worlds to cross to and pass; a new game, the jump home, a tow and waking all end in orbit of Earth; recordings are safe only there. Depends on: 10, 13. **Waits for the owner's hand** (`./run.sh --showcase`, The pass).
 
+- [x] **19 True sizes, and edges to scoop by.** From the owner's playtest of 2027-01-01. Reasons in `docs/reviews/2027-01-01-fuel-scoop.md`. **Waits for the owner's hand** (`./run.sh --showcase`, Flying).
+
+**Found while building 19**
+- A star is flown in its own radii still, so the sums are as they were. What is new is a pace for each star (`paceAt`): speeds go by it and pushes by its square, which leaves every path the same shape and only plays it faster or slower.
+- Thin gas needed a slower ship: at the old speed every scripted pilot shot past the star. Near a star she now tops out at 1 of the Sun's radii a second and not 1.5, and half throttle is about the speed of an orbit at the gold line.
+- The tablet first said to aim just outside the gold line. Scripts that obeyed it died at every star: the nose is not the way she goes, and gravity bends the way she goes. What is safe, and is now said, is where to keep the winged dot. Kept 6 to 12 degrees above the gold it brings her home from every star.
+- The fuel comes in by the cube of the depth, full at 0.9 of the way down. A careful pilot takes three or more times as long as a good one. At the gold line she lasts 8 to 11 seconds, and a tank takes about 6; at the red, 3.
+- "GET OUT NOW" comes 1.4 to 2.6 s before the end, by letting her fall for a second in the sums. Looking farther ahead cried wolf on good approaches.
+- At the small stars the gold and red lines are in the glass only about a third of the time in a skim, because there is little glass under the nose. The mark at the sill stands for them. The next ship should have a window there.
+
 **Found while building 14, for the playtest and for selling**
 - Crossing from Earth, a script that keeps the world 3 to 5 seconds ahead, over many dates: Venus and Mercury 27 to 51 s, Mars 29 to 54, Jupiter 32 to 50, Saturn 44 to 60, Uranus 51 to 68, Neptune 52 to 70, Pluto 62 to 86. Most of it is slowing down: nerve is worth more than distance. If the far ones still drag, the number is `cross.wayInSeconds`; under 27 it changes Saturn.
 - The throttle's range follows from the world she is bound for, so the same place on the lever is a different speed on the way to Mercury and to Pluto. The hoop and the seconds are what to fly by.

@@ -44,7 +44,7 @@
 // PASS      Close over a world the recorders run by themselves. `pass` is what they have.
 import { tuning } from '../tuning.js';
 import { Events } from './events.js';
-import { bands, conditions, cross, dot, placeBodies, plus, size, spun, swing, times, turned, unit } from './near-star.js';
+import { arriveAt, arriveSpeed, bands, conditions, cross, dot, paceAt, placeBodies, plus, size, spun, swing, times, turned, unit } from './near-star.js';
 import { Dice, wander } from './random.js';
 import { gatherSystems, HOME, SINCE } from './systems.js';
 import { airBands, conditionsNear, gatherWorlds, iceAhead, patchBelow, ringCrossed } from './worlds.js';
@@ -121,6 +121,12 @@ export class Flight {
   /** Where she is, in radii of the star, whatever she is beside. */
   get fromStar() { return this.beside ? plus(this.beside.at, this.at, this.beside.radius) : this.at; }
 
+  /** How fast things go where she is, in the lengths she is flown by: 1 beside a world, and at a star what its size makes it (`paceAt`). */
+  get quick() { return this.beside ? 1 : paceAt(this.bodies[0].facts); }
+
+  /** As fast as she gets where she is, in the lengths she is flown by. */
+  get most() { return (this.beside ? tuning.flight.topSpeed : tuning.flight.starSpeed) * this.quick; }
+
   /** Engages the crossing drive, or lets it go. Returns null, or why not: 'busy', 'nowhere' to cross to, 'deep' beside a star, or 'blocked': the world she is beside is in the way. */
   cross(on) {
     if (this.phase !== 'cruise') return 'busy';
@@ -178,12 +184,24 @@ export class Flight {
     this.bound = best?.w ?? null;
   }
 
-  /** The nearest thing there is to fall on: `up`, a unit vector away from it, `height` and `closing` in the lengths she flies by, and the heights where its gas begins (`top`) and kills (`kill`). Null between planets. */
+  /**
+   * The nearest thing there is to fall on: `up`, a unit vector away from it, `height` and `closing` in the lengths she flies by, and the heights where its gas begins (`top`), fills the scoop (`full`) and kills (`kill`).
+   * At a star also its `radius`, `into`, whether going straight on the way she is going would take her below the height that kills, and `seconds`, how long until she is that low at this rate. Null between planets. */
   get under() {
     if (this.phase !== 'cruise' || this.crossing) return null;
     if (this.beside) return { up: unit(this.at), height: this.pass.height > 1e6 ? size(this.at) - 1 : this.pass.height, closing: this.pass.closing, ...airBands(this.beside.facts) };
-    const near = this.bodies.map((b) => ({ b, to: plus(this.at, b.at, -1) })).sort((p, q) => size(p.to) - p.b.radius - size(q.to) + q.b.radius)[0], { top, kill } = bands(near.b.facts);
-    return { up: unit(near.to), height: size(near.to) - near.b.radius, closing: this.skim.closing, top: top * near.b.radius, kill: kill * near.b.radius };
+    const near = this.bodies.map((b) => ({ b, to: plus(this.at, b.at, -1) })).sort((p, q) => size(p.to) - p.b.radius - size(q.to) + q.b.radius)[0], { top, full, kill } = bands(near.b.facts), { radius } = near.b, { closing } = this.skim;
+    const far = size(near.to), pace = size(this.velocity), high = far - radius, fatal = kill * radius, lowest = closing > 0 && pace > 0 ? size(cross(near.to, this.velocity)) / pace - radius : high;
+    return { up: unit(near.to), height: size(near.to) - near.b.radius, closing, radius, into: lowest < fatal, seconds: high <= fatal ? 0 : closing > 1e-3 ? (high - fatal) / closing : Infinity, top: top * radius, full: full * radius, kill: kill * radius };
+  }
+
+  /** Seconds until she is too low to live if she only falls, engine or no engine, looking no more than `ahead` seconds on; or Infinity. At a star only. */
+  doom(ahead = 3) {
+    const { under } = this; if (!under?.radius) return Infinity;
+    const end = under.radius + under.kill, pull = size(conditions(this.bodies, this.at).pull) * (under.radius + under.height) ** 2, dt = 0.1;
+    let at = times(under.up, under.radius + under.height), velocity = this.velocity;
+    for (let t = 0; t <= ahead; t += dt) { const far = size(at); if (far < end) return t; velocity = plus(velocity, at, (-pull / far ** 3) * dt); at = plus(at, velocity, dt); }
+    return Infinity;
   }
 
   /** Ice she will go through if nothing changes: { seconds, thick }, or null. */
@@ -220,7 +238,7 @@ export class Flight {
   #crossOver(dt) {
     if (this.crossing === 'on' && this.gears.of !== (this.bound?.id ?? null)) this.#gear();
     const t = tuning.cross, { slow, fast } = this.gears, star = this.bodies[0].radius, dropping = this.crossing === 'dropping', throttle = this.ship.throttle;
-    const aim = dropping ? tuning.flight.topSpeed * (this.dropTo?.radius ?? 1) : slow * (fast / slow) ** throttle;
+    const aim = dropping ? (this.dropTo ? tuning.flight.topSpeed * this.dropTo.radius : this.most) : slow * (fast / slow) ** throttle;
     const nose = turned(AHEAD, this.heading), pace = Math.max(slow / 20, size(this.velocity));
     // Speed is felt by ratios here, so it is by ratios that it changes.
     const next = Math.exp(Math.log(pace) + (Math.log(aim) - Math.log(pace)) * (1 - Math.exp(-dt / (dropping ? t.dropSeconds : t.seconds))));
@@ -384,36 +402,38 @@ export class Flight {
     }
 
     // Everything that pushes her: engine, brakes, gravity, gusts.
-    const pace = size(this.velocity), grip = ((t.thrust * ship.push) / ship.mass) * Math.min(1, ship.burn / t.gripFrom);
-    let push = plus(times(turned(AHEAD, this.heading), grip * Math.max(ship.burn, t.gripFrom)), this.velocity, -grip / t.topSpeed), bent = [0, 0, 0];
+    // A small star is flown round quicker, in its own lengths, than a great one: top speed by `quick`, and every push by its square, so that the paths are the same.
+    const { quick } = this, force = quick ** 2, top = this.most;
+    const pace = size(this.velocity), grip = ((t.thrust * force * ship.push) / ship.mass) * Math.min(1, ship.burn / t.gripFrom);
+    let push = plus(times(turned(AHEAD, this.heading), grip * Math.max(ship.burn, t.gripFrom)), this.velocity, -grip / top), bent = [0, 0, 0];
     // Bent, not braked: the same speed, another way. It is her side jets that do it, and it is felt as any push is.
     // Not on the fall towards a star, which is flown by her weight from the moment a jump lets go.
-    const open = this.beside ? clear : clamp((here.height - t.openHeight) / 4);
+    const open = this.beside ? clear : clamp((here.height - arriveAt(this.bodies[0].facts) - 1) / 4);
     if (pace > 0.02 && ship.burn > 0 && open > 0) {
       const nose = turned(AHEAD, this.heading), way = times(this.velocity, 1 / pace), off = angle(way, nose);
-      const most = t.sideGrip * grip * Math.max(ship.burn, t.gripFrom) * open * dt / Math.max(pace, 0.3) * Math.sin(Math.min(off, Math.PI / 2));
+      const most = t.sideGrip * grip * Math.max(ship.burn, t.gripFrom) * open * dt / Math.max(pace, 0.3 * quick) * Math.sin(Math.min(off, Math.PI / 2));
       if (off > 1e-4 && off < 3.1) {
         const was = this.velocity;
         this.velocity = times(turned(way, about(unit(cross(way, nose)), Math.min(off, most))), pace);
         bent = times(plus(this.velocity, was, -1), t.sidePush / dt);
-        this.bending = clamp(size(bent) / (t.sideGrip * t.thrust));
+        this.bending = clamp(size(bent) / (t.sideGrip * t.thrust * force));
       }
     }
-    if (pace > 0) push = plus(push, this.velocity, -Math.min((t.brakes * ship.brake) / ship.mass, pace / dt) / pace);
-    push = plus(push, [2, 3, 4].map((k) => wander(this.#time * 1.4, this.seed, k)), loose * t.gusts);
-    this.felt = inShip(plus(push, bent), this.heading);
+    if (pace > 0) push = plus(push, this.velocity, -Math.min((t.brakes * force * ship.brake) / ship.mass, pace / dt) / pace);
+    push = plus(push, [2, 3, 4].map((k) => wander(this.#time * 1.4, this.seed, k)), loose * t.gusts * force);
+    this.felt = inShip(times(plus(push, bent), 1 / force), this.heading);
     push = plus(push, here.pull); // falling is not felt
     push = plus(push, this.#hold(here, pace));
     this.velocity = plus(this.velocity, push, dt);
     const from = this.at;
     this.at = plus(this.at, this.velocity, dt);
-    this.speed = clamp(pace / t.topSpeed);
+    this.speed = clamp(pace / top);
     this.skim = this.beside ? { ...CLEAR } : { height: here.height, depth: here.depth, closing: -dot(this.velocity, unit(plus(this.at, here.nearest.at, -1))) };
     this.air = this.beside ? here.depth : 0;
 
     this.#flares(dt);
     const near = Math.exp(-here.height / t.flareReach), burst = clamp((this.flare - 0.3) / 0.7);
-    ship.step(dt, { light: here.light, gas: here.gas, depth: here.depth, surge: burst, flare: burst * near, speed: this.speed, gravity: here.gravity / t.thrust,
+    ship.step(dt, { light: here.light, gas: here.gas, depth: here.depth, surge: burst, flare: burst * near, speed: this.speed, gravity: here.gravity / (t.thrust * force),
       tide: here.tide, turn, jolt: 0, homeLy: this.system.ly });
     if (here.touching) ship.destroy('surface');
     if (this.beside && this.phase === 'cruise') {
@@ -607,7 +627,7 @@ export class Flight {
     ship.step(dt, { adrift: true, jolt: this.phase === 'jumping' ? strain * (0.25 + 0.75 * trip.rough) : 0.05, homeLy: trip.to.ly });
     if (this.phaseT >= 0.5 && !trip.bodies) {
       // Far enough across to see what is ahead.
-      const distance = tuning.flight.arriveDistance - 5 * trip.rough;
+      const distance = arriveAt(trip.to.facts) * (1 - trip.rough / 6);
       trip.bodies = placeBodies(trip.to, this.dice);
       trip.arriveAt = plus(times(trip.way, -distance), unit(cross(trip.way, [0.3, 1, 0.2])), 0.5); // never dead centre, and never a miss
       const port = trip.worlds.find((w) => w.id === PORT);
@@ -637,7 +657,7 @@ export class Flight {
     this.worlds = trip?.worlds ?? gatherWorlds(system, this.day, this.seed);
     this.bodies = trip?.bodies ?? placeBodies(system, this.dice);
     this.at = trip?.arriveAt ?? times(way, -t.homeDistance);
-    this.velocity = times(way, t.arriveSpeed * (1 + 0.4 * rough)); // still going as she came out, and straight at it
+    this.velocity = times(way, arriveSpeed(system.facts) * (1 + 0.4 * rough)); // still going as she came out, and straight at it
     this.turning = [this.dice.between(-0.5, 0.5) * rough, this.dice.between(-1, 1) * rough, 0]; // a rough jump leaves it tumbling
     this.tossed = [0, 0, 0];
     this.#quiet();
@@ -769,10 +789,10 @@ export class Flight {
    * to the one ahead, when both are far too small to see. `flare`: up to 0.3 is the warning.
    * `seed` is new for every jump and lasts through the visit that follows. `turning` is how fast she
    * comes round, [pitch, yaw, roll] in radians a second: nose up, nose right, right side down. `charge` is the drive's, and `aim` the way to the target, a unit vector or null: what strains before the lever is pulled.
-   * `flow` is the gas going into the scoop (0 while it is shut, 1 at the depth that kills). `air` is how deep she is in the air of the world she is beside, as `depth` is for a star: 0 above it or where there is none, 1 where it kills.
+   * `flow` is the gas going into the scoop (0 while it is shut, 1 once it has all it can take). `air` is how deep she is in the air of the world she is beside, as `depth` is for a star: 0 above it or where there is none, 1 where it kills.
    * Beside a world `depth` is 0: that one is the star's.
    * `course` is the way she is truly going, a unit vector, or null when she is all but still; `depth` and `closing` are those of `skim`. `felt` is what presses on whoever is aboard, in her own
-   * frame, [right, up, back] in radii a second squared: engine, brakes, side jets and gusts, but not gravity.
+   * frame, [right, up, back] in radii a second squared, as at the Sun: engine, brakes, side jets and gusts, but not gravity.
    * `worlds` are the planets, with distances in their own radii, and `far` in the star's; `beside`, the id of the one she is manoeuvring by. `crossing` is 0, or how
    * hard the crossing drive is running, up to 1. `at` is where she is and `pace` how fast, in whatever lengths she is flying by.
    */
@@ -783,7 +803,7 @@ export class Flight {
       const outrun = (t) => 0.02 * Math.expm1(15 * clamp(t)); // reaches some 65,000 radii
       if (trip.bodies) {
         bodies = trip.bodies;
-        at = plus(trip.arriveAt, trip.way, -outrun(2 - 2 * this.phaseT) - (trip.to.id === HOME ? 0 : tuning.flight.arriveSpeed) * (1 - this.phaseT) * trip.seconds);
+        at = plus(trip.arriveAt, trip.way, -outrun(2 - 2 * this.phaseT) - (trip.to.id === HOME ? 0 : arriveSpeed(trip.to.facts)) * (1 - this.phaseT) * trip.seconds);
       } else {
         // Leaving swings round a star that is in the way, never nearer than where it began.
         at = plus(trip.leftFrom, trip.way, outrun(2 * this.phaseT));
@@ -797,7 +817,7 @@ export class Flight {
       return { direction: unit(to), distance: size(to) / b.radius, facts: b.facts };
     });
     const worlds = (trip?.bodies ? trip.worlds : this.worlds).map((w) => { const to = plus(w.at, at, -1), far = size(to); return { id: w.id, name: w.name, direction: times(to, 1 / far), distance: far / w.radius, far, facts: w.facts, away: unit(times(w.at, -1)) }; });
-    return { worlds, beside: this.beside?.id ?? null, crossing: this.crossing ? Math.max(0.02, this.speed) : 0, at: [...this.at], pace: size(this.velocity), pass: this.pass,
+    return { worlds, beside: this.beside?.id ?? null, crossing: this.crossing ? Math.max(0.02, this.speed) : 0, at: [...this.at], pace: this.crossing ? size(this.velocity) : size(this.velocity) / this.most * tuning.flight.topSpeed, pass: this.pass,
       origin: [...origin], heading: [...this.heading], star, companions, speed: this.speed, flare: this.flare,
       phase: this.phase, phaseT: this.phaseT, from: trip ? [...trip.from.position] : null, to: trip ? [...trip.to.position] : null, seed: this.visit,
       turning: [...this.turning], charge: this.ship.readings.charge, aim: this.target && !trip ? this.#way(this.target) : null,

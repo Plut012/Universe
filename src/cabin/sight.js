@@ -13,10 +13,12 @@
 //   The hoop        round a planet's diamond while she crosses to it: how long until she is there at this speed. It closes
 //                   as she nears; ease the throttle to hold it open, and let go of the drive as it shuts.
 //   The film        beads round the ring, low over a planet: one for each frame the recorders have, as bright as it is good.
+//   The edges       of a star's gas, and the beads of what is coming in: see edges.js.
 // With nothing chosen, one planet is marked: the one the nose is nearest (Flight's `heeded`), and never more than one.
 // The arrow finds the star she is beside, while she needs its fuel, and Earth, when it is time to go home.
 import * as THREE from 'three';
 import { printed } from '../look/print.js';
+import { buildEdges } from './edges.js';
 import { C, LABEL } from './kit.js';
 import { fromSeat, noseInCabin } from './seat.js';
 import { glassShows } from './shell.js';
@@ -112,9 +114,10 @@ export function buildSight({ look, stage, flight, pilot }) {
     for (let i = 0; i < 9; i++) { const k = (low + high) / 2; if (clear(way(k))) low = k; else high = k; }
     return way(low);
   };
+  const edges = buildEdges({ stage, flight, group: root, unit, ringDegrees: R(), put, onGlass });
   return {
     /** Where things are on the glass, for tools and tests. */
-    read: () => ({ aimed: aimed.visible ? { at: aimed.position.toArray(), level: aimed.material.opacity } : null, dim: shown.dim, bead: bead.visible ? bead.position.toArray() : null, film: film.visible ? film.material.uniforms.uHave.value : null, hoop: hoop.visible ? hoop.material.uniforms.uLeft.value : null, mark: mark.visible, arrow: arrow.visible, called, name: { width: 9, words: name.map.words }, locked: locked.visible, course: course.visible ? course.position.toArray() : null, ringAt: nose.toArray(), pointing: arrow.visible ? Math.cos(pointing) : 0 }), // pointing: -1 left, 1 right
+    read: () => ({ edges: edges.read(), aimed: aimed.visible ? { at: aimed.position.toArray(), level: aimed.material.opacity } : null, dim: shown.dim, bead: bead.visible ? bead.position.toArray() : null, film: film.visible ? film.material.uniforms.uHave.value : null, hoop: hoop.visible ? hoop.material.uniforms.uLeft.value : null, mark: mark.visible, arrow: arrow.visible, called, name: { width: 9, words: name.map.words }, locked: locked.visible, course: course.visible ? course.position.toArray() : null, ringAt: nose.toArray(), pointing: arrow.visible ? Math.cos(pointing) : 0 }), // pointing: -1 left, 1 right
     update(dt, s) {
       root.position.copy(stage.camera.position);
       root.updateMatrixWorld();
@@ -122,6 +125,7 @@ export function buildSight({ look, stage, flight, pilot }) {
       shown.dim += ((stage.freed ? 0.4 : 1) - shown.dim) * Math.min(1, dt * 9);
       const power = (0.35 + 0.65 * s.power) * shown.dim;
       nose.set(...dir);
+      edges.update(dt, s, { dir, power });
       // With no star chosen, a planet is pointed out: a real place she could go. Close to, it needs no pointing out.
       const meant = cruising && !flight.target && !seeking(s) ? flight.heeded : null, home = cruising && !flight.target && !flight.crossing && homing(s) && flight.worlds.find((w) => w.id === PORT);
       const world = home && !(meant && flight.toWorld(meant).direction.reduce((t, v, i) => t + v * ahead(s)[i], 0) > Math.cos(R() * RAD)) ? home : meant, there = world && flight.toWorld(world);
@@ -129,7 +133,8 @@ export function buildSight({ look, stage, flight, pilot }) {
       shown.ring += ((cruising ? (flight.target || flight.crossing || flight.beside || flight.skim.height < 5 ? 1 : 0.6) : 0) - shown.ring) * Math.min(1, dt * 5);
       // Dead ahead there is nothing to tell, and the dot would only sit in the ring.
       const going = cruising && s.view.course ? fromSeat(s.view.course, s.view) : null, drift = going && glassShows(going) ? at.set(...going).angleTo(nose) / RAD : 0;
-      shown.course += (clamp((drift - 1) / 2) - shown.course) * Math.min(1, dt * 5);
+      const star = edges.read().edges?.rims.some((r) => r.level > 0.05); // near a star it is what the red is to be kept away from, so it is there even dead ahead
+      shown.course += ((star ? 1 : clamp((drift - 1) / 2)) - shown.course) * Math.min(1, dt * 5);
       ring.visible = shown.ring > 0.02; ring.material.opacity = shown.ring * power;
       course.visible = drift > 0 && shown.course > 0.02; course.material.opacity = shown.course * power * 0.85;
       if (course.visible) put(course, going);

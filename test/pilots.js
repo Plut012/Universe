@@ -1,6 +1,6 @@
 // Pilots who fly the real controls and see only what a player sees: the needles, the star and the horizon.
 import { Flight, worth } from '../src/world/flight.js';
-import { bands, conditions, cross, dot, plus, size, swing, times, turned, unit } from '../src/world/near-star.js';
+import { arriveAt, bands, conditions, cross, dot, plus, size, swing, times, turned, unit } from '../src/world/near-star.js';
 import { airBands, conditionsNear } from '../src/world/worlds.js';
 import { tuning } from '../src/tuning.js';
 import { wander } from '../src/world/random.js';
@@ -39,6 +39,16 @@ export function jumpTo(flight, id) {
 }
 
 /**
+ * Where the nose goes, in degrees over the star's edge, to keep the winged dot, which is the way she is truly going, `above` degrees outside one of the lines the
+ * sight draws round the star, 'top' (amber), 'full' (gold) or 'kill' (red); under it, above the level. The nose goes past the place by twice what the dot is short of it, but never into the red.
+ */
+export function forDot(flight, line, above) {
+  const { view } = flight, high = bands(flight.system.facts), far = Math.max(1, view.star.distance), rim = (r) => Math.asin(Math.min(1, r / far)) / RAD;
+  const want = rim(1 + high[line]) + above, now = Math.acos(clamp(dot(view.course ?? view.star.direction, view.star.direction), -1, 1)) / RAD;
+  return clamp(want + 2 * (want - now), rim(1 + high.kill), 150) - rim(1);
+}
+
+/**
  * A practised hand, who looks at the star's edge and at how fast it is coming up. The nose goes just off the edge, and
  * stays there: thrown past by her own speed and pulled round by the engine, she swings round the star. A little nearer
  * the edge is deeper, a little farther is higher, and off into the dark is away. Nothing in the ship does any of this.
@@ -57,17 +67,27 @@ export class Hands {
     this.point(plus(times(unit(level), Math.sin(nose)), down, Math.cos(nose)));
     flight.ship.controls.roll = clamp(-Math.atan2(below[0], -below[1]), -1, 1) * clamp(6 * (below[0] ** 2 + below[1] ** 2), 0, 1);
   }
-  /** Goes in with the nose `aim` degrees off the edge, then holds `depth` by moving it nearer or farther. `ahead`: how many seconds ahead they think; `feel`: they ease off when she groans. */
+  /**
+   * Flies by the edges drawn on the glass: in with the nose `aim` degrees off the edge of the depth they want, then holds that depth, higher by pulling up and lower
+   * by letting her down. `ahead`: how many seconds ahead they think; `feel`: they ease off when she groans.
+   */
   ride({ depth: meant, aim, throttle, ahead, feel }) {
-    const { skim, system, ship } = this.flight, depth = meant - (feel ? clamp((ship.readings.stress - 0.5) * 0.6, 0, 0.3) : 0), { top, kill } = bands(system.facts), span = top - kill;
-    const soon = (top - skim.height + skim.closing * ahead) / span, sharply = 30 * Math.max(1, span / 1.5); // a deep sea of gas takes longer to climb out of
-    // Too high for long, and they lean in a little more.
-    if (skim.depth > 0.3 || this.trim) this.trim = clamp(this.trim + clamp(soon - depth, -0.2, 0.3) * 9 * TICK, -9, 6);
-    this.edge(skim.depth > 0 ? clamp(aim + this.trim + (soon - depth) * sharply, -10, 60) : aim);
+    const { flight } = this, { skim, system, ship } = flight, depth = meant - (feel ? clamp((ship.readings.stress - 0.5) * 0.6, 0, 0.3) : 0), { top, kill } = bands(system.facts), span = top - kill;
+    const far = Math.max(1, flight.view.star.distance), rim = (r) => Math.asin(Math.min(1, r / far)) / RAD, line = rim(1 + Math.max(0, top - depth * span)) - rim(1);
+    const soon = (top - skim.height + skim.closing * ahead) / span;
+    // Too high or too low for long, and they lean a little more.
+    if (skim.depth > 0.3 || this.trim) this.trim = clamp(this.trim + clamp(soon - depth, -0.3, 0.3) * 12 * TICK, -20, 20);
+    this.edge(skim.depth > 0 ? clamp(line + aim + this.trim + (soon - depth) * 40, -10, 90) : line + aim);
     ship.controls.throttle = throttle;
   }
+  /** The winged dot `above` degrees outside a line: see `forDot`. */
+  dot(line, above) { this.edge(forDot(this.flight, line, above)); }
   /** Nose to the dark and everything she has. */
-  leave() { const up = times(this.flight.view.star.direction, -1); this.point(unit(plus(up, unit(this.flight.velocity), 0.25))); Object.assign(this.flight.ship.controls, { throttle: 1, brake: 0, roll: 0 }); }
+  leave() {
+    const up = times(this.flight.view.star.direction, -1); let way = plus(up, unit(this.flight.velocity), 0.25);
+    for (const b of this.flight.view.companions) way = plus(way, b.direction, -2 * Math.max(0, dot(unit(way), b.direction)) / Math.max(1, b.distance / 4)); // round another star, not into it
+    this.point(unit(way)); Object.assign(this.flight.ship.controls, { throttle: 1, brake: 0, roll: 0 });
+  }
 }
 
 /**
@@ -117,14 +137,14 @@ export function dive(flight, { hands = new Hands(flight), aim = 10, depth = 0.8,
   return Object.assign(log, { to: log.destroyed ? 0 : r.fuel, hull: r.hull });
 }
 
-export const TIMID = { aim: 13, depth: 0.2, throttle: 0.65, leave: (r, t, w, all) => t > 9 || all > 60 };
-export const GOOD = { aim: 6, depth: 0.835, throttle: 0.8, dodge: 'struck', leave: (r) => r.fuel > 0.995 || r.core > 0.6 || r.hull < 0.75 };
+export const TIMID = { aim: 3, depth: 0.3, throttle: 0.6, leave: (r, t, w, all) => t > 9 || all > 60 };
+export const GOOD = { aim: 4, depth: 0.9, throttle: 0.7, dodge: 'struck', leave: (r) => r.fuel > 0.995 || r.core > 0.55 || r.hull < 0.65 };
 /** Wants it all at once: aims nearly at the star, and looks neither ahead nor at the hull. */
-export const GREEDY = { aim: 1, depth: 1.25, throttle: 0.85, ahead: 0.5, feel: false, leave: (r) => r.fuel > 0.995 };
+export const GREEDY = { aim: 3, depth: 1.25, throttle: 0.85, ahead: 1.5, feel: false, leave: (r) => r.fuel > 0.995 };
 /** Cuts through below the line that kills, fast, and out again at once. */
-export const RECKLESS = { aim: 3, depth: 1.05, throttle: 0.9, ahead: 1.2, feel: false, leave: (r, t, w, all, beyond) => beyond > 0.3 || r.fuel > 0.995 || r.hull < 0.75 };
+export const RECKLESS = { aim: 2, depth: 1.05, throttle: 0.85, ahead: 2.2, feel: false, leave: (r, t, w, all, beyond) => beyond > 0.3 || r.fuel > 0.995 || r.hull < 0.75 };
 /** Knows nothing but the lamps: goes until one comes on, then leaves. */
-export const NOVICE = { aim: 9, depth: 0.6, throttle: 0.6, dodge: 'clear', leave: (r, t, w) => r.fuel > 0.995 || w.heat !== 'ok' || w.hull !== 'ok' || w.power === 'bad' };
+export const NOVICE = { aim: 5, depth: 0.6, throttle: 0.6, dodge: 'clear', leave: (r, t, w) => r.fuel > 0.995 || w.heat !== 'ok' || w.hull !== 'ok' || w.power === 'bad' };
 
 /** Takes a ship at home away from Earth, and leaves her going round the Sun, 26 of its radii out, with nothing beside her. */
 export function sunward(flight) {
@@ -142,9 +162,9 @@ export function arrive(stars, id, { seed = 7, parts = [] } = {}) {
 
 /**
  * Does what the tablet says, to the letter, `late` seconds after it says so, and nothing else: no judgement, no look at a
- * needle. A ring's width of dark beside the star is `off` degrees from the nose to its edge. Returns every card shown, each with its time `t`, up to `done` or the limit.
+ * needle. The winged dot is kept `off` degrees above the gold line: a ring's width is 8. Returns every card shown, each with its time `t`, up to `done` or the limit.
  */
-export function obey(flight, guide, { late = 0.5, off = 12, limit = 400, done = () => false } = {}) {
+export function obey(flight, guide, { late = 0.5, off = 8, limit = 400, done = () => false } = {}) {
   const { ship } = flight, said = [], waiting = [], hands = new Hands(flight);
   let doing = null;
   const seconds = pass(flight, done, (t) => {
@@ -155,8 +175,9 @@ export function obey(flight, guide, { late = 0.5, off = 12, limit = 400, done = 
     Object.assign(c, { pitch: 0, yaw: 0, roll: 0, brake: 0 });
     if (!doing || flight.phase !== 'cruise') return;
     const { id, text } = doing;
-    if (id === 'approach' || id === 'skim' || id === 'back') { hands.edge(text.includes('weak') ? off + 6 : off); c.throttle = 0.6; }
-    else if (id === 'ease') { hands.edge(off + 20); c.throttle = 1; }
+    if (id === 'approach' || id === 'back') { hands.dot('full', off); c.throttle = 0.6; }
+    else if (id === 'skim') { hands.dot('full', text.includes('weak') ? off + 4 : off); c.throttle = 0.6; }
+    else if (id === 'ease') { hands.dot('full', off + 20); c.throttle = 1; }
     else if (['flare', 'leave', 'hot', 'full', 'out'].includes(id)) hands.leave();
     else if (id === 'cool') c.throttle = 0;
     else if (id === 'home') flight.goHome();
@@ -294,12 +315,12 @@ export function hover(flight, { depth = 0, speed = 0.8, above = 8, mend = false 
   const step = (dt) => {
     const t = tuning.flight, world = flight.beside, { top, kill } = world ? airBands(world.facts) : bands(flight.system.facts), d = step.depth;
     // Beside a world, far out is six of its radii up; and where there is no air to be deep in, she is kept just off the ground.
-    const high = Math.max(top > 0 ? 0.004 : 0.03, d >= 0 ? top - d * (top - kill) : top + d * d * ((world ? 6 : t.arriveDistance - 1) - top));
+    const high = Math.max(top > 0 ? 0.004 : 0.03, d >= 0 ? top - d * (top - kill) : top + d * d * ((world ? 6 : arriveAt(flight.system.facts) - 1) - top));
     let far = 1 + high;
     left += dt;
     while (left >= 1 / 120 - 1e-9) {
       left -= 1 / 120; time += 1 / 120;
-      const pace = step.speed * t.topSpeed;
+      const pace = step.speed * flight.most;
       round += (pace / far) / 120;
       // A world is not a ball: the height is found over what is truly below.
       if (world) for (let k = 0; k < 2; k++) far += high - conditionsNear(world, times([0, Math.cos(round), -Math.sin(round)], far)).height;
@@ -312,7 +333,7 @@ export function hover(flight, { depth = 0, speed = 0.8, above = 8, mend = false 
       if (world && flight.pass) Object.assign(flight.pass, { height: here.height, depth: here.depth, closing: 0 });
       flight.felt = [2, 3, 4].map((k) => wander(time * 1.4, flight.seed, k) * here.gas * t.buffet * t.gusts * 6);
       if (step.mend) Object.assign(ship.state, { hull: 1, hurtFrom: 1, core: Math.min(ship.state.core, 0.3), frame: Math.min(ship.state.frame, 0.3), worn: 0, soot: 0, fuel: Math.min(ship.state.fuel, 0.6) });
-      ship.step(1 / 120, { light: here.light, gas: here.gas, depth: here.depth, speed: step.speed, gravity: here.gravity / t.thrust, tide: here.tide, homeLy: flight.system.ly });
+      ship.step(1 / 120, { light: here.light, gas: here.gas, depth: here.depth, speed: step.speed, gravity: here.gravity / (t.thrust * flight.quick ** 2), tide: here.tide, homeLy: flight.system.ly });
     }
   };
   return Object.assign(step, { depth, speed, above, mend });

@@ -12,6 +12,7 @@ varying vec3 vRay;
 uniform samplerCube uCells;
 uniform mat3 uSpin[2];
 uniform vec3 uCentre, uHot, uBody, uLimb, uDeep, uGlow, uInk, uFlareAt, uRayU, uRayV, uCellWeight, uHalo[3], uHaze;
+uniform vec2 uBands; // how far up, as shares of uReach, the two inner bands of its light end
 uniform float uTime, uBoil, uLevel, uLimbDark, uSpots, uReach, uVeil, uRays, uRayLength, uRound, uShow, uCosExtent;
 uniform float uGasDepth, uShimmer, uFlare, uFlash, uGrain, uIslands, uWash, uPixel, uInkEdge, uClose, uFlecks;
 ${NOISE}
@@ -133,7 +134,7 @@ void main() {
     vec3 flat_ = d - toCentre * dot(d, toCentre);
     float out_ = length(flat_);
     vec3 side = flat_ / max(out_, 1e-5);
-    float reach = uReach * uClose; // close in, eyes adjust and the glow draws in
+    float reach = uReach * uClose;
     float haze = uVeil * exp(-(r - 1.) / (reach * 1.9));
     vec3 glowColour = uHaze;
     float glow = step(dot_, haze * .3);
@@ -146,9 +147,11 @@ void main() {
       streamer = ((around.a - .47) * 3.2 + (around.r - .3) * .5) * within;
       float spike = pow(clamp(around.g * 1.6, 0., 1.), 5.) * uVeil * smoothstep(2.5, 5., D); // long thin streamers, on fierce stars seen from outside
       float w = edge / (R * reach) + .004;
-      float inner = 1. - cut(.12 * (1. + .5 * streamer), h, w);
-      float middle = 1. - cut(.36 * (1. + .8 * streamer), h, w);
-      float outer = 1. - cut(.7 * (1. + .9 * streamer) + 1.3 * spike, h, w);
+      // What she is in she sees under her: no band is drawn higher than she is, or from inside it there would be nothing else.
+      float under = .72 * (D - 1.) / reach;
+      float inner = 1. - cut(min(uBands.x, under * .5) * (1. + .5 * streamer), h, w);
+      float middle = 1. - cut(min(uBands.y, under * .75) * (1. + .8 * streamer), h, w);
+      float outer = 1. - cut(min(.7, under) * (1. + .9 * streamer) + 1.3 * spike, h, w);
       glowColour = mix(mix(mix(glowColour, uHalo[2], outer), uHalo[1], middle), uHalo[0], inner);
       glow = max(glow, outer);
     }

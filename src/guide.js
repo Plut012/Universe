@@ -135,12 +135,12 @@ export class Guide {
     const among = home && !beside && skim.height > SUNWARD; // out among the planets
 
     // Where she is about to be counts for more than where she is: nothing stops her in a moment.
-    const { top, kill } = bands(flight.system.facts), soon = skim.depth + Math.max(0, skim.closing) / (top - kill);
-    const low = skim.depth > 0, gathering = flight.flare > (state.struck ? 0.3 : 0) && skim.height < 2.2;
+    const { top, kill } = bands(flight.system.facts), soon = skim.depth + (0.3 * Math.max(0, skim.closing)) / (top - kill), doomed = !beside && flight.doom(1.1) < 9 && (skim.depth > 0.25 || flight.under.into);
+    const low = skim.depth > 0, gathering = flight.flare > (state.struck ? 0.3 : 0) && skim.height < 1.6;
     // Hard turns strain her too, and a weak hull has nothing left for that.
     const weak = r.hull < 0.6, away = `Nose to the dark${weak ? ', gently' : ''}, ${this.#how('throttle wide open', 'W for full throttle')}.`;
     if (gathering) return ['flare', state.struck ? 'FLARE!' : 'FLARE COMING', away, 'throttle', true];
-    if (low && (w.heat === 'bad' || r.core > 0.66 || (soon > 1.1 && skim.depth > 0.65))) return ['leave', 'GET OUT NOW', away, 'throttle', true];
+    if (doomed || (low && (w.heat === 'bad' || r.core > 0.66 || skim.depth > 0.98))) return ['leave', 'GET OUT NOW', away, 'throttle', true];
     // Enough fuel is enough to get home; at home, enough to go anywhere at all.
     const enough = home ? flight.reach().length > 0 : r.rangeHomeLy >= flight.system.ly * (state.onward ? 1.03 : 1.12); // climbing out burns a little
     // A hull mends only at home. So with the fuel to get there, a weak one means go; without it, going up and coming down again would only cost more.
@@ -160,7 +160,7 @@ export class Guide {
     if (low) {
       if (r.fuel > 0.95 || state.leaving === 'full') return ['full', 'TANK IS FULL', away, 'throttle'];
       if (state.leaving || (w.heat === 'watch' && enough)) return ['hot', 'TIME TO GO', `Heat keeps soaking in. ${away}`, 'throttle'];
-      return ['skim', 'TAKING FUEL', weak ? 'Farther off the edge: her hull is weak.' : 'Nearer the edge is faster. Too low kills.'];
+      return ['skim', 'TAKING FUEL', weak ? 'Keep the winged dot higher: her hull is weak.' : soon < 1 ? 'Winged dot just above the gold line. Lower is faster; red kills.' : 'Winged dot up: she is sinking past the gold. Red kills.'];
     }
     const chart = this.raised ? `Lit stars are in reach. ${this.#how('Press one.', 'Move the mouse to one and click.')}` : this.#how('Press here for the chart.', 'T raises the chart.');
     const ahead = home && flight.heeded !== beside ? flight.heeded : null;
@@ -178,7 +178,7 @@ export class Guide {
       const half = `${this.#how('Throttle', 'W for throttle,')} about half.`;
       // Past the star and going away, with too little aboard to jump: nothing out there will turn her round.
       if (this.adrift > 4) return ['back', 'TURN BACK', `The star is behind you. Follow the arrow on the glass. ${half}`, ship.controls.throttle < 0.3 ? 'throttle' : null];
-      return ['approach', 'GO IN FOR FUEL', `Keep a ring’s width of dark between the ring and the star. ${half}`, ship.controls.throttle < 0.3 && skim.closing < 0.3 ? 'throttle' : null];
+      return ['approach', 'GO IN FOR FUEL', `Keep the small winged dot a ring’s width above the gold line. ${half}`, ship.controls.throttle < 0.3 && skim.closing < 0.3 ? 'throttle' : null];
     }
     if (falling) return climb;
     return ['home', 'HOME, OR ONWARD', this.raised ? `The little house is home. ${this.#how('Press it, or a lit star.', 'Click it, or a lit star.')}` : this.#how('Press here for the chart.', 'H for home, or T for another star.'), 'tablet'];

@@ -83,10 +83,11 @@ export function airOf({ air }) {
   const saturn = WORLD_FACTS[YARDSTICK];
   return { thins: tuning.world.air * (air.deep / (saturn.air.thins / saturn.mean)) ** tuning.world.airContrast, bars: Math.min(1, air.bars) };
 }
-/** Heights over a world, in its radii: `top`, where its air begins to be felt, and `kill`, below which no ship lasts. Both nought where there is too little to feel. */
+/** Heights over a world, in its radii: `top`, where its air begins to be felt, `full`, where the scoop has all it can take, and `kill`, below which no ship lasts. Both nought where there is too little to feel. */
 export function airBands(facts) {
   const { thins, bars } = airOf(facts), up = (least) => (bars > least ? thins * Math.log(bars / least) : 0);
-  return { top: up(tuning.flight.scoopGas), kill: up(tuning.flight.killGas) };
+  const top = up(tuning.flight.scoopGas), kill = up(tuning.flight.killGas);
+  return { top, full: top - (top - kill) * tuning.flight.fullDepth, kill };
 }
 /** How thick the air is `height` radii up, 0 to 1. */
 export function airAt(facts, height) { const { thins, bars } = airOf(facts); return bars && thins ? bars * Math.exp(-Math.max(0, height) / thins) : 0; }

@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { Sky } from '../sky/sky.js';
 import { unpack } from '../sky/catalogue.js';
-import { gasDepth } from '../world/near-star.js';
+import { bands, gasDepth } from '../world/near-star.js';
 import { airAt, heightOver } from '../world/worlds.js';
 import { tuning } from '../tuning.js';
 import { bakeCells, RAY_VERTEX } from './cells.js';
@@ -54,7 +54,7 @@ class Body {
       uRayU: v3(), uRayV: v3(), uCellWeight: v3(),
       uTime: { value: 0 }, uBoil: { value: 1 }, uLevel: { value: 3 }, uLimbDark: { value: 1 }, uSpots: { value: 0 }, uReach: { value: 1 },
       uVeil: { value: 0 }, uRays: { value: 0 }, uRayLength: { value: 0 }, uRound: { value: 1 }, uShow: { value: 1 }, uCosExtent: { value: -1 },
-      uGasDepth: { value: 0 }, uShimmer: { value: 0 }, uFlare: { value: 0 }, uFlash: { value: 0 }, uGrain: { value: 900 }, uIslands: { value: 0 }, uWash: { value: 0 }, uPixel: { value: 0.001 }, uInkEdge: { value: 0.8 }, uClose: { value: 1 }, uFlecks: { value: 0 },
+      uGasDepth: { value: 0 }, uShimmer: { value: 0 }, uFlare: { value: 0 }, uFlash: { value: 0 }, uGrain: { value: 900 }, uIslands: { value: 0 }, uWash: { value: 0 }, uPixel: { value: 0.001 }, uInkEdge: { value: 0.8 }, uClose: { value: 1 }, uBands: { value: new THREE.Vector2(0.12, 0.36) }, uFlecks: { value: 0 },
       uHalo: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uHaze: v3(),
     };
     this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: RAY_VERTEX, fragmentShader: STAR_FRAGMENT,
@@ -78,7 +78,7 @@ class Body {
     u.uCellWeight.value.set(...look.cells);
     look.halo.forEach((c, i) => u.uHalo.value[i].set(...c));
     u.uHaze.value.set(...look.haze);
-    Object.entries({ uBoil: look.boil, uLevel: look.level, uLimbDark: look.darkening, uSpots: look.spots, uReach: look.reach, uVeil: look.veil,
+    Object.entries({ uBoil: look.boil, uLevel: look.level, uLimbDark: look.darkening, uSpots: look.spots, uVeil: look.veil,
       uRays: look.rays, uRayLength: look.rayLength, uIslands: look.islands, uInkEdge: look.edgeInk, uFlecks: look.flecks }).forEach(([k, v]) => (u[k].value = v));
     const salt = nameNumber(facts.name) ^ seed;
     const own = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(chance(salt, 1) * 6.28, chance(salt, 2) * 6.28, chance(salt, 3) * 6.28));
@@ -87,6 +87,9 @@ class Body {
     this.flames.uniforms.uOwn.value.setFromMatrix4(own);
     this.flames.uniforms.uInk.value.copy(u.uInk.value);
     this.depth = gasDepth(facts);
+    // Its light is its gas: the outermost band ends where the gas does, and the two inside it where the scoop is full and where it kills.
+    const { top, full, kill } = bands(facts);
+    this.reach = top / 0.7; u.uReach.value = this.reach; u.uBands.value.set(0.7 * kill / top, 0.7 * full / top);
     this.flaring = false;
     this.flash = this.struck = 0;
   }
@@ -102,7 +105,8 @@ class Body {
     // The two layers of cells creep past each other.
     TURNS.forEach((turn, i) => u.uSpin.value[i].setFromMatrix4(m4.multiplyMatrices(turn, drift.makeRotationAxis(DRIFT[i], time * 0.004 * (i ? -1 : 1))).multiply(this.own)));
     u.uWash.value = look.veil * smooth(2.5, 7, distance);
-    u.uClose.value = mix(look.closeGlow, 1, smooth(1.2, 5, distance)) * tuning.space.glare;
+    u.uClose.value = tuning.space.glare;
+    u.uRayLength.value = look.rayLength * smooth(2, 6, distance); // its rays are for being seen from afar: close in they would hide the edges
     const toCentre = new THREE.Vector3(...direction);
     u.uRayU.value.set(0.3, 1, 0.2).cross(toCentre).normalize();
     u.uRayV.value.crossVectors(toCentre, u.uRayU.value);
@@ -128,7 +132,7 @@ class Body {
 
     // How far its light reaches across the sky decides whether a small card will do.
     const jet = flare > 0.3 ? 4.5 : 0;
-    const reach = look.reach * tuning.space.glare;
+    const reach = this.reach * tuning.space.glare;
     const extent = round * (1 + Math.max(reach * 3.1, reach * 1.9 * Math.log(Math.max(1, look.veil * 20)), look.rayLength * 1.5, jet));
     const whole = extent > distance * 0.8 || this.flash > 0.004;
     this.dome.visible = whole;

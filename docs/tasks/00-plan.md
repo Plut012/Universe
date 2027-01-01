@@ -91,6 +91,11 @@ Fourth stretch, from the owner's playtest of 2026-12-31:
 - **The mouse rocking it** (`holo.peek`) is off: it moved stars out from under the pointer. Depth is told by stalks to the floor, by size, by dragging, and by the head's own movement.
 - The first frame of the game after a cold start compiles every shader, about 20 s in a fresh headless Chrome on this machine with or without the hologram; not new, but it was measured here.
 
+**Found while joining 12, 17 and 18**
+- **Turning the hologram was no use for picking:** let go, it swung back before the hand could reach what it had turned clear. It now waits as long as the hand goes on moving over it, and a second and a half more (`holo.letGo`). Two stars in one line of sight come apart with a drag; the nearest pair in the sky, Procyon and Luyten's Star, needs it pulled larger as well.
+- **A splinter of a burst lamp could go on tinkling after the end of her.** The end now takes back every small sound that was still to come (`cutShort` in `src/sound.js`).
+- **Sitting down in the cabin** takes a quarter of what it did: 0.2 s and not 0.8 of work, before the first picture. What is left of a cold start is the shaders, ten seconds the first time a browser sees them and a third of one afterwards. They are made one after another; asked for all at once, the driver could make several at a time.
+
 **Found while building 15**
 - The spare power (`FEEDS` in `src/ship/ship.js`): an unfed engine has 55% of its push. FILM fed is worth about 1.4 times the film, for slightly more ships lost on a bold pass of Saturn (11 of 24 against 9). COOL fed, a good pilot leaves Sirius with 81% of the hull instead of 29%, five seconds later and with a little less fuel; at Barnard's Star the weak engine cannot hold her in the gas and the tank stays half empty. ENGINE is exactly how she flew before. The numbers: `ship.unfedEngine`, `ship.fedCooling`, `world.fedFilm`.
 - The film's pictures are taken through `renderThrough` from where she is, straight down, at most five a second. They are not in a saved game; the frames' worth is.

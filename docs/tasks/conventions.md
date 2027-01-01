@@ -13,6 +13,8 @@
 
 **Checking**
 - `./test.sh` must pass. New claims get a test that can fail.
+- Each test starts clean, runs in any order, and has `Math.random` thrown the same way every time. `./test.sh --dice 2` throws it another way: a test that then fails hangs on luck, and is mended, not run again. One that measures time is marked `alone`, and measures after `await quiet()`.
+- Runs side by side share the machine by themselves, and take their browsers with them however they end.
 - Look at real screenshots at 1280×720, 1920×1080 and 844×390, and play it with real input events. Windows Chrome is at `/mnt/c/Program Files/Google/Chrome/Application/chrome.exe`; `tools/test.py` shows how it is driven headless with its own profile. Never touch the user's own browser. Stop only processes you started, by id.
 - Port 8137 is the user's own running server. Leave it alone and use another.
 - Keep slow commands short: split independent parts and run them at the same time in one call, without overloading the machine. A script you write to check something should finish in about a minute. Run every check you normally would.

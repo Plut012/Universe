@@ -119,6 +119,27 @@ export async function hologramTests({ test, ok, near, stars, stage, run }) {
     return `never more than ${f(worst, 4)}° out; ${over} stars checked against the glass`;
   });
 
+  await test('While she turns it stays with the sky, as the head leans and the cabin moves: small, every star in it goes on lying the way it lies outside; all round the seat, each goes on standing over its own star', () => {
+    const cabin = seat(), { holo, flight } = cabin, sky = cabin.sky.sky; holo.put({ span: 14 }); holo.raise(false); run(1); // the hand is back on the stick, and it stays alight
+    let leant = 0, through = 0, worst = 0, off = 0, over = 0;
+    for (const size of [0, 1]) for (const turn of ['ArrowRight', 'ArrowUp', 'd']) {
+      holo.put({ size }); run(1); let was = [...flight.heading];
+      for (let i = 0; i < 150; i++) {
+        if (i === 0) key(turn); if (i === 80) key(turn, false); stage.step(TICK, false);
+        leant = Math.max(leant, ...cabin.weight.read().lean.map(Math.abs)); through += 2 * Math.acos(Math.min(1, Math.abs(was.reduce((sum, v, j) => sum + v * flight.heading[j], 0)))) * 180 / Math.PI; was = [...flight.heading];
+        const here = holo.read().here, [x, y, z, w] = seatView(flight.view).heading, box = stage.canvas.getBoundingClientRect();
+        for (const sp of holo.read().spots.filter((s) => s.kind === 'system' && s.id !== HOME)) {
+          const way_ = minus(flight.systems.get(sp.id).position, here), d = far(way_), unit = way_.map((v) => v / d); over++;
+          worst = Math.max(worst, separation(new THREE.Vector3(...turned(unit, [-x, -y, -z, w])), new THREE.Vector3(...holo.lies(unit))));
+          if (size) { const v = new THREE.Vector3(...unit).applyQuaternion(sky.camera.quaternion.clone().invert()).applyMatrix4(sky.camera.projectionMatrix); off = Math.max(off, Math.hypot(box.left + ((v.x + 1) / 2) * box.width - sp.x, box.top + ((1 - v.y) / 2) * box.height - sp.y)); }
+        }
+      }
+    }
+    ok(through > 200 && leant > 0.04 && over > 2000, `she turned ${f(through)}°, the head leant ${f(leant, 3)}, ${over} stars were looked at: too little to tell by`);
+    ok(worst < 0.01 && off < 1.5, `in the turn it was ${f(worst, 3)}° out, and a star stood ${f(off)} pixels from its own`);
+    return `${f(through, 0)}° turned, the head leaning up to ${f(leant, 2)}: never more than ${f(worst, 4)}° out, nor ${f(off, 2)} pixels from the star in the glass`;
+  });
+
   await test('A press picks what is under the pointer: over every system in sight the star swells and is the one pointed at, and a press sets her course there if she can go', () => {
     const cabin = seat(), { holo, flight } = cabin; let set = 0, pointed = 0;
     for (const turned_ of [[0, 0, 0], [0.4, 0.8, 0]]) {
@@ -189,7 +210,7 @@ export async function hologramTests({ test, ok, near, stars, stage, run }) {
         // An unhurried hand: what was turned clear must still be there when it arrives.
         const turned_ = hand !== middle, clear = holo.read().turned; if (kind === 'mouse') { go(hand, at, turned_ ? 0.9 : 0.1); if (turned_) { wait(0.5); const now = spotOf(id); ok(now && Math.abs(holo.read().turned - clear) < 0.1, `${id} did not stay where it had been turned to`); go(at, now, 0.1); at = now; } } else if (turned_) wait(0.8); // it sees where the star is, as the head moves
         mouse('pointerdown', at_(at)); run(TICK * 2); mouse('pointerup', at_(at)); run(TICK * 2);
-        ok(holo.read().picked === id, `${kind}: meant ${id}, got ${holo.read().picked}`);
+        ok(holo.read().picked === id, `${kind}: meant ${id}, got ${holo.read().picked}`); ok(holo.read().names.some((n) => n.id === id), `${id}, pointed at, does not say its name`);
         if (flight.reach().some((x) => x.id === id)) { ok(flight.target?.id === id, `${kind}: ${id} was not set`); got++; }
         holo.raise(true); tap('Home'); wait(0.8);
       }

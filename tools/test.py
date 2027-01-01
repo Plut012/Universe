@@ -30,8 +30,11 @@ FLAGS = ["--headless=new", "--no-first-run", "--no-default-browser-check", "--di
          "--shader-disk-cache-size-kb=65536", "--gpu-program-cache-size-kb=65536"]  # room for every shader of the game: six megabytes are not enough
 FASTER = ["--force_high_performance_gpu"]  # where there are two graphics cards, the one that does not also draw the desktop
 SILENT = 180  # seconds without a word from a browser before it is given up
-MOST_PAGES = 4  # a fifth wins a twentieth, and takes half a gigabyte
-PAGE_GB, SPARE_GB = 0.5, 1.2  # what one more browser takes of what is free, and what is always left to whoever else uses the machine
+MOST_PAGES = 4  # of this run and any others on the machine together: a fifth wins a twentieth, and takes half a gigabyte
+# What one more browser takes, and what is always left to whoever else uses the machine, in gigabytes: of the memory itself, and of what the system can
+# promise altogether, with its page file (a browser asks for twice what it uses, and when that runs out programs fail, whoever they belong to).
+TAKES, SPARE = (0.5, 1.3), (1.2, 2.0)
+PATIENCE = 300  # seconds to wait for room for the very first browser, if others have taken it all: another run, perhaps
 SETTLE = 2  # seconds until a browser has taken most of its memory, and there is any sense in looking how much is left
 EARLY = 30  # with so many tests left, the browser for those that measure time is started: it takes some seconds to get ready
 
@@ -286,6 +289,8 @@ SABOTAGE = [
     ("names may lie on one another", "src/holo/plan.js", "      if (placed.some((p) => hits(box, p, 3))) continue;\n", "", "Names never overlap"),
     ("a press takes whatever was pointed at last", "src/holo/hologram.js", "if (under) { point(under.id); if (under.kind === 'system') holo.set(under.id); }", "if (under) { point(under.id); if (under.kind === 'system') holo.set(spots[0].id); }", "A press picks what is under the pointer"),
     ("let go, the hologram swings back before a hand can press what it turned clear", "src/holo/hologram.js", "turn.wait = T().letGo;\n      if (cancelled", "turn.wait = 0;\n      if (cancelled", "Every system can be reached and chosen"),
+    ("a star in a crowd does not say its name", "src/holo/plan.js", "if (sure && placed", "if (false && placed", "Every system can be reached and chosen"),
+    ("in a turn the hologram is a moment behind the sky", "src/holo/hologram.js", "const [x, y, z, w] = seatView(flight.view).heading;\n    q.sky", "const [x, y, z, w] = globalThis.was_ ?? seatView(flight.view).heading; globalThis.was_ = seatView(flight.view).heading;\n    q.sky", "While she turns it stays with the sky"),
     ("turned once, the hologram never swings back", "src/holo/hologram.js", "!moved ? turn.wait - dt", "!moved ? turn.wait", "At rest it lies as the window does"),
     ("keys do not lean back for a star past the rim", "src/holo/hologram.js", "if (far > 10 ** zoom.target * 0.96 || far < 10 ** zoom.target * 0.05) zoom.target", "if (false) zoom.target", "Every system can be reached and chosen"),
     ("stars burn that she has never been to", "src/holo/hologram.js", "const visited = (id) => (journal ? journal.been(id) : id === HOME)", "const visited = (id) => (journal ? journal.been(id) || id.length % 5 === 0 : id === HOME)", "It is lit by what was flown"),
@@ -337,8 +342,8 @@ Add-Type -Name Job -Namespace Keeper -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern bool SetInformationJobObject(IntPtr job, int kind, byte[] info, int length);
 [DllImport("kernel32.dll")] public static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
 [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
+[DllImport("kernel32.dll")] public static extern bool GlobalMemoryStatusEx(byte[] status);
 '@
-Add-Type -AssemblyName Microsoft.VisualBasic
 $limits = New-Object byte[] 144; [BitConverter]::GetBytes(0x2000).CopyTo($limits, 16)  # end everything in it when the last handle is closed
 $job = [Keeper.Job]::CreateJobObject([IntPtr]::Zero, $null)
 $held = [Keeper.Job]::SetInformationJobObject($job, 9, $limits, 144) -and [Keeper.Job]::AssignProcessToJobObject($job, [Keeper.Job]::GetCurrentProcess())
@@ -370,7 +375,10 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       $mine[$n] = $p, $folder
       [Console]::Out.WriteLine("ok $($p.Id)")
     } elseif ($word -eq 'stop') { if ($rest -and $mine[$n]) { End-It $mine[$n][0]; Keep-Shaders "$($mine[$n][1])\Default\GPUCache" $n }; Stop-Mine $n; [Console]::Out.WriteLine('ok') }
-    elseif ($word -eq 'free') { [Console]::Out.WriteLine("ok $([math]::Round((New-Object Microsoft.VisualBasic.Devices.ComputerInfo).AvailablePhysicalMemory / 1GB, 2))") }
+    elseif ($word -eq 'free') {
+      $m = New-Object byte[] 64; $m[0] = 64; [void][Keeper.Job]::GlobalMemoryStatusEx($m)
+      [Console]::Out.WriteLine("ok $([int]([BitConverter]::ToInt64($m, 16) / 1MB)) $([int]([BitConverter]::ToInt64($m, 32) / 1MB)) $(@(Get-ChildItem $env:TEMP -Directory -Filter 'space-console-test-k*').Count)")
+    }
   } catch { [Console]::Out.WriteLine("no $($_.Exception.Message -replace '\s+', ' ')") }
 }
 foreach ($n in @($mine.Keys)) { End-It $mine[$n][0] }
@@ -402,7 +410,11 @@ class WindowsBrowsers:
         return str(self.count)
 
     def stop(self, browser, keep=False): self.ask("stop", browser, *(["keep"] if keep else []))
-    def free(self): return float(self.ask("free").replace(",", "."))
+
+    def free(self):
+        """Gigabytes free, gigabytes that can still be promised, and how many test browsers there are, those of other runs with them."""
+        memory, promise, browsers = map(int, self.ask("free").split())
+        return memory / 1024, promise / 1024, browsers
 
     def close(self):
         self.keeper.stdin.close()  # which is how it is told to stop them all
@@ -427,7 +439,7 @@ class LinuxBrowsers:
             process.wait()
             shutil.rmtree(profile, ignore_errors=True)
 
-    def free(self): return int(re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())[1]) / 2**20
+    def free(self): return (int(re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())[1]) / 2**20, 99, len(self.mine))
     def close(self): [self.stop(b) for b in list(self.mine)]
 
 
@@ -450,6 +462,7 @@ class Crew:
         self.change = threading.Condition()
         self.pages = {}  # page -> [browser, when it was last heard]
         self.over = set()  # pages with nothing more to do
+        self.short, self.told = None, False  # since when there has been no room even for one browser, and whether that was said
         self.leaving = 0  # browsers on their way out
         self.most, self.fault, self.began = 0, None, time.time()
         self.swaps = {}  # name of a breakage -> (file, text, replacement)
@@ -498,12 +511,23 @@ class Crew:
             return answer or {}
 
     def room(self):
-        """Whether the machine has room for one more browser. One is always started, or nothing would ever be done."""
-        if not self.pages:
-            return True
+        """Whether the machine has room for one more browser."""
         if self.asked:
             return len(self.pages) < self.asked
-        return len(self.pages) < min(MOST_PAGES, max(1, (os.cpu_count() or 2) // 2)) and self.browsers.free() > PAGE_GB + SPARE_GB
+        # The first may take half of what is spared. With no room even for that it waits, but not for ever.
+        *free, running = self.browsers.free()
+        share = 1 if self.pages else 0.5
+        if running < min(MOST_PAGES, max(1, (os.cpu_count() or 2) // 2)) and all(f > takes + spare * share for f, takes, spare in zip(free, TAKES, SPARE)):
+            return True
+        if self.pages:
+            return False
+        self.short = self.short or time.time()
+        if time.time() - self.short > PATIENCE:
+            return True
+        if not self.told:
+            self.told = True
+            print(f"waiting for room: {running} test browsers are at work already, and {free[0]:.1f} GB of memory is free", file=sys.stderr, flush=True)
+        return False
 
     def work(self):
         number, looked = 0, 0

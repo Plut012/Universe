@@ -51,8 +51,9 @@ const hits = (a, b, gap = 0) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap &
 const SIDES = [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]];
 
 /**
- * Puts names down so that none touches another, the most wanted first. One that will not go is left off: its mark is still there.
- * @param wants  [{ id, x, y, w, h, r, rank }]: the mark's place and its radius, the name's size, and how much it matters (less is more). All in pixels.
+ * Puts names down so that none touches another, the most wanted first. One that will not go is left off: its mark is still there. But the star that is
+ * pointed at always says its name: in a crowd it may cover the marks of others, and by the edge it is pushed in.
+ * @param wants  [{ id, x, y, w, h, r, rank }]: the mark's place and its radius, the name's size, and how much it matters (less is more, 0 is the one pointed at). All in pixels.
  * @param o.bounds  { left, top, right, bottom }: names stay inside
  * @param o.most    how many names at once
  * @param o.before  Map of id to the side its name was on last time: it stays there if it can, so that names do not hop about
@@ -61,8 +62,10 @@ const SIDES = [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1,
  */
 export function placeNames(wants, { bounds, most = 10, before = new Map(), blocks = [] }) {
   const placed = [];
+  const inside = (v, low, high) => Math.max(low, Math.min(high, v));
   for (const m of [...wants].sort((a, b) => a.rank - b.rank)) {
     if (placed.length >= most) break;
+    const sure = m.rank === 0 && !placed.length, was = placed.length;
     const first = before.get(m.id), all = SIDES.flatMap((_, i) => [i, i + 8]).sort((a, b) => (a >> 3) - (b >> 3)), order = first === undefined ? all : [first, ...all.filter((i) => i !== first)];
     for (const side of order) {
       // Close beside its mark if it can be; if not, a little farther off.
@@ -75,6 +78,7 @@ export function placeNames(wants, { bounds, most = 10, before = new Map(), block
       placed.push({ id: m.id, ...box, side });
       break;
     }
+    if (sure && placed.length === was) placed.push({ id: m.id, x: inside(m.x - m.w / 2, bounds.left, bounds.right - m.w), y: inside(m.y - m.r - 4 - m.h, bounds.top, bounds.bottom - m.h), w: m.w, h: m.h, side: 2 });
   }
   return placed;
 }

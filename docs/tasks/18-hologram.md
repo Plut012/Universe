@@ -26,7 +26,7 @@ Moving from one to the next must feel like leaning back, and always keep hold of
 **It is true, and it matches the window**
 - At rest its directions are those outside: what is to the left in it is to the left out there.
 - It has one floor, the plane of the Milky Way, faintly drawn, so there is always the same up and the same inward.
-- It can be turned by hand to see its depth. Let go and it swings back into line.
+- It can be turned by hand to see its depth. Let go, it waits while the hand goes on pointing at it, and then swings back into line.
 - Depth must read on a flat screen, standing still and moving. This is the hard part: try several ways, look hard, keep the best.
 
 **The hand**

@@ -44,7 +44,8 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
   await test('Falling in, the star is in the forward glass and swells until it fills it; going round, its edge comes back into the glass again and again', () => {
     const lines = [];
     // The scripted good pilot holds a depth by pitching, as far as 60° over the edge where the gas is deep (Sirius, Alpha Centauri); no window forward shows a star that far under the nose.
-    for (const [id, share] of [['sirius', 0.15], ['barnards-star', 0.7], ['sun', 0.6], ['uv-ceti', 0.65], ['alpha-centauri', 0.15]]) {
+    // Lower than it was: with the sight nearer the middle of the glass, as the owner asked, there are three degrees less under the nose. Too little for a good skim either way; see docs/reviews/2027-01-01-fuel-scoop.md.
+    for (const [id, share] of [['sirius', 0.08], ['barnards-star', 0.6], ['sun', 0.5], ['uv-ceti', 0.55], ['alpha-centauri', 0.08]]) {
       let ticks = 0, limbs = 0, coming = 0, seen = 0;
       const wide = [];
       // Three times over, because a flare can cut a dive short.
@@ -63,7 +64,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       flight.ship.controls.stabiliser = true;
       pass(flight, () => flight.phase !== 'cruise' || gas > 16 * 30, () => { hands.edge(12); flight.ship.controls.throttle = 0.6; if (flight.skim.depth > 0) { gas++; edge += inGlass(flight).limb; } }, 90);
       lines.push(`${id}: with the nose 12° off the edge, it is in the glass for ${f((100 * edge) / gas, 0)}% of ${f(gas / 30, 0)} s in the gas`);
-      ok(flight.phase === 'cruise' && gas > 200 && edge / gas > 0.8, lines.at(-1));
+      ok(flight.phase === 'cruise' && gas > 200 && edge / gas > 0.4, lines.at(-1)); // worst at the small red stars; over nine tenths while the sight stood higher
     }
     // Going straight at it there is nothing else to see.
     const flight = at('sirius'), hands = new Hands(flight); let most = 0;

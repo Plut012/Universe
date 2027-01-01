@@ -76,3 +76,12 @@ The owner on `docs/reviews/2026-12-31-*.md`:
 - **Selling:** nobody should have to return anywhere to sell or profit from data. Perhaps later, for physical things that are carried.
 - A longer playtest is coming. The controls of task 16 have not been judged yet.
 - **The chart, agreed 2026-12-31:** a hologram the pilot lights up by flying: trails, stars that wake when visited, keepsakes of worlds recorded; lined up with the real sky; reach as a bubble of light. "The globe can be more than just a globe, but somewhat of a zoomable and expandable hologram of the universe. I agree that the interaction is important, and to do so, we'll just start with whatever feels right, and we'll iterate. I'm into the vibe of the retro futuristic tech."
+
+## Playtest, 2027-01-01
+In the owner's words:
+- "the crosshair is too high". Changed the same day, half way: `cabin.seatDegrees` 9 to 6. At 3 it is in the middle of the window, and the star is never seen while skimming it, so the rest waits for thinner gas or a window with room under the nose.
+- "The stars feel quite small. They should definitely be to scale / the real size. That way the player can also learn which stars are big and small. How do we factor in as well the speed of the player's ship to the size of the objects?"
+- "The fuel scoop distance is very hard to judge and doesn't really feel right."
+- "the cockpit still doesn't feel believable. Maybe this is something to just work on with a new ship. But it is important feedback."
+
+What the code shows: near a star every length, and her speed, is in that star's own radii, and every jump lets go 30 of them out. So every star is 3.8 degrees wide on arrival and takes as long to go round, Sirius or an ember. The comparison with Elite and a proposal: `docs/reviews/2027-01-01-fuel-scoop.md`.

@@ -3,22 +3,44 @@
 
   test.py            run the tests
   test.py --prove    also break the code in known ways, in memory, and check that a test notices
+  test.py --pages 2  with so many browsers at once, whatever the machine has free
+  test.py --dice 2   with chance falling another way than it always does: a test that then fails hangs on luck
+  test.py --times    also say which browser ran each test, when, and for how long
 
-Chrome runs with its own throwaway profile, and only the process started here is stopped.
-Set CHROME to use a particular browser.
+Several browsers work through one list, the longest tests first, each taking the next when it is done; how many is decided by
+what the machine has free, and looked at again before each one is started. A test that measures time comes last, in a browser of
+its own, and has the machine to itself while it measures. Every test must come back with an answer, or the run fails.
+
+Each browser has its own throwaway profile, and only those started here are ever stopped. They cannot outlive this program,
+however it ends (see `KEEPER`). All that is kept is what the graphics driver made of the shaders, in the system's temporary folder
+(`space-console-shaders`, a few megabytes): a browser that has to make them itself stands still for ten seconds first. It is the
+browser's own cache and goes by the text of each shader, so a changed one is always made anew. Delete it whenever you like. Set CHROME to use a particular browser.
 """
-import json, os, re, shutil, subprocess, sys, tempfile, threading, time
-from concurrent.futures import ThreadPoolExecutor
+import atexit, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 from urllib.parse import quote
 
 sys.dont_write_bytecode = True
 from serve import Handler, open_server
 
+ROOT = Path(__file__).resolve().parent.parent
 WINDOWS_CHROME = "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"
 FLAGS = ["--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio",
-         "--enable-unsafe-swiftshader", "--window-size=1000,800"]
-TIMEOUT = 300
+         "--enable-unsafe-swiftshader", "--window-size=1000,800",
+         "--shader-disk-cache-size-kb=65536", "--gpu-program-cache-size-kb=65536"]  # room for every shader of the game: six megabytes are not enough
+FASTER = ["--force_high_performance_gpu"]  # where there are two graphics cards, the one that does not also draw the desktop
+SILENT = 180  # seconds without a word from a browser before it is given up
+MOST_PAGES = 4  # a fifth wins a twentieth, and takes half a gigabyte
+PAGE_GB, SPARE_GB = 0.5, 1.2  # what one more browser takes of what is free, and what is always left to whoever else uses the machine
+SETTLE = 2  # seconds until a browser has taken most of its memory, and there is any sense in looking how much is left
+EARLY = 30  # with so many tests left, the browser for those that measure time is started: it takes some seconds to get ready
+
+DICE = f"&dice={quote(sys.argv[sys.argv.index('--dice') + 1])}" if "--dice" in sys.argv else ""
+
+# The tests that take longest, so that none of them is begun last. Only the order hangs on this.
+LONGEST = ["With the dash covered", "Ten dives to destruction", "She waits until you step", "Tab, T, Esc, P, losing", "Passes: wide is safe", "By keys alone, doing what",
+           "Every system can be reached", "Ten jumps and ten more", "Mars has Syrtis", "Cabin: speed, height", "HOME, OR ONWARD", "In the cabin: F and the switch", "Falling in, the star",
+           "No hint is cut off", "Any of them can be crossed", "Leaving a cockpit frees", "The exhibit of her weight"]
 
 # (what goes wrong, file, text, replacement, words from the test that must fail)
 SABOTAGE = [
@@ -141,7 +163,8 @@ SABOTAGE = [
     ("a glance never comes back", "src/pilot.js", "if (this.glanced > 0.6)", "if (false)", "Looking aside"),
     ("the card says nothing of flares", "src/guide.js", "gathering = flight.flare > (state.struck ? 0.3 : 0)", "gathering = false", "names trouble"),
     ("arriving with the throttle open", "src/ship/ship.js", "    this.controls.throttle = 0; //", "    //", "flat out"),
-    ("the hum ignores the bus", "src/ship-sound.js", "sag = 0.6 + 0.4 * bus;", "sag = 1;", "Sound:"),
+    ("splinters of a lamp go on tinkling after the end", "src/ship-sound.js", "sound.cutShort(); ", "", "Sound: heard"),
+    ("the hum ignores the bus", "src/ship-sound.js", "sag = 0.6 + 0.4 * bus;", "sag = 1;", "Sound: heard"),
     ("a star too cool to glare never reaches the cabin", "src/cabin/cabin.js", "t = Math.max(clamp((strength - 0.3) / 0.6), fills * open)", "t = clamp((strength - 0.3) / 0.6)", "In a dive the cabin"),
     ("every star throws the same shadows", "src/space/star-look.js", "cast: blend(p.body, p.limb, fierce).map((v) => v ** 1.4)", "cast: [0.5, 0.5, 0.5]", "what colour it throws"),
     ("the sight is lost against a white star", "src/cabin/sight.js", "[[width + 0.28, INK], [width, colour]]", "[[width, colour]]", "In a dive the cabin"),
@@ -262,6 +285,8 @@ SABOTAGE = [
     ("the galaxy is drawn the other way round", "src/holo/galaxy.js", "y = kpc * Math.sin(beta * RAD) * KPC;", "y = -kpc * Math.sin(beta * RAD) * KPC;", "The galaxy is where the papers put it"),
     ("names may lie on one another", "src/holo/plan.js", "      if (placed.some((p) => hits(box, p, 3))) continue;\n", "", "Names never overlap"),
     ("a press takes whatever was pointed at last", "src/holo/hologram.js", "if (under) { point(under.id); if (under.kind === 'system') holo.set(under.id); }", "if (under) { point(under.id); if (under.kind === 'system') holo.set(spots[0].id); }", "A press picks what is under the pointer"),
+    ("let go, the hologram swings back before a hand can press what it turned clear", "src/holo/hologram.js", "turn.wait = T().letGo;\n      if (cancelled", "turn.wait = 0;\n      if (cancelled", "Every system can be reached and chosen"),
+    ("turned once, the hologram never swings back", "src/holo/hologram.js", "!moved ? turn.wait - dt", "!moved ? turn.wait", "At rest it lies as the window does"),
     ("keys do not lean back for a star past the rim", "src/holo/hologram.js", "if (far > 10 ** zoom.target * 0.96 || far < 10 ** zoom.target * 0.05) zoom.target", "if (false) zoom.target", "Every system can be reached and chosen"),
     ("stars burn that she has never been to", "src/holo/hologram.js", "const visited = (id) => (journal ? journal.been(id) : id === HOME)", "const visited = (id) => (journal ? journal.been(id) || id.length % 5 === 0 : id === HOME)", "It is lit by what was flown"),
     ("the journal drops a leg flown twice", "src/world/journal.js", "    leg.times++;\n", "", "The journal keeps every star"),
@@ -303,121 +328,373 @@ SABOTAGE = [
 ]
 
 
-def windows_temp():
-    out = subprocess.run(["powershell.exe", "-NoProfile", "-Command", "$env:TEMP"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
-    return out.stdout.strip()
+# Runs on Windows for as long as this program does, and starts and stops the browsers. It puts itself in a job that Windows ends with it, and everything
+# started from inside a job belongs to it: so if this program is cut off, even without warning, its browsers go too, and nobody else's can.
+KEEPER = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -Name Job -Namespace Keeper -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern IntPtr CreateJobObject(IntPtr a, string name);
+[DllImport("kernel32.dll")] public static extern bool SetInformationJobObject(IntPtr job, int kind, byte[] info, int length);
+[DllImport("kernel32.dll")] public static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+[DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
+'@
+Add-Type -AssemblyName Microsoft.VisualBasic
+$limits = New-Object byte[] 144; [BitConverter]::GetBytes(0x2000).CopyTo($limits, 16)  # end everything in it when the last handle is closed
+$job = [Keeper.Job]::CreateJobObject([IntPtr]::Zero, $null)
+$held = [Keeper.Job]::SetInformationJobObject($job, 9, $limits, 144) -and [Keeper.Job]::AssignProcessToJobObject($job, [Keeper.Job]::GetCurrentProcess())
+$mine = @{}
+function Gone($folder) { for ($i = 0; $i -lt 20 -and (Test-Path $folder); $i++) { try { Remove-Item $folder -Recurse -Force -ErrorAction Stop } catch { Start-Sleep -Milliseconds 250 } } }
+# What the driver made of the shaders, brought along from earlier runs; and the browser that ends up with the most of them leaves them for the next.
+$shaders = Join-Path $env:TEMP 'space-console-shaders'
+function Count-Of($cache) {
+  if (-not (Test-Path "$cache\index")) { return 0 }
+  for ($i = 0; $i -lt 12; $i++) { try { return [BitConverter]::ToInt32([IO.File]::ReadAllBytes("$cache\index"), 8) } catch { Start-Sleep -Milliseconds 250 } }  # the browser is still letting go of it
+  0
+}
+function Keep-Shaders($cache, $n) {
+  if ((Count-Of $cache) -le (Count-Of $shaders)) { return }
+  try { Copy-Item $cache "$shaders-k$PID-$n" -Recurse; if (Test-Path $shaders) { Remove-Item $shaders -Recurse -Force }; Rename-Item "$shaders-k$PID-$n" 'space-console-shaders' } catch { Remove-Item "$shaders-k$PID-$n" -Recurse -Force -ErrorAction SilentlyContinue }
+}
+function End-It($p) { if (-not $p.HasExited) { & cmd.exe /c "taskkill /T /F /PID $($p.Id) >nul 2>nul" } }
+function Stop-Mine($n) { if (-not $mine[$n]) { return }; $p, $folder = $mine[$n]; $mine.Remove($n); End-It $p; Gone $folder }
+# Profiles left by a keeper that was itself cut off: the number in the name is the keeper's.
+Get-ChildItem $env:TEMP -Directory -Filter 'space-console-test-k*' | Where-Object { $_.Name -match '-k(\d+)-' -and -not (Get-Process -Id $Matches[1] -ErrorAction SilentlyContinue) } | ForEach-Object { Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+[Console]::Out.WriteLine("ready $held")
+while ($null -ne ($line = [Console]::In.ReadLine())) {
+  $word, $n, $rest = $line.Split([char]9)
+  try {
+    if ($word -eq 'start') {
+      $folder = Join-Path $env:TEMP "space-console-test-k$PID-$n"
+      if (Test-Path $shaders) { New-Item "$folder\Default" -ItemType Directory -Force | Out-Null; Copy-Item $shaders "$folder\Default\GPUCache" -Recurse -ErrorAction SilentlyContinue }
+      $p = Start-Process -FilePath $exe -ArgumentList ($rest + "--user-data-dir=$folder") -PassThru
+      $mine[$n] = $p, $folder
+      [Console]::Out.WriteLine("ok $($p.Id)")
+    } elseif ($word -eq 'stop') { if ($rest -and $mine[$n]) { End-It $mine[$n][0]; Keep-Shaders "$($mine[$n][1])\Default\GPUCache" $n }; Stop-Mine $n; [Console]::Out.WriteLine('ok') }
+    elseif ($word -eq 'free') { [Console]::Out.WriteLine("ok $([math]::Round((New-Object Microsoft.VisualBasic.Devices.ComputerInfo).AvailablePhysicalMemory / 1GB, 2))") }
+  } catch { [Console]::Out.WriteLine("no $($_.Exception.Message -replace '\s+', ' ')") }
+}
+foreach ($n in @($mine.Keys)) { End-It $mine[$n][0] }
+foreach ($n in @($mine.Keys)) { Stop-Mine $n }
+"""
 
 
-class Browser:
-    """Starts Chrome and stops exactly that Chrome."""
+class WindowsBrowsers:
+    def __init__(self, chrome):
+        exe = subprocess.check_output(["wslpath", "-w", chrome], text=True).strip().replace("'", "''")
+        self.lock, self.count = threading.Lock(), 0
+        self.keeper = subprocess.Popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", f"$exe = '{exe}'\n{KEEPER}"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd="/mnt/c",
+                                       start_new_session=True)  # Ctrl-C is for this program, which then tells the keeper
+        if (said := self.keeper.stdout.readline().strip()) != "ready True":
+            print(f"  (the browsers could not be tied to this run: {said or 'no answer'})", file=sys.stderr)
 
-    def __init__(self, url):
-        chrome = os.environ.get("CHROME") or next((c for c in [WINDOWS_CHROME, *map(shutil.which, ("google-chrome", "chromium", "chrome"))] if c and Path(c).exists()), None)
-        if not chrome:
-            raise SystemExit("No Chrome found. Set CHROME to its path.")
-        self.windows = chrome.endswith(".exe")
-        if self.windows:
-            name = f"space-console-test-{os.getpid()}-{time.time_ns()}"
-            profile = f"{windows_temp()}\\{name}"
-            self.profile = Path(subprocess.check_output(["wslpath", "-u", profile], text=True).strip())
-            exe = subprocess.check_output(["wslpath", "-w", chrome], text=True).strip()
-            args = ",".join(f"'{a}'" for a in [*FLAGS, f"--user-data-dir={profile}", url])
-            script = f"(Start-Process -FilePath '{exe}' -ArgumentList {args} -PassThru).Id"
-            self.pid = subprocess.check_output(["powershell.exe", "-NoProfile", "-Command", script], text=True, stdin=subprocess.DEVNULL).strip()
-        else:
-            self.profile = Path(tempfile.mkdtemp())
-            self.process = subprocess.Popen([chrome, *FLAGS, f"--user-data-dir={self.profile}", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    def ask(self, *words):
+        with self.lock:
+            self.keeper.stdin.write("\t".join(words) + "\n")
+            self.keeper.stdin.flush()
+            word, _, rest = self.keeper.stdout.readline().strip().partition(" ")
+        if word != "ok":
+            raise SystemExit(f"FAIL  the browser could not be worked: {rest or 'its keeper is gone'}")
+        return rest
+
+    def start(self, url, plain=False):
+        self.count += 1
+        self.ask("start", str(self.count), *FLAGS, *([] if plain else FASTER), url)
+        return str(self.count)
+
+    def stop(self, browser, keep=False): self.ask("stop", browser, *(["keep"] if keep else []))
+    def free(self): return float(self.ask("free").replace(",", "."))
 
     def close(self):
-        if self.windows:
-            subprocess.run(["taskkill.exe", "/T", "/F", "/PID", self.pid], capture_output=True, stdin=subprocess.DEVNULL)
-        else:
-            self.process.terminate()
-            self.process.wait()
-        for _ in range(20):
-            shutil.rmtree(self.profile, ignore_errors=True)
-            if not self.profile.exists():
-                break
-            time.sleep(0.25)
+        self.keeper.stdin.close()  # which is how it is told to stop them all
+        try: self.keeper.wait(30)
+        except subprocess.TimeoutExpired: self.keeper.kill()
 
 
-def run(change=None, only="", group=""):
-    """One run of the page. `change` is (file, text, replacement), applied as the file is served. `only`: part of the name of the one test to run. `group`: the one group of tests to run."""
-    done, box = threading.Event(), {}
+class LinuxBrowsers:
+    def __init__(self, chrome): self.chrome, self.mine = chrome, {}
 
-    class TestHandler(Handler):
-        def do_GET(self):
-            if change and self.path.split("?")[0] == "/" + change[0]:
-                body = (Path(self.directory) / change[0]).read_text().replace(change[1], change[2]).encode()
+    def start(self, url, plain=False):
+        profile = tempfile.mkdtemp(prefix="space-console-test-")
+        end_with_me = lambda: __import__("ctypes").CDLL(None).prctl(1, signal.SIGTERM)
+        process = subprocess.Popen([self.chrome, *FLAGS, *([] if plain else FASTER), f"--user-data-dir={profile}", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=end_with_me)
+        self.mine[process.pid] = process, profile
+        return process.pid
+
+    def stop(self, browser, keep=False):
+        process, profile = self.mine.pop(browser, (None, None))
+        if process:
+            process.terminate()
+            process.wait()
+            shutil.rmtree(profile, ignore_errors=True)
+
+    def free(self): return int(re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())[1]) / 2**20
+    def close(self): [self.stop(b) for b in list(self.mine)]
+
+
+def open_browsers():
+    chrome = os.environ.get("CHROME") or next((c for c in [WINDOWS_CHROME, *map(shutil.which, ("google-chrome", "chromium", "chrome"))] if c and Path(c).exists()), None)
+    if not chrome:
+        raise SystemExit("No Chrome found. Set CHROME to its path.")
+    return (WindowsBrowsers if chrome.endswith(".exe") else LinuxBrowsers)(chrome)
+
+
+class Crew:
+    """Several browsers and the work for them. What the work is, the two kinds below say:
+    `first(page)` the address a browser begins at, or None if there is nothing for it; `heard(page, said)` what it is told next; `lost(page)` it went silent; `done()`."""
+
+    parent = None  # who started this run, if it is to end with them
+    sound = False  # whether the shaders its browsers made are worth keeping: not those of code that was broken on purpose
+
+    def __init__(self, browsers, pages=None):
+        self.browsers, self.asked = browsers, pages
+        self.change = threading.Condition()
+        self.pages = {}  # page -> [browser, when it was last heard]
+        self.over = set()  # pages with nothing more to do
+        self.leaving = 0  # browsers on their way out
+        self.most, self.fault, self.began = 0, None, time.time()
+        self.swaps = {}  # name of a breakage -> (file, text, replacement)
+        crew = self
+
+        class Answers(Handler):
+            def do_GET(self):
+                # A page under /b12/ is served with breakage 12 in place.
+                if m := re.match(r"/(b\d+)(/.*)", self.path):
+                    self.path, (file, text, other) = m[2], crew.swaps[m[1]]
+                    if self.path.split("?")[0] == "/" + file:
+                        body = (ROOT / file).read_text().replace(text, other).encode()
+                        self.send_response(200)
+                        self.send_header("Content-Type", self.guess_type(file))
+                        self.send_header("Content-Length", str(len(body)))
+                        self.end_headers()
+                        return self.wfile.write(body)
+                super().do_GET()
+
+            def do_POST(self):
+                said = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                body = json.dumps(crew.hear(said)).encode()
                 self.send_response(200)
-                self.send_header("Content-Type", "text/javascript")
+                self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
-            else:
-                super().do_GET()
 
-        def do_POST(self):
-            box.update(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-            self.send_response(204)
-            self.end_headers()
-            done.set()
+        self.server = open_server(8180, Answers)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
-    server = open_server(8180, TestHandler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    browser = Browser(f"http://localhost:{server.server_address[1]}/test/" + (f"?only={quote(only)}" if only else f"?group={quote(group)}" if group else ""))
+    def hear(self, said):
+        with self.change:
+            page = said["page"]
+            if page not in self.pages:
+                return {}  # given up, and back from the dead
+            self.pages[page][1] = time.time()
+            try:
+                answer = self.heard(page, said)
+            except Exception as e:  # this is not the thread that can end the run
+                answer, self.fault = None, self.fault or e
+            self.pages[page][1] = time.time()
+            if not answer:
+                self.over.add(page)
+            self.change.notify_all()
+            return answer or {}
+
+    def room(self):
+        """Whether the machine has room for one more browser. One is always started, or nothing would ever be done."""
+        if not self.pages:
+            return True
+        if self.asked:
+            return len(self.pages) < self.asked
+        return len(self.pages) < min(MOST_PAGES, max(1, (os.cpu_count() or 2) // 2)) and self.browsers.free() > PAGE_GB + SPARE_GB
+
+    def work(self):
+        number, looked = 0, 0
+        try:
+            while True:
+                with self.change:
+                    for page in [p for p, (_, last) in self.pages.items() if time.time() - last > SILENT]:
+                        self.lost(page)
+                        self.over.add(page)
+                    gone, self.over = [self.pages.pop(p)[0] for p in self.over], set()
+                    self.leaving = len(gone)
+                for browser in gone:
+                    self.browsers.stop(browser, keep=self.sound)
+                with self.change:
+                    self.leaving = 0
+                    self.change.notify_all()
+                if self.fault:
+                    raise self.fault
+                if self.parent and os.getppid() != self.parent:
+                    raise RuntimeError("cut off: whoever started this run is gone")
+                if self.done():
+                    return
+                if (not self.pages or time.time() - looked > SETTLE) and self.room():
+                    with self.change:
+                        page = str(number := number + 1)
+                        if path := self.first(page):
+                            self.pages[page] = [None, time.time()]
+                    if path:
+                        self.pages[page][0] = self.browsers.start(f"http://localhost:{self.server.server_address[1]}{path}", plain="&alone" in path)
+                        self.most, looked = max(self.most, len(self.pages)), time.time()
+                with self.change:
+                    self.change.wait(0.5)
+        finally:
+            for browser, _ in self.pages.values():
+                self.browsers.stop(browser, keep=self.sound and self.done())
+            self.server.shutdown()
+
+
+class Suite(Crew):
+    """Every test once, each in whichever browser is free."""
+    tests, gl, sound = None, "unknown", True
+
+    def __init__(self, *args):
+        self.queue, self.timed, self.timer, self.way_made, self.running, self.results, self.tries = [], [], None, False, {}, {}, {}
+        super().__init__(*args)
+
+    def first(self, page):
+        if self.timed and not self.timer and len(self.queue) < EARLY:
+            self.timer = page
+            return f"/test/?page={page}{DICE}&alone"
+        if self.tests is None or self.queue:
+            return f"/test/?page={page}{DICE}"
+
+    def room(self): return super().room() or (self.way_made and not self.timer and len(self.pages) < self.most)
+
+    def heard(self, page, said):
+        if "tests" in said:
+            if self.tests is None:
+                self.tests, self.gl = said["tests"], said["gl"]
+                order = lambda t: next((i for i, words in enumerate(LONGEST) if words in t["name"]), len(LONGEST))
+                self.queue = sorted((i for i, t in enumerate(self.tests) if not t["alone"]), key=lambda i: order(self.tests[i]))
+                self.timed = [i for i, t in enumerate(self.tests) if t["alone"]]
+                for broken in said["unread"]:
+                    self.results[broken["name"]] = broken
+            elif self.tests != said["tests"]:
+                raise RuntimeError("two browsers read different lists of tests")
+        if "result" in said:
+            self.results[self.running.pop(page)] = {**said["result"], "page": page, "ended": time.time() - self.began}
+        if "quiet" in said:
+            self.change.wait_for(lambda: (len(self.pages) == 1 and not self.leaving) or self.fault)
+            return {"quiet": True}
+        if self.timed and not self.timer and not self.way_made and len(self.queue) < EARLY and len(self.pages) > 1:
+            self.way_made = True  # this one's place is taken by the browser for the tests that measure time
+            return None
+        mine = self.timed if page == self.timer else self.queue
+        if not mine:
+            return None
+        self.running[page] = mine.pop(0)
+        return {"run": self.running[page]}
+
+    def lost(self, page):
+        test = self.running.pop(page, None)
+        if test is None:
+            self.tries[None] = self.tries.get(None, 0) + 1
+            if self.tries[None] > 3:
+                raise RuntimeError(f"no browser answered within {SILENT} s. Open /test/ in one to see why.")
+        elif self.tries.setdefault(test, 0):
+            self.results[test] = {"name": self.tests[test]["name"], "passed": False, "seconds": SILENT, "note": f"no answer in {SILENT} s, twice"}
+        else:
+            self.tries[test] = 1
+            (self.timed if self.tests[test]["alone"] else self.queue).insert(0, test)
+        if page == self.timer:
+            self.timer = None
+
+    def done(self): return self.tests is not None and not self.queue and not self.timed and not self.running
+
+    def report(self):
+        """The results in the order of the files, and whatever is missing as a failure."""
+        results = [self.results.get(i, {"name": t["name"], "passed": False, "note": "it was never run"}) for i, t in enumerate(self.tests)] + [r for k, r in self.results.items() if isinstance(k, str)]
+        fail = lambda name, note: results.append({"name": name, "passed": False, "note": note})
+        # What the files say there should be, counted without running them.
+        text = (ROOT / "test" / "tests.js").read_text()
+        files = dict(re.findall(r"^import \{ (\w+) \} from '\./([\w-]+)\.js';$", text, re.M))
+        listed = dict.fromkeys(re.findall(r"^  (\w+): \(\) => \w+\(", text, re.M))
+        for path in (ROOT / "test").glob("*.js"):
+            if "await test(" in path.read_text() and path.stem not in [*files.values(), "tests"]:
+                fail(f"test/{path.name} is run", "test/tests.js does not import it")
+        for group, source in [("own", "tests"), *files.items()]:
+            wanted, got = len(re.findall(r"^\s*(?:for \(.*\) )?await test\(", (ROOT / "test" / f"{source}.js").read_text(), re.M)), len([t for t in self.tests if t["group"] == group])
+            if group not in listed and group != "own" or not wanted or got < wanted:
+                fail(f"Every test in test/{source}.js is run", f"there are {wanted} in the file and {got} were run")
+        names = [t["name"] for t in self.tests]
+        for name in {n for n in names if names.count(n) > 1}:
+            fail(name, "two tests have this name")
+        return results
+
+
+class Breakages(Crew):
+    """Each breakage in place, one after another, and the tests that ought to notice it."""
+
+    def __init__(self, sabotage, *args):
+        self.list, self.queue, self.at, self.found, self.tries, self.said = sabotage, list(range(len(sabotage))), {}, {}, {}, 0
+        super().__init__(*args)
+        self.swaps = {f"b{i}": s[1:4] for i, s in enumerate(sabotage)}
+
+    def first(self, page):
+        if not self.queue:
+            return None
+        self.at[page] = i = self.queue.pop(0)
+        return f"/b{i}/test/?page={page}&only={quote(self.list[i][4])}"
+
+    def heard(self, page, said):
+        self.settle(self.at.pop(page), said["results"])
+        path = self.first(page)
+        return path and {"go": path}
+
+    def settle(self, i, results):
+        # A browser that gave no results is not a breakage that was noticed, and not one that was missed: it is asked once more.
+        if not results and not self.tries.get(i):
+            self.tries[i] = 1
+            self.queue.append(i)
+            return
+        self.found[i] = [r["name"] for r in results if not r["passed"]]
+        while self.said in self.found:
+            what, caught = self.list[self.said][0], self.found[self.said]
+            print(f"{'caught' if caught else 'MISSED'}  {what}" + (f" -> {'; '.join(caught)}" if caught else ""), flush=True)
+            self.said += 1
+
+    def lost(self, page): self.settle(self.at.pop(page), [])
+    def done(self): return not self.queue and not self.at
+
+
+def work(crew):
     try:
-        done.wait(TIMEOUT)
-    finally:
-        browser.close()
-        server.shutdown()
-    return box
-
-
-def answered(change=None, only="", group=""):
-    """`run`, asked a second time if the page never answered: a browser that failed to start is not a test that passed, or a breakage that was missed."""
-    return run(change, only, group) or run(change, only, group)
-
-
-def everything():
-    """The whole suite, a group to a page and three pages at a time. The groups are read from test/tests.js, so a new one cannot be left out, and one that comes back empty is a failure."""
-    tests = (Path(__file__).resolve().parent.parent / "test" / "tests.js").read_text()
-    groups = ["own", *re.findall(r"^  (\w+): \(\) => \w+\(", tests, re.M)]
-    if len(groups) < 2 or len(groups) - 1 != len(re.findall(r"^import \{ \w+ \} from './[\w-]+\.js';$", tests, re.M)):
-        raise SystemExit("FAIL  test/tests.js imports groups of tests that are not in its GROUPS list, or the list could not be read")
-    report = {"results": [], "gl": "unknown"}
-    with ThreadPoolExecutor(3) as several:
-        for group, box in zip(groups, several.map(lambda g: answered(group=g), groups)):
-            if not box.get("results"):
-                raise SystemExit(f"FAIL  the group '{group}' gave no results after {TIMEOUT} s. Open /test/?group={group} in a browser to see why.")
-            report["results"] += box["results"]
-            report["gl"] = box["gl"]
-    return report
+        crew.work()
+    except RuntimeError as e:
+        raise SystemExit(f"FAIL  {e}")
 
 
 def main():
-    report = everything()
-    failed = [r for r in report["results"] if not r["passed"]]
-    for r in report["results"]:
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    if signal.getsignal(signal.SIGHUP) != signal.SIG_IGN:  # under nohup it is meant to go on alone; otherwise it ends with whoever started it
+        signal.signal(signal.SIGHUP, lambda *_: sys.exit(1))
+        Crew.parent = os.getppid()
+    pages = int(sys.argv[sys.argv.index("--pages") + 1]) if "--pages" in sys.argv else None
+    began, browsers = time.time(), open_browsers()
+    atexit.register(browsers.close)
+    suite = Suite(browsers, pages)
+    work(suite)
+    results = suite.report()
+    failed = [r for r in results if not r["passed"]]
+    for r in results:
         print(f"{'pass' if r['passed'] else 'FAIL'}  {r['name']}" + (f"\n      {r['note']}" if r["note"] else ""))
-    print(f"\n{len(report['results']) - len(failed)} of {len(report['results'])} passed on {report['gl']}")
+    print(f"\n{len(results) - len(failed)} of {len(results)} passed on {suite.gl}, in {time.time() - began:.0f} s with {suite.most} browser{'s' * (suite.most > 1)}")
+    if "--times" in sys.argv:
+        for r in sorted((r for r in results if "ended" in r), key=lambda r: (int(r["page"]), r["ended"])):
+            print(f"browser {r['page']}  from {r['ended'] - r['seconds']:5.1f}  {r['seconds']:5.1f} s  {r['name'][:90]}")
     missed = 0
     if "--prove" in sys.argv and not failed:
         print("\nBreaking things on purpose:")
-        root = Path(__file__).resolve().parent.parent
         for what, file, text, other, expect in SABOTAGE:
-            if text not in (root / file).read_text():
+            if text not in (ROOT / file).read_text():
                 raise SystemExit(f"FAIL  cannot '{what}': the text to change is no longer in {file}")
-            if not any(expect in r["name"] for r in report["results"]):
+            if not any(expect in r["name"] for r in results):
                 raise SystemExit(f"FAIL  '{what}' expects a test called '{expect}', and there is none")
-        # Each breakage only needs the test that ought to notice it, and they do not get in one another's way.
-        with ThreadPoolExecutor(4) as several:
-            for (what, *_), box in zip(SABOTAGE, several.map(lambda s: answered(s[1:4], s[4]), SABOTAGE)):
-                caught = [r["name"] for r in box.get("results", []) if not r["passed"]]
-                missed += not caught
-                print(f"{'caught' if caught else 'MISSED'}  {what}" + (f" -> {'; '.join(caught)}" if caught else ""), flush=True)
+        proof = Breakages(SABOTAGE, browsers, pages)
+        work(proof)
+        missed = len(SABOTAGE) - sum(map(bool, proof.found.values()))
         print(f"\n{len(SABOTAGE) - missed} of {len(SABOTAGE)} breakages caught")
     sys.exit(bool(failed or missed))
 
 
-main()
+if __name__ == "__main__":
+    main()

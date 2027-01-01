@@ -625,9 +625,15 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     ok(note('charging', await heard(charging, 8)).loud > rest.loud * 1.1, 'charging should be louder than rest');
     const low = at('sirius'); const skim = over('sirius', 1.9), at_ = [...skim.at];
     ok(note('skimming', await heard(skim, 8, () => Object.assign(skim, { at: at_, velocity: [0.7, 0, 0] }))).loud > rest.loud * 1.8, `gas over the hull should be plain to hear: ${f(says.skimming.loud, 3)} against ${f(rest.loud, 3)}`);
-    const trip = over('barnards-star', 1.4); trip.velocity = [0, -0.3, 0];
-    note('destroyed', await heard(trip, 1.5)); ok(trip.phase === 'destroyed', `should have been destroyed: ${trip.phase}`);
+    // How she breaks up is different every time: a dozen of them, and not one may be shrill.
+    let trip, shrill = 0;
+    for (let i = 0; i < 12; i++) { trip = over('barnards-star', 1.4); trip.velocity = [0, -0.3, 0]; shrill = Math.max(shrill, note('destroyed', await heard(trip, 1.5)).high); ok(trip.phase === 'destroyed', `should have been destroyed: ${trip.phase}`); }
+    ok(shrill < 0.08, `the shrillest of twelve ends has ${f(100 * shrill)}% above 2,000 Hz, too near the limit to be sure of the next`);
     ok((await heard(trip, 1.5)).loud < 0.002, 'and after that there is silence'); // she wakes at home three seconds after the end, so this listens before that
+    // A lamp that bursts a moment before the end does not go on tinkling after it.
+    const burst = at('sun'); let lamps = 0; burst.ship.on('broke', ({ what }) => { lamps += what === 'lamp'; });
+    const quiet = await heard(burst, 2, (t) => { if (t > 0.45 && t < 0.55) burst.ship.state.hull = 0.4; if (t > 0.65 && burst.phase !== 'destroyed') burst.ship.destroy('hull'); });
+    ok(lamps === 1 && burst.phase === 'destroyed' && quiet.high < 0.12, `${lamps} lamp burst, and of what is heard after the end ${f(100 * quiet.high, 1)}% is above 2,000 Hz`);
     low.ship.state.fuel = 1; Object.assign(low.ship.state, { charge: 1 }); low.ship.controls.charge = true; low.ship.step(1 / 120); low.choose('sun');
     low.heading = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(...low.view.aim), new THREE.Vector3(0, 1, 0))).toArray();
     ok(low.pullLever() === null, 'should jump');

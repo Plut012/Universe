@@ -56,6 +56,7 @@ export const CABIN_SLIDERS = [
 export const HOLO_SLIDERS = [
   ['holo.small', 'Hologram: how big it comes up', 0.8, 2.4, 0.05],
   ['holo.wheel', 'Hologram: how far one notch of the wheel leans back (tens)', 0.05, 0.5, 0.01],
+  ['holo.letGo', 'Hologram: how long it waits for the hand before it swings back (seconds)', 0, 4, 0.1],
   ['holo.swingSeconds', 'Hologram: how long it takes to swing back into line (seconds)', 0.5, 4, 0.1],
   ['holo.peek', 'Hologram: how far it rocks under a resting pointer (degrees)', 0, 15, 0.5],
   ['holo.depth', 'Hologram: how much larger the near side is drawn', 0, 5, 0.1],

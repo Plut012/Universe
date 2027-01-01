@@ -1,6 +1,7 @@
 // Proves the claims that can be proven, using the project's own modules in a real browser.
 // Expected values are worked out here a second way, or copied from the brief, never read back
 // from the module under test. Run with ./test.sh; ./test.sh --prove checks each test can fail.
+// A test may run after any other, or alone: it must not count on what another left behind.
 import * as THREE from 'three';
 import { Stage } from '../src/stage.js';
 import { loadCatalogue } from '../src/sky/catalogue.js';
@@ -25,21 +26,20 @@ import { mouseHand } from './mouse-hand.js';
 import { hologramTests } from './hologram.js';
 import { realStars } from './real-stars.js';
 import { weightTests } from './weight.js';
+import { tuning } from '../src/tuning.js';
 
 const results = [];
 const rad = (d) => (d * Math.PI) / 180;
 class Failed extends Error {}
 const ok = (yes, what) => { if (!yes) throw new Failed(what); };
 const near = (got, want, within, what) => ok(Math.abs(got - want) <= within, `${what}: got ${got}, wanted ${want} ± ${within}`);
-const asked = new URLSearchParams(location.search), only = asked.get('only'); // part of a test's name: run nothing else
-// A page may be asked for one group of tests, so that several pages can share the work. 'own' is the tests in this file.
-const group = asked.get('group');
-let skipping = !!group && group !== 'own';
-async function test(name, run) {
-  if (skipping || (only && !name.includes(only))) return;
-  try { results.push({ name, passed: true, note: (await run()) ?? '' }); }
-  catch (e) { results.push({ name, passed: false, note: e instanceof Failed ? e.message : String(e.stack ?? e) }); }
-}
+
+// Nothing runs while the tests are being read: each is put on this list, and then run on its own, in any order (the foot of this file).
+// `alone` is for a test that measures time. tools/test.py gives it a browser of its own, as plain as anybody's, and `await quiet()` in it waits until all the
+// other tests are done.
+const all = [];
+let reading = 'own'; // the group being read
+async function test(name, run, { alone = false } = {}) { all.push({ group: reading, name, run, alone }); }
 
 const [stars] = await Promise.all([loadCatalogue(), loadFonts()]);
 const stage = new Stage(document.getElementById('room'), stars);
@@ -295,7 +295,7 @@ await test('Leaving a cockpit frees everything it made', () => {
   return first;
 });
 
-// Every group of tests is listed here and nowhere else: tools/test.py reads this list to share them out, and fails if any comes back empty.
+// Every group of tests is listed here and nowhere else: tools/test.py counts the tests in each file, and fails if a group or a test was left out.
 const GROUPS = {
   livingShip: () => livingShip({ test, ok, near, stars }),
   spaceOutside: () => spaceOutside({ test, ok, near, stars, renderer: stage.renderer }),
@@ -310,10 +310,41 @@ const GROUPS = {
   realStars: () => realStars({ test, ok, near, stars }),
   weightTests: () => weightTests({ test, ok, near, stars, stage, run }),
 };
-skipping = false;
-if (group && group !== 'own' && !GROUPS[group]) results.push({ name: `The group of tests called ${group}`, passed: false, note: 'there is no such group' });
-for (const [name, tests] of Object.entries(GROUPS)) if (!group || group === name) await tests();
+const unread = []; // groups that broke before all of their tests were listed
+for (const [name, tests] of Object.entries(GROUPS)) {
+  reading = name;
+  try { await tests(); } catch (e) { unread.push({ name: `The group of tests called ${name} can be read`, passed: false, seconds: 0, note: String(e.stack ?? e) }); }
+}
 
-const report = { results, gl: (() => { const gl = stage.renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; })() };
-document.getElementById('out').textContent = results.map((r) => `${r.passed ? 'pass' : 'FAIL'}  ${r.name}${r.note ? `\n      ${r.note}` : ''}`).join('\n');
-await fetch('/results', { method: 'POST', body: JSON.stringify(report) }).catch(() => {});
+const tuned = JSON.stringify(tuning), calm = stage.calm, chance = Math.random;
+/** Chance, from a seed, the same each time. */
+const dice = (text) => { let a = [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261); return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+/** Runs one test from a clean start: nobody aboard, no hand on anything, and chance that falls the same way every time. */
+async function perform({ name, run: does }, quiet = () => {}) {
+  const began = performance.now(), result = { name, passed: true, note: '' };
+  stage.leave(); stage.held = false; stage.pointer = { x: 0, y: 0 }; stage.calm = calm; stage.fingers.clear(); if (stage.paused) stage.pause(false);
+  stage.head.x.set(0); stage.head.y.set(0); Object.assign(stage, { still: 0, rested: 0, pressed: false, evenFrame: false });
+  Math.random = dice(name + (asked.get('dice') ?? ''));
+  try { result.note = (await does({ quiet })) ?? ''; }
+  catch (e) { Object.assign(result, { passed: false, note: e instanceof Failed ? e.message : String(e.stack ?? e) }); }
+  Math.random = chance;
+  if (JSON.stringify(tuning) !== tuned) { for (const [k, v] of Object.entries(JSON.parse(tuned))) if (v && typeof v === 'object') Object.assign(tuning[k], v); else tuning[k] = v; if (result.passed) Object.assign(result, { passed: false, note: 'it left the tuning changed for whatever comes after it' }); }
+  results.push(Object.assign(result, { seconds: (performance.now() - began) / 1000 }));
+  document.getElementById('out').textContent = results.map((r) => `${r.passed ? 'pass' : 'FAIL'}  ${r.name}${r.note ? `\n      ${r.note}` : ''}`).join('\n');
+  return result;
+}
+
+// Opened by hand the page runs everything; ?group= runs one group, ?only= the tests with those words in their name, and ?dice=2 throws chance another way.
+// Opened by tools/test.py (?page=) it asks there for each test, until there are none left.
+const asked = new URLSearchParams(location.search), only = asked.get('only'), page = asked.get('page');
+const ask = async (said) => (await fetch('../next', { method: 'POST', body: JSON.stringify({ page, at: location.pathname, ...said }) })).json();
+if (page && !only) {
+  const gl = stage.renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info');
+  let next = await ask({ tests: all.map(({ group, name, alone }) => ({ group, name, alone })), unread, gl: e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown' });
+  while (next.run !== undefined) next = await ask({ result: await perform(all[next.run], () => ask({ quiet: true })) });
+} else {
+  if (!only) results.push(...unread);
+  for (const one of all) if ((!only || one.name.includes(only)) && (!asked.get('group') || asked.get('group') === one.group)) await perform(one);
+  if (!results.length) document.getElementById('out').textContent = 'No test is called that.';
+  if (page) { const next = await ask({ results }); if (next.go) location.replace(next.go); }
+}

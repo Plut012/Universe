@@ -3,7 +3,7 @@
 // Cockpits declare the voices they need up front, then set levels every frame whether or not
 // sound is on, so no cockpit has to care.
 export class Sound {
-  constructor() { this.voices = []; this.on = false; this.held = new Set(); }
+  constructor() { this.voices = []; this.coming = new Set(); this.on = false; this.held = new Set(); }
 
   setOn(on) {
     this.on = on;
@@ -114,7 +114,7 @@ export class Sound {
   /** A single knock, click or bell. `noise` 0..1 mixes tone with hiss. */
   hit({ pitch = 200, fall = 1, decay = 0.05, loud = 0.3, noise = 0, kind = 'sine', parts = [1], cut = 3000, after = 0 }) {
     if (!this.on || !this.context) return;
-    const c = this.context, t = c.currentTime + after;
+    const c = this.context, t = c.currentTime + after, due = (source) => { if (!after) return; const one = { source, t }; this.coming.add(one); source.onended = () => this.coming.delete(one); };
     const envelope = (peak, length) => {
       const g = c.createGain();
       g.gain.setValueAtTime(0, t);
@@ -131,6 +131,7 @@ export class Sound {
       o.connect(envelope((loud * (1 - noise)) / (1 + i), length));
       o.start(t);
       o.stop(t + length + 0.02);
+      due(o);
     });
     if (noise > 0) {
       const s = c.createBufferSource(), f = c.createBiquadFilter();
@@ -140,12 +141,17 @@ export class Sound {
       f.Q.value = 0.8;
       s.connect(f).connect(envelope(loud * noise, decay));
       s.start(t, Math.random() * 2, decay + 0.05);
+      due(s);
     }
   }
+
+  /** Takes back every knock and bell that was still to come. What is sounding already dies away by itself. */
+  cutShort() { for (const { source, t } of this.coming) if (t > this.context.currentTime) source.stop(); }
 
   dispose() {
     this.context?.close();
     this.context = null;
+    this.coming.clear();
     this.voices = [];
     this.on = false;
   }

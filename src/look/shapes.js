@@ -1,6 +1,28 @@
 // Geometry for equipment. Units are roughly 10 cm. Parts face +Z, towards the seat.
 import * as THREE from 'three';
 
+/**
+ * Which rows of a table of whole numbers are alike: `of` has a number for each row, the same for rows that are alike, counted up as new ones are
+ * met; `first` has the row each number was first met at. (Every part of the cabin goes through here as you sit down, so it makes no text of them.)
+ */
+function alike(table, wide) {
+  const n = table.length / wide, of = new Uint32Array(n), first = [], slots = new Int32Array(2 ** Math.ceil(Math.log2(n * 2 + 2))).fill(-1), last = slots.length - 1;
+  for (let i = 0; i < n; i++) {
+    let hash = 0;
+    for (let k = 0; k < wide; k++) hash = Math.imul(hash ^ table[i * wide + k], 0x9e3779b1) ^ (hash >>> 13);
+    let at = (hash ^ (hash >>> 16)) & last;
+    for (; slots[at] >= 0; at = (at + 1) & last) { // taken: by one like this, or by another?
+      const other = first[slots[at]];
+      let k = 0;
+      while (k < wide && table[other * wide + k] === table[i * wide + k]) k++;
+      if (k === wide) break;
+    }
+    if (slots[at] < 0) { slots[at] = first.length; first.push(i); }
+    of[i] = slots[at];
+  }
+  return { of, first };
+}
+
 /** Smooths normals except across edges sharper than `degrees`, so creases stay crisp and get inked. */
 export function creased(geometry, degrees = 32) {
   if (!geometry.attributes.uv) throw new Error('creased() expects uvs');
@@ -8,24 +30,25 @@ export function creased(geometry, degrees = 32) {
   if (g !== geometry) geometry.dispose();
   const p = g.attributes.position, n = p.count, limit = Math.cos((degrees * Math.PI) / 180);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  const faces = [], corners = new Map();
-  const key = (i) => `${Math.round(p.getX(i) * 2e3)},${Math.round(p.getY(i) * 2e3)},${Math.round(p.getZ(i) * 2e3)}`;
+  const places = new Int32Array(n * 3);
+  for (let i = 0; i < n * 3; i++) places[i] = Math.round(p.array[i] * 2e3);
+  const { of, first } = alike(places, 3), corners = first.map(() => []); // the faces that meet at each corner
+  const weighted = new Float64Array(n), unit = new Float64Array(n); // each face's normal, three numbers to a face: as long as its area, and as long as 1
   for (let i = 0; i < n; i += 3) {
     a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
-    const weighted = b.sub(a).cross(c.sub(a)).clone(); // length = area
-    faces.push({ weighted, unit: weighted.clone().normalize() });
-    for (let k = 0; k < 3; k++) {
-      const id = key(i + k);
-      if (!corners.has(id)) corners.set(id, []);
-      corners.get(id).push(faces.length - 1);
-    }
+    b.sub(a).cross(c.sub(a));
+    weighted[i] = b.x; weighted[i + 1] = b.y; weighted[i + 2] = b.z;
+    b.normalize();
+    unit[i] = b.x; unit[i + 1] = b.y; unit[i + 2] = b.z;
+    for (let k = 0; k < 3; k++) corners[of[i + k]].push(i);
   }
   const normals = new Float32Array(n * 3), sum = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
-    const own = faces[(i / 3) | 0].unit;
-    sum.set(0, 0, 0);
-    for (const f of corners.get(key(i))) if (faces[f].unit.dot(own) > limit) sum.add(faces[f].weighted);
-    (sum.lengthSq() ? sum.normalize() : sum.copy(own)).toArray(normals, i * 3);
+    const own = i - (i % 3), ux = unit[own], uy = unit[own + 1], uz = unit[own + 2];
+    let x = 0, y = 0, z = 0;
+    for (const f of corners[of[i]]) if (unit[f] * ux + unit[f + 1] * uy + unit[f + 2] * uz > limit) { x += weighted[f]; y += weighted[f + 1]; z += weighted[f + 2]; }
+    if (sum.set(x, y, z).lengthSq()) sum.normalize(); else sum.set(ux, uy, uz);
+    normals[i * 3] = sum.x; normals[i * 3 + 1] = sum.y; normals[i * 3 + 2] = sum.z;
   }
   g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   return indexed(g);
@@ -33,19 +56,16 @@ export function creased(geometry, degrees = 32) {
 
 /** Shares identical corners between triangles, which a graphics card draws several times faster. */
 function indexed(g) {
-  const { position, normal, uv } = g.attributes, seen = new Map(), index = [], keep = [];
-  const all = [position, normal, uv];
-  for (let i = 0; i < position.count; i++) {
-    const id = all.map((a) => Array.from({ length: a.itemSize }, (_, k) => Math.round(a.array[i * a.itemSize + k] * 1e4))).join();
-    if (!seen.has(id)) { seen.set(id, keep.length); keep.push(i); }
-    index.push(seen.get(id));
-  }
+  const { position, normal, uv } = g.attributes, all = [position, normal, uv], wide = all.reduce((sum, a) => sum + a.itemSize, 0), table = new Int32Array(position.count * wide);
+  let column = 0;
+  for (const { array, itemSize } of all) for (let k = 0; k < itemSize; k++, column++) for (let i = 0; i < position.count; i++) table[i * wide + column] = Math.round(array[i * itemSize + k] * 1e4);
+  const { of, first } = alike(table, wide);
   for (const [name, a] of Object.entries({ position, normal, uv })) {
-    const data = new Float32Array(keep.length * a.itemSize);
-    keep.forEach((from, to) => { for (let k = 0; k < a.itemSize; k++) data[to * a.itemSize + k] = a.array[from * a.itemSize + k]; });
+    const data = new Float32Array(first.length * a.itemSize);
+    first.forEach((from, to) => { for (let k = 0; k < a.itemSize; k++) data[to * a.itemSize + k] = a.array[from * a.itemSize + k]; });
     g.setAttribute(name, new THREE.BufferAttribute(data, a.itemSize));
   }
-  g.setIndex(index);
+  g.setIndex(Array.from(of));
   g.clearGroups();
   return g;
 }

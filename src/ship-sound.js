@@ -71,7 +71,7 @@ export class ShipSound {
       ship.on('charged', () => { hit({ pitch: 120, fall: 0.5, decay: 0.2, loud: 0.34, noise: 0.35, cut: 500 }); hit({ pitch: 294, decay: 1.4, loud: 0.1, parts: [1, 1.5, 2.01], after: 0.1 }); }),
       ship.on('sag', () => hit({ pitch: 66, fall: 0.5, decay: 0.7, loud: 0.28, noise: 0.2, cut: 220 })),
       ship.on('warning', ({ level }) => { if (this.wait.gong > 0) return; this.wait.gong = 5; hit({ pitch: level === 'bad' ? 233 : 311, decay: 1.8, loud: level === 'bad' ? 0.2 : 0.12, parts: [1, 2.0, 2.76] }); }),
-      ship.on('destroyed', () => { hit({ pitch: 150, fall: 0.3, decay: 0.09, loud: 0.5, noise: 0.7, cut: 650 }); this.hush = 1; }), // one crack, and then nothing at all
+      ship.on('destroyed', () => { sound.cutShort(); hit({ pitch: 150, fall: 0.3, decay: 0.09, loud: 0.5, noise: 0.7, cut: 650 }); this.hush = 1; }), // one crack, and then nothing at all: not the splinters of a lamp that burst just before
       ship.on('engine', ({ on, hard }) => {
         const k = tuning.cabin.pushFelt * (1 - 0.6 * this.hush);
         if (flight.phase !== 'cruise' || this.wait.thud > 0 || k <= 0) return; // a jump takes the engine out with a blow of its own

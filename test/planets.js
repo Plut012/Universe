@@ -9,7 +9,7 @@ import { Ship } from '../src/ship/ship.js';
 import { Flight, RING } from '../src/world/flight.js';
 import { Ledger } from '../src/world/ledger.js';
 import { cross, dot, plus, size, swing, times, turned, unit } from '../src/world/near-star.js';
-import { airBands, ringCrossed } from '../src/world/worlds.js';
+import { airBands, gatherWorlds, ringCrossed } from '../src/world/worlds.js';
 import { crossTo, flyBy, jumpTo, makePort, pass, steer, sunward } from './pilots.js';
 
 const f = (v, n = 2) => v.toFixed(n), RAD = Math.PI / 180, on = (...at) => today(new Date(Date.UTC(...at))), DAY = on(2026, 11, 30);
@@ -247,7 +247,7 @@ export async function planetTests({ test, ok, near, stars, stage, run }) {
     const light = (c) => c[0] + c[1] + c[2];
     /** Over a place on a world, on a day when it is lit. */
     const over = async (id, lat, lon, r) => { const place = (w) => { const { pole, meridian } = w.facts, c = Math.cos(lat * RAD); return plus(plus(times(meridian, c * Math.cos(lon * RAD)), cross(pole, meridian), c * Math.sin(lon * RAD)), pole, Math.sin(lat * RAD)); };
-      let day = DAY; for (let i = 0; i < 40000; i++, day += 0.21) { const w = the(fresh(3, day), id); if (dot(unit(times(w.at, -1)), place(w)) > (Math.abs(lat) > 60 ? 0.35 : 0.8)) break; } return seen(space, id, day, place); };
+      const { system, seed } = fresh(); let day = DAY; for (let i = 0; i < 40000; i++, day += 0.21) { const w = gatherWorlds(system, day, seed).find((one) => one.id === id); if (dot(unit(times(w.at, -1)), place(w)) > (Math.abs(lat) > 60 ? 0.35 : 0.8)) break; } return seen(space, id, day, place); };
     const syrtis = (await over('mars', 9, 69)).middle(0.05), hellas = (await over('mars', -42, 70)).middle(0.05), arabia = (await over('mars', 21, 20)).middle(0.05), cap = (await over('mars', 88, 0)).middle(0.05);
     ok(light(syrtis) < light(arabia) - 120 && light(hellas) > light(syrtis) + 100 && Math.min(...cap) > 170, `Syrtis ${syrtis}, Arabia ${arabia}, Hellas ${hellas}, the cap ${cap}`);
     const belt = (await over('jupiter', 12, 90)).middle(0.03), zone = (await over('jupiter', 0, 90)).middle(0.03), spot = (await over('jupiter', -22, 0)).middle(0.02); ok(light(zone) > light(belt) + 100 && spot[0] > spot[2] + 80, `belt ${belt}, zone ${zone}, spot ${spot}`);

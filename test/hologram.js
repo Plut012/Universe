@@ -22,7 +22,7 @@ export async function hologramTests({ test, ok, near, stars, stage, run }) {
   const mouse = (type, more = {}) => stage.canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', button: 0, bubbles: true, ...more }));
   const key = (k, down = true, more = {}) => document.body.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, bubbles: true, cancelable: true, ...more }));
   const tap = (k, more) => { key(k, true, more); run(TICK * 2); key(k, false, more); run(TICK); };
-  const wheel = (steps, at) => stage.canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 * steps, bubbles: true, cancelable: true, clientX: at.x, clientY: at.y }));
+  const wheel = (steps, at, shiftKey = false) => stage.canvas.dispatchEvent(new WheelEvent('wheel', { shiftKey, deltaY: -100 * steps, bubbles: true, cancelable: true, clientX: at.x, clientY: at.y }));
   const touches = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   /** A few trips of the scripted pilot, flown here and now by the real rules. */
   let flownBefore = null;
@@ -106,6 +106,16 @@ export async function hologramTests({ test, ok, near, stars, stage, run }) {
     ok(over >= 4, `only ${over} stars were in the glass to check`);
     holo.put({ size: 0, turned: [0.6, -0.9, 0.2] }); run(0.1); ok(holo.read().turned > 50, 'turned by hand');
     holo.released(true); run(8); ok(holo.read().turned < 0.3, `let go, it is still ${f(holo.read().turned, 2)}° out of line after eight seconds`);
+    // With a real hand: let go, it stays turned for as long as the hand goes on pointing at it, and not a moment after the hand has left it or come to rest on nothing.
+    for (const how of ['gone elsewhere', 'left lying']) {
+      const m = holo.middle(), at = (x, y) => ({ clientX: m.x + x, clientY: m.y + y }), corner = stage.canvas.getBoundingClientRect();
+      mouse('pointermove', at(0, 0)); mouse('pointerdown', at(0, 0)); run(0.05); for (let i = 1; i <= 8; i++) { mouse('pointermove', at(i * 9, i * 3)); run(0.02); } mouse('pointerup', at(72, 24)); run(0.05);
+      const left = holo.read().turned; ok(left > 15, `dragged, it turned ${f(left)}°`);
+      for (let i = 0; i < 40; i++) { mouse('pointermove', at(40 * Math.cos(i / 4), 40 * Math.sin(i / 4))); run(0.1); }
+      near(holo.read().turned, left, 0.01, 'the hand still moving over it, the degrees it is turned');
+      if (how === 'gone elsewhere') { mouse('pointermove', { clientX: corner.right - 4, clientY: corner.top + 4 }); run(2.5); } else run(6);
+      ok(holo.read().turned < 1, `the hand ${how}, it is still ${f(holo.read().turned)}° out of line`);
+    }
     return `never more than ${f(worst, 4)}° out; ${over} stars checked against the glass`;
   });
 
@@ -154,30 +164,40 @@ export async function hologramTests({ test, ok, near, stars, stage, run }) {
     run(1.5); const last = holo.read(); ok(last.spots.some((s) => s.id === last.picked), 'and it leant back until the farthest was in sight');
     tap('ArrowUp'); run(1); ok(holo.read().span > last.span * 1.5, 'up leans back'); tap(']'); run(1); ok(holo.read().size > 0.15, '] pulls it larger'); tap('t'); run(1); ok(!holo.raised, 'T again puts it out');
 
-    // A mouse and a finger: lean back with the wheel until a system is in sight, turn it by dragging if two lie together, and press.
-    const by = (kind, points) => {
-      cabin = seat(); ({ holo, flight } = cabin); let got = 0;
-      const middle = holo.middle();
-      for (const id of all) {
-        for (let tries = 0; tries < 40 && !holo.spot(id); tries++) { if (kind === 'touch') holo.lean(0.2); else { points(middle); wheel(-1, middle); } run(0.25); }
-        run(1.5); let at = holo.spot(id); ok(at, `${id} never came in sight`); // once it has stopped leaning back
-        for (let tries = 0; tries < 14 && (at.x < 0 || holo.read().spots.some((s) => s.id !== id && Math.hypot(s.x - at.x, s.y - at.y) < 12)); tries++) {
-          // Two in one place: hold it turned, and they come apart.
-          holo.put({ turned: [0.37 * (tries + 1), 0.23 * (tries + 1) ** 1.5, 0.11 * tries] }); run(TICK * 2); at = holo.spot(id) ?? { x: -99, y: -99 };
-        }
-        ok(at.x > 0 && !holo.read().spots.some((s) => s.id !== id && Math.hypot(s.x - at.x, s.y - at.y) < 12), `${id} could not be got clear of its neighbours`);
+    // A mouse and a finger, by what a hand can do and nothing else: lean back (the wheel; a finger twists the rim) until the system is in sight, drag
+    // if others lie in the same place, pull it larger if that is not enough, let go, go to it and press. However she is turned, the crowded ones can be had too.
+    const box = stage.canvas.getBoundingClientRect(), spotOf = (id) => { const s = holo.spot(id); return s && s.x > box.left + 4 && s.x < box.right - 4 && s.y > box.top + 4 && s.y < box.bottom - 4 ? s : null; }, crowded = (id, at, by = 12) => holo.read().spots.some((s) => s.id !== id && Math.hypot(s.x - at.x, s.y - at.y) < by);
+    const wait = (seconds) => { for (let i = 0; i < seconds * 10; i++) stage.step(1 / 10, false); };
+    const by = (kind, ids, heading = null) => {
+      cabin = seat(); ({ holo, flight } = cabin); let got = 0, most = 0;
+      if (heading) { const n = Math.hypot(...heading); Object.assign(flight, { heading: heading.map((v) => v / n), turning: [0, 0, 0] }); flight.ship.controls.mark = null; run(0.1); }
+      const at_ = (at) => ({ clientX: at.x, clientY: at.y, pointerType: kind }); let middle, rim;
+      const look = () => { const r = holo.read(); middle = holo.middle(); rim = (r.radius * box.height) / 2 / Math.tan((stage.camera.fov * Math.PI) / 360) / new THREE.Vector3(...r.centre).distanceTo(stage.camera.position); };
+      const go = (from, to, seconds = 0.15) => { for (let i = 1; i <= 6; i++) { mouse('pointermove', at_({ x: from.x + ((to.x - from.x) * i) / 6, y: from.y + ((to.y - from.y) * i) / 6 })); stage.step(seconds / 6, false); } };
+      const stroke = (from, to) => { mouse('pointerdown', at_(from)); run(TICK * 2); go(from, to); mouse('pointerup', at_(to)); run(TICK * 2); };
+      const larger = () => { if (kind === 'mouse') { mouse('pointermove', at_(middle)); wheel(2, middle, true); } else stroke({ x: middle.x + rim * 0.95, y: middle.y }, { x: middle.x + rim * 1.4, y: middle.y }); wait(1.2); look(); };
+      const back = () => { if (kind === 'mouse') { mouse('pointermove', at_(middle)); wheel(-1, middle); } else stroke({ x: middle.x + rim * 0.95, y: middle.y }, { x: middle.x + rim * 0.95 * Math.cos(0.35), y: middle.y - rim * 0.95 * Math.sin(0.35) }); wait(0.25); };
+      if (!ids) { look(); for (let tries = 0; tries < 9 && !all.every(spotOf); tries++) back(); wait(0.9); ids = all.filter((x) => crowded(x, spotOf(x), 7)); ok(ids.length > 3, `only ${ids.length} are crowded`); tap('Home'); wait(0.8); }
+      for (const id of ids) {
+        look();
+        const there = () => spotOf(id) && (wait(0.9), spotOf(id)); // once it has stopped leaning back
+        let at = there(), hand = middle; for (let tries = 0; tries < 40 && !at; tries++) { back(); at = there(); }
+        ok(at, `${id} never came in sight`);
+        for (let tries = 0; tries < 14 && (!at || crowded(id, at)); tries++) { if (tries % 5 === 4) larger(); const a = tries * 2.4, to = { x: middle.x + 70 * Math.cos(a), y: middle.y + 70 * Math.sin(a) }; stroke(middle, to); hand = to; at = spotOf(id); most = Math.max(most, tries + 1); }
+        ok(at && !crowded(id, at), `${id} could not be got clear of its neighbours`);
         flight.choose(null);
-        const more = { clientX: at.x, clientY: at.y, pointerType: kind, pointerId: 1 };
-        if (kind === 'mouse') { mouse('pointermove', more); run(TICK * 2); }
-        mouse('pointerdown', more); run(TICK * 2); mouse('pointerup', more); run(TICK * 2);
+        // An unhurried hand: what was turned clear must still be there when it arrives.
+        const turned_ = hand !== middle, clear = holo.read().turned; if (kind === 'mouse') { go(hand, at, turned_ ? 0.9 : 0.1); if (turned_) { wait(0.5); const now = spotOf(id); ok(now && Math.abs(holo.read().turned - clear) < 0.1, `${id} did not stay where it had been turned to`); go(at, now, 0.1); at = now; } } else if (turned_) wait(0.8); // it sees where the star is, as the head moves
+        mouse('pointerdown', at_(at)); run(TICK * 2); mouse('pointerup', at_(at)); run(TICK * 2);
         ok(holo.read().picked === id, `${kind}: meant ${id}, got ${holo.read().picked}`);
-        if (flight.reach().some((r) => r.id === id)) { ok(flight.target?.id === id, `${kind}: ${id} was not set`); got++; }
-        holo.put({ turned: [0, 0, 0], span: 14 }); holo.released(true); run(TICK * 2);
+        if (flight.reach().some((x) => x.id === id)) { ok(flight.target?.id === id, `${kind}: ${id} was not set`); got++; }
+        holo.raise(true); tap('Home'); wait(0.8);
       }
-      return got;
+      return { got, most, tried: ids.length };
     };
-    const m = by('mouse', (at) => mouse('pointermove', { clientX: at.x, clientY: at.y })), t = by('touch', () => {});
+    const { got: m, most } = by('mouse', all), { got: t } = by('touch', all);
     ok(m >= 6 && t >= 6, `set by mouse ${m}, by finger ${t}`);
+    let crowds = 0; for (const heading of [[0.3, -0.5, 0.2, 0.79], [-0.6, 0.1, 0.7, 0.37], [0.5, 0.5, -0.5, 0.5]]) crowds += by('mouse', null, heading).tried;
 
     // The ship's own pointer, with the mouse held: T puts it on the hologram, and it works it as it works the cabin.
     cabin = seat({ raised: false }); ({ holo, flight } = cabin); stage.held = true; run(0.2);
@@ -193,7 +213,7 @@ export async function hologramTests({ test, ok, near, stars, stage, run }) {
     }
     ok(set >= 6, `${set} set with the pointer`);
     stage.held = false;
-    return `keys reached all ${all.length}; a mouse and a finger pointed at all ${all.length}; courses set: mouse ${m}, finger ${t}, pointer ${set}`;
+    return `keys reached all ${all.length}; a mouse and a finger pointed at all ${all.length}; courses set: mouse ${m}, finger ${t}, pointer ${set}; the most crowded took ${most} turn${most === 1 ? '' : 's'} of the hand; turned three other ways, ${crowds} more out of a crowd`;
   });
 
   await test('It is lit by what was flown and nothing else: on the first day only home burns, and after trips a thread for every leg, a burning star for every one visited and a bead for every world recorded; her reach is told apart', () => {
@@ -209,27 +229,32 @@ export async function hologramTests({ test, ok, near, stars, stage, run }) {
     return `${lit.threads} threads, ${lit.stars} stars, ${lit.beads} beads`;
   });
 
-  await test('Put away it leaves nothing behind, lit it costs little, and leaving frees all of it', () => {
+  await test('Put away it leaves nothing behind, lit it costs little, and leaving frees all of it', async ({ quiet }) => {
     const cabin = seat({ raised: false }), { holo } = cabin, info = stage.renderer.info, gl = stage.renderer.getContext();
     const calls = () => { stage.step(TICK, true); return info.render.calls; };
-    const time = (frames = 40) => { let best = Infinity; for (let k = 0; k < 3; k++) { gl.finish(); const t = performance.now(); for (let i = 0; i < frames; i++) stage.step(TICK, true); gl.finish(); best = Math.min(best, (performance.now() - t) / frames); } return best; };
-    run(0.5); const dark = calls(); let darkMs = time();
-    holo.raise(true); run(2, true); give(cabin, flown()); const litCalls = calls(); let litMs = time(); ok(litCalls > dark, 'alight, it is drawn');
-    holo.put({ size: 1 }); run(0.2); let roundMs = time(); holo.put({ size: 0 }); run(0.2);
-    // Other work on the machine can take the graphics card for a moment: a slow answer is asked again, twice, before it is believed.
-    const within = () => litMs - darkMs < 5 && roundMs - darkMs < 6 && roundMs < 16.7;
-    for (let again = 0; again < 2 && !within(); again++) {
-      holo.light(false); run(1.5, true); darkMs = Math.min(darkMs, time()); holo.raise(true); run(2, true); litMs = Math.min(litMs, time());
-      holo.put({ size: 1 }); run(0.2); roundMs = Math.min(roundMs, time()); holo.put({ size: 0 }); run(0.2);
-    }
+    give(cabin, flown()); run(0.5); const dark = calls();
+    holo.raise(true); run(2); const litCalls = calls(); ok(litCalls > dark, 'alight, it is drawn'); holo.put({ size: 1 }); run(0.2); calls(); holo.put({ size: 0 });
     holo.light(false); run(1.5); ok(!holo.raised && !holo.root.visible && holo.control.away && holo.read().names.length === 0 && holo.read().spots.length === 0, 'put out');
     ok(calls() === dark, `put away, ${calls()} things are drawn where ${dark} were`);
     ok(stage.hands.pick(holo.middle().x, holo.middle().y) !== holo.control, 'and nothing of it is left to press');
-    ok(within(), `a frame is ${f(darkMs, 2)} ms without it, ${f(litMs, 2)} with it, ${f(roundMs, 2)} all round the seat`);
+
+    // What a frame takes: without it, with it and all round the seat, in turn, five times over, with nothing else running. How fast the graphics card goes
+    // changes from one second to the next, and changes all three alike; so each is held against the frame without it a moment before, and the middle one of the five counts.
+    await quiet();
+    const px = new Uint8Array(4), drawn = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); // waits until the card has truly done it
+    const time = (frames = 40) => { for (let i = 0; i < 5; i++) stage.step(TICK, true); drawn(); const t = performance.now(); for (let i = 0; i < frames; i++) stage.step(TICK, true); drawn(); return (performance.now() - t) / frames; };
+    const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1], took = { dark: [], lit: [], round: [], more: [], roundMore: [] };
+    for (let i = 0; i < 5; i++) {
+      holo.light(false); run(1.5); const d = time(); holo.raise(true); run(2); const l = time(); holo.put({ size: 1 }); run(0.2); const r = time(); holo.put({ size: 0 }); run(0.2);
+      took.dark.push(d); took.lit.push(l); took.round.push(r); took.more.push(l - d); took.roundMore.push(r - d);
+    }
+    const ms = Object.fromEntries(Object.entries(took).map(([k, list]) => [k, middle(list)])), said = `a frame: ${f(ms.dark, 2)} ms dark, ${f(ms.lit, 2)} alight, ${f(ms.round, 2)} all round the seat`;
+    ok(ms.more < 5 && ms.roundMore < 6 && ms.round < 16.7, `${said}; each time it was lit it took ${took.more.map((v) => f(v, 2))} more, and all round the seat ${took.roundMore.map((v) => f(v, 2))}`);
+
     const count = () => { const { geometries, textures } = info.memory; return `${geometries} geometries, ${textures} textures, ${stage.shelf.children.length} controls`; };
     stage.leave(); const before = count();
     for (let i = 0; i < 2; i++) { const c = seat(); give(c, flown()); for (const span of [1e-4, 14, 420, 48000]) { c.holo.put({ span }); run(0.1, true); } }
     stage.leave(); ok(count() === before, `before ${before}; after two more visits ${count()}`);
-    return `a frame: ${f(darkMs, 2)} ms dark, ${f(litMs, 2)} alight, ${f(roundMs, 2)} all round the seat; ${litCalls - dark} more things drawn`;
-  });
+    return `${said}; ${litCalls - dark} more things drawn`;
+  }, { alone: true });
 }

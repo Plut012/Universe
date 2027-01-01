@@ -10,7 +10,8 @@
 // WHOSE IT IS  It starts all but dark. A star she has been to burns in its own colour (src/world/journal.js); every leg she has flown
 //              is a thread; a world she has recorded hangs by its star as a painted bead, finer for a better pass (src/world/ledger.js).
 //              Stars she can jump to wear a lamp: amber there and back, red if she must refuel there. The soft ball is how far she jumps.
-// THE HAND     Point: the star swells and says its name. Press: her course is set. Drag: it turns, and let go it swings back into line.
+// THE HAND     Point: the star swells and says its name. Press: her course is set. Drag: it turns, so that two stars in
+//              one place come apart; let go, it waits while the hand goes on pointing (`letGo`), and then swings back into line.
 //              Wheel: nearer and farther. Its rim is a ring: twist that to do the same, stretch it to pull the whole thing larger, until
 //              it stands all round the seat with every star over its own star in the window; push it in and it goes back in the lens.
 //              Keys, when the hand is on it: left and right go from star to star, up and down lean back and in, [ and ] make it smaller
@@ -120,7 +121,7 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
   // --- Its state -----------------------------------------------------------------------------------------------------------------
   let raised = false, hand = false, chose = false, show = 0, age = 0, t = 0, level = 0, picked = null, target = null, denied = 0, wheelIdle = 9, ticked = 0, spots = [], labels = [], rests = [], reach = [], reachIn = 0, things = new Map(), here = [0, 0, 0], held = null, pinch = 0, closing = false, sweep = 0, tally = { threads: 0, stars: 0, specks: 0, beads: 0 };
   const zoom = new Spring(1, { speed: 7, ratio: 0.9 }), grow = new Spring(0, { speed: 6, ratio: 0.85 }), swell = new Spring(0, { speed: 16, ratio: 0.55 });
-  const turn = { w: new THREE.Vector3(), v: new THREE.Vector3(), key: new THREE.Vector3(), goal: new THREE.Vector3() }, before = new Map();
+  const turn = { w: new THREE.Vector3(), v: new THREE.Vector3(), key: new THREE.Vector3(), goal: new THREE.Vector3(), wait: 0 }, before = new Map();
   const C = small.clone(), q = { sky: new THREE.Quaternion(), turn: new THREE.Quaternion(), all: new THREE.Quaternion(), inv: new THREE.Quaternion(), nose: new THREE.Quaternion() }, v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
   let R = 1.3, away = 9.3, hitR = 1.5;
   const seen = { x: null, y: null, keys: false };
@@ -368,7 +369,7 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
     light(on) {
       if (on === raised) return;
       raised = on; closing = !on;
-      if (on) { age = 0; here = atlas.here(); findRests(); zoom.set(nearRest()); zoom.target = nearRest(); grow.set(0); turn.w.set(0, 0, 0); turn.v.set(0, 0, 0); picked = null; chose = false; reachIn = 0; stage.sound.hit({ pitch: 70, fall: 2.6, decay: 0.5, loud: 0.12, kind: 'sawtooth', cut: 900 }); tick(900, 0.1); }
+      if (on) { age = 0; here = atlas.here(); findRests(); zoom.set(nearRest()); zoom.target = nearRest(); grow.set(0); turn.w.set(0, 0, 0); turn.v.set(0, 0, 0); turn.wait = 0; picked = null; chose = false; reachIn = 0; stage.sound.hit({ pitch: 70, fall: 2.6, decay: 0.5, loud: 0.12, kind: 'sawtooth', cut: 900 }); tick(900, 0.1); }
       else { hand = false; held = null; stage.sound.hit({ pitch: 240, fall: 0.25, decay: 0.3, loud: 0.1, kind: 'sawtooth' }); }
     },
     /** Where a hand is put that has come to use it. */
@@ -385,7 +386,7 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
     set(id = picked) {
       if (!raised || !id) return false;
       if (!reachable(id) || !flight.choose(id)) { denied = 0.5; stage.sound.hit({ pitch: 130, decay: 0.12, loud: 0.12, kind: 'square', cut: 600 }); return false; }
-      target = id; chose = true; hand = false;
+      target = id; chose = true; hand = false; turn.wait = 0;
       stage.sound.hit({ pitch: 520, decay: 0.09, loud: 0.14, parts: [1, 1.5] }); tick(1400, 0.1);
       holo.onSet?.(id);
       return true;
@@ -394,6 +395,7 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
 
     grabbed(p) {
       const m = middleOnPage(), far = Math.hypot(p.x - m.x, p.y - m.y) / m.r, rim = grow.value < 0.62 && far > 0.86;
+      turn.wait = 0;
       held = { x: p.x, y: p.y, from: { x: p.x, y: p.y }, moved: 0, rim, mode: null, touch: !!p.touch, angle: Math.atan2(p.y - m.y, p.x - m.x), far, zoom: zoom.target, grow: grow.target, at: t };
       turn.v.set(0, 0, 0);
       if (!rim && p.touch) point(pickAt(spots, p.x, p.y, 30 * (page().height / 720) + 8)?.id ?? null);
@@ -421,6 +423,7 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
       const h = held; held = null; pinch = 0; turn.kept = false;
       if (!h) return;
       if (h.rim && h.mode === 'stretch') { if (grow.target < -0.16) holo.light(false); else grow.target = grow.target > 0.82 ? 1 : clamp(grow.target); return; }
+      if (!cancelled && !h.rim && turn.w.lengthSq() > 1e-6) turn.wait = T().letGo;
       if (cancelled || h.moved >= 5) return;
       // A press that did not move: whatever is under it is meant.
       const under = pickAt(spots, h.from.x, h.from.y, (h.touch ? 30 : 22) * (page().height / 720) + 6);
@@ -480,7 +483,8 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
       // The hand that points: a mouse resting on it, the ship's own pointer or the browser's.
       const hover = stage.hands.hover;
       // A star stepped to by keys stays pointed at until the pointer is moved again.
-      if (hover && (hover.x !== seen.x || hover.y !== seen.y)) { seen.x = hover.x; seen.y = hover.y; seen.keys = false; }
+      const moved = hover && (hover.x !== seen.x || hover.y !== seen.y);
+      if (moved) { seen.x = hover.x; seen.y = hover.y; seen.keys = false; }
       if (!held && hover?.control === holo.control && !seen.keys) { const under = pickAt(spots, hover.x, hover.y, 22 * (page().height / 720) + 6); point(under?.id ?? null); }
       swell.target = picked ? 1 : 0; swell.update(dt);
       denied = Math.max(0, denied - dt);
@@ -490,9 +494,11 @@ export function buildHologram({ look, stage, flight, ship, ledger = null, journa
       if (wheelIdle > 0.45 && wheelIdle - dt <= 0.45 && !held) { const near = rests.find((r) => Math.abs(r - zoom.target) < 0.16); if (near !== undefined && near !== zoom.target) { zoom.target = near; tick(1500, 0.05); } }
       if (calm) { zoom.set(zoom.target); grow.set(clamp(grow.target)); } else { zoom.update(dt); grow.update(dt); }
 
-      // Turned by hand it stays while it is held; let go, it swings back into line like something heavy on gimbals. A resting pointer rocks it a little.
+      // Turned by hand it stays while it is held. Let go, it waits as long as the hand goes on pointing at it, so that what was turned clear can be
+      // pressed; then it swings back into line like something heavy on gimbals. A resting pointer rocks it a little.
+      if (turn.wait > 0) { turn.wait = !moved ? turn.wait - dt : hover.control === holo.control ? k.letGo * (picked ? 2 : 1) : 0; turn.v.set(0, 0, 0); }
       if (turn.key.lengthSq() > 0) { turn.w.addScaledVector(v3.copy(turn.key).applyQuaternion(camera.quaternion), dt * 1.3); if (turn.w.length() > 2.8) turn.w.setLength(2.8); turn.v.set(0, 0, 0); }
-      else if (!held && !turn.kept) {
+      else if (!held && !turn.kept && !(turn.wait > 0)) {
         const m = middleOnPage(), goal = turn.goal.set(0, 0, 0);
         if (hover?.control === holo.control && grow.value < 0.62 && !calm) { const peek = (k.peek * Math.PI) / 180; goal.set(clamp((hover.y - m.y) / m.r, -1, 1) * peek, clamp((hover.x - m.x) / m.r, -1, 1) * peek, 0).applyQuaternion(camera.quaternion); }
         if (calm) { turn.w.copy(goal); turn.v.set(0, 0, 0); } else {

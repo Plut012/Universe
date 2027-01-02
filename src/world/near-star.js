@@ -58,10 +58,10 @@ export function placeBodies({ facts, companions }, dice) {
 /** The height, in a star's own radii, over which its gas thins by e. */
 export const gasDepth = ({ temperature, radius, mass }) => tuning.flight.gasDepth * (((temperature / SUN_K) * radius) / mass) ** tuning.flight.gasContrast;
 
-/** Heights above a star, in its own radii: `top`, where there is first gas worth scooping, `full`, where the scoop has all it can take, and `kill`, below which no ship lasts. */
+/** Heights above a star, in its own radii: `top`, where there is first gas worth scooping, `good`, from where down it comes in fast, `full`, where the scoop has all it can take, and `kill`, below which no ship lasts. */
 export function bands(facts) {
   const depth = gasDepth(facts), top = depth * Math.log(1 / tuning.flight.scoopGas), kill = depth * Math.log(1 / tuning.flight.killGas);
-  return { top, full: top - (top - kill) * tuning.flight.fullDepth, kill };
+  return { top, good: top - (top - kill) * tuning.flight.goodDepth, full: top - (top - kill) * tuning.flight.fullDepth, kill };
 }
 
 /** How much quicker everything goes at this star, in its own radii, than at the Sun. Under 1 at a great star, over 1 at a small one. */

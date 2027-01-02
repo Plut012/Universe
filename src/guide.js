@@ -160,7 +160,7 @@ export class Guide {
     if (low) {
       if (r.fuel > 0.95 || state.leaving === 'full') return ['full', 'TANK IS FULL', away, 'throttle'];
       if (state.leaving || (w.heat === 'watch' && enough)) return ['hot', 'TIME TO GO', `Heat keeps soaking in. ${away}`, 'throttle'];
-      return ['skim', 'TAKING FUEL', weak ? 'Keep the winged dot higher: her hull is weak.' : soon < 1 ? 'Winged dot just above the gold line. Lower is faster; red kills.' : 'Winged dot up: she is sinking past the gold. Red kills.'];
+      return ['skim', 'TAKING FUEL', weak ? 'Keep the path high in the gold band: her hull is weak.' : soon < 1 ? 'Keep the path in the gold band. Red kills.' : 'Nose up: bring the path out of the red.'];
     }
     const chart = this.raised ? `Lit stars are in reach. ${this.#how('Press one.', 'Move the mouse to one and click.')}` : this.#how('Press here for the chart.', 'T raises the chart.');
     const ahead = home && flight.heeded !== beside ? flight.heeded : null;
@@ -178,7 +178,7 @@ export class Guide {
       const half = `${this.#how('Throttle', 'W for throttle,')} about half.`;
       // Past the star and going away, with too little aboard to jump: nothing out there will turn her round.
       if (this.adrift > 4) return ['back', 'TURN BACK', `The star is behind you. Follow the arrow on the glass. ${half}`, ship.controls.throttle < 0.3 ? 'throttle' : null];
-      return ['approach', 'GO IN FOR FUEL', `Keep the small winged dot a ring’s width above the gold line. ${half}`, ship.controls.throttle < 0.3 && skim.closing < 0.3 ? 'throttle' : null];
+      return ['approach', 'GO IN FOR FUEL', `Bring the path on the hologram into its gold band. ${half}`, ship.controls.throttle < 0.3 && skim.closing < 0.3 ? 'throttle' : null];
     }
     if (falling) return climb;
     return ['home', 'HOME, OR ONWARD', this.raised ? `The little house is home. ${this.#how('Press it, or a lit star.', 'Click it, or a lit star.')}` : this.#how('Press here for the chart.', 'H for home, or T for another star.'), 'tablet'];

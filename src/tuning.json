@@ -31,7 +31,7 @@
     "follow": 3.8, "brakeAt": 0.7, "jetsFrom": 9, "markLead": 28, "markPixels": 11, "markSlack": 3, "markDegrees": 6,
     "arriveDistance": 10, "arriveLeast": 5, "arriveMost": 36, "paceContrast": 0.8, "arriveSpeed": 0.5, "arriveSeconds": 15, "homeDistance": 26,
     "gravity": 0.27, "gravityContrast": 0.15, "companionPull": 2.2, "companionSpread": 0.8, "tide": 3,
-    "light": 1.2, "lightContrast": 2, "gasDepth": 0.22, "gasContrast": 0.5, "fullDepth": 0.9, "scoopGas": 0.02, "killGas": 0.45,
+    "light": 1.2, "lightContrast": 2, "gasDepth": 0.22, "gasContrast": 0.5, "goodDepth": 0.63, "fullDepth": 0.9, "scoopGas": 0.02, "killGas": 0.45,
     "flareWarningSeconds": 5, "flareSeconds": 2.5, "flareReach": 0.5,
     "alignedDegrees": 4, "jumpSeconds": 5.6, "towSeconds": 12, "lostSeconds": 3
   },
@@ -40,5 +40,5 @@
   "port": { "reach": 9, "pace": 0.7, "settleSeconds": 1.2, "easeSeconds": 0.8, "lift": 0.6, "mendSeconds": 5 },
   "holo": { "small": 1.3, "full": 9, "wheel": 0.2, "peek": 0, "letGo": 1.5, "swingSeconds": 1.5, "depth": 2.5, "dim": 0.5, "grain": 0.3, "warmSeconds": 1.25 },
   "space": { "glare": 1, "shimmer": 1, "sparks": 1, "streak": 3.2, "rush": 2.4, "detail": 0.75 },
-  "cabin": { "chartLy": 13, "lookDegrees": 58, "domeLight": 1.0, "starShade": 0.46, "shake": 1.0, "turnFelt": 1, "pushFelt": 1, "needleTremble": 0.05, "seatDegrees": 6, "bankDegrees": 7 }
+  "cabin": { "chartLy": 13, "lookDegrees": 58, "domeLight": 1.0, "starShade": 0.46, "shake": 1.0, "turnFelt": 1, "pushFelt": 1, "needleTremble": 0.05, "seatDegrees": 1, "bankDegrees": 7 }
 }

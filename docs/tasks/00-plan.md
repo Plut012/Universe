@@ -31,7 +31,16 @@ Third stretch, from the new vision (2026-12-30):
 - The tablet first said to aim just outside the gold line. Scripts that obeyed it died at every star: the nose is not the way she goes, and gravity bends the way she goes. What is safe, and is now said, is where to keep the winged dot. Kept 6 to 12 degrees above the gold it brings her home from every star.
 - The fuel comes in by the cube of the depth, full at 0.9 of the way down. A careful pilot takes three or more times as long as a good one. At the gold line she lasts 8 to 11 seconds, and a tank takes about 6; at the red, 3.
 - "GET OUT NOW" comes 1.4 to 2.6 s before the end, by letting her fall for a second in the sums. Looking farther ahead cried wolf on good approaches.
-- At the small stars the gold and red lines are in the glass only about a third of the time in a skim, because there is little glass under the nose. The mark at the sill stands for them. The next ship should have a window there.
+- At the small stars the gold and red lines are in the glass only about a third of the time in a skim, because there is little glass under the nose. The next ship should have a window there.
+
+- [x] **20 The reckoner.** The scoop's hologram, and the crosshair lower. From the owner's second playtest of 2027-01-01. **Waits for the owner's hand.**
+
+**Found while building 20**
+- The path is what makes it easy. A script that only kept it in the middle of the gold band came to 0.76 of the way down at every star, every time, and lost no ship. Flown by the winged dot, as before, the same script came to between 0.87 and 0.97.
+- The path must reach the star and go past it, however long that takes. Cut off at a few seconds, it said "lower" all the way in and then it was too late.
+- At a double star it has to follow the star she is bound for and not the nearer one (`flight.quarry`): passing the companion of UV Ceti, it told her of the main star four seconds before she hit it.
+- With the nose let alone the path is right to 0.02 of the star's radius.
+- The mark at the sill and the beads round the ring are gone: the hologram has both. The lines on the star itself are fainter, and sweep in as it locks.
 
 **Found while building 14, for the playtest and for selling**
 - Crossing from Earth, a script that keeps the world 3 to 5 seconds ahead, over many dates: Venus and Mercury 27 to 51 s, Mars 29 to 54, Jupiter 32 to 50, Saturn 44 to 60, Uranus 51 to 68, Neptune 52 to 70, Pluto 62 to 86. Most of it is slowing down: nerve is worth more than distance. If the far ones still drag, the number is `cross.wayInSeconds`; under 27 it changes Saturn.

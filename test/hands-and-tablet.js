@@ -286,7 +286,7 @@ export async function handsAndTablet({ test, ok, near, stars, stage, run }) {
 
   await test('Hot, hurt and all but empty after a dive, a bad pilot who does just what the tablet says cools first, is never sent in hot or lost, and gets home', () => {
     const lines = [];
-    for (const id of NEAR) for (const [seed, off, hull] of [[7, 12], [8, 10], [9, 13, 0.35]]) {
+    for (const id of NEAR) for (const [seed, off, hull] of [[7, 0.4], [8, -0.3], [9, 0.3, 0.35]]) {
       const { flight, guide } = spent(id, seed), { ship } = flight;
       if (hull) ship.state.hull = hull;
       let hottest = 0, lost = ''; ship.on('destroyed', (e) => (lost = e.why));

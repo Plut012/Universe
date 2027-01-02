@@ -85,3 +85,8 @@ In the owner's words:
 - "the cockpit still doesn't feel believable. Maybe this is something to just work on with a new ship. But it is important feedback."
 
 What the code shows: near a star every length, and her speed, is in that star's own radii, and every jump lets go 30 of them out. So every star is 3.8 degrees wide on arrival and takes as long to go round, Sirius or an ember. The comparison with Elite and a proposal: `docs/reviews/2027-01-01-fuel-scoop.md`.
+
+## Playtest, 2027-01-01, second
+In the owner's words:
+- "The crosshair still feels too high." `cabin.seatDegrees` 6 to 1: two fifths of the way down the screen, a little under the middle of the window.
+- "The fuel scooping still feels quite difficult. I want to start by improving the visuals of it, meaning that we have a vibey little hologram pop-up that clearly shows that we are gaining fuel and the heat also. The hologram should be what kind of simulates the lines around the planet. It should feel like your ship is locking in and calculating it. It should also be somewhat subtle." Built the same day: `src/cabin/reckoner.js`.

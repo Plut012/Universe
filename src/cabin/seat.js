@@ -1,6 +1,5 @@
-// How the seat is bolted in. The seat looks a little below the way the ship flies, so that the nose
-// lies near the middle of the forward glass with the star's edge still over the dash. Fewer degrees centre the
-// sight and lose the star: at 3, a skim flown as the tablet says never sees it.
+// How the seat is bolted in. The seat looks a very little below the way the ship flies, so that the nose lies a little under the
+// middle of the forward glass. A star she skims is then mostly under the sill: the reckoner (reckoner.js) shows her where it is.
 //
 // Everything seen from the cabin (the outside, its light, the sight on the glass) goes through
 // `seatView`; the simulation, and flight.view, know only the nose.

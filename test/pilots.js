@@ -49,6 +49,19 @@ export function forDot(flight, line, above) {
 }
 
 /**
+ * Where the nose goes, in degrees over the star's edge, for somebody who looks at nothing but the hologram: up while the path it draws goes under the middle of the gold band, and
+ * down while it stays over it. `quick` is how fast the hand is, in degrees a second, `gain` how hard it goes at what is out, `slip` how far over the middle they aim, in bands, and `lead` how many seconds of that the nose is sent ahead.
+ */
+export function forBand(flight, { quick = 22, gain = 1.5, slip = 0, lead = 0.9 } = {}) {
+  const { up, radius, height, good, full } = flight.quarry, far = radius + height, want = (good + full) / 2 + slip * (good - full), low = Math.min(...flight.foresee(21).slice(1).map((p) => p.height));
+  // By as much as it looks to be out, seen from where she is: far off a star is small, and so are the moves.
+  const seen = (high) => Math.asin(clamp((radius + high) / far, 0, 1)) / RAD, direction = times(up, -1);
+  const nose = Math.acos(clamp(dot(turned([0, 0, -1], flight.heading), direction), -1, 1)) / RAD;
+  // From where the nose is now, and not from where the star has got to: a hand that does nothing leaves the nose still among the stars.
+  return clamp(nose - clamp((seen(low) - seen(want)) * gain, -quick, quick) * lead, 1, 130) - Math.asin(Math.min(1, radius / far)) / RAD;
+}
+
+/**
  * A practised hand, who looks at the star's edge and at how fast it is coming up. The nose goes just off the edge, and
  * stays there: thrown past by her own speed and pulled round by the engine, she swings round the star. A little nearer
  * the edge is deeper, a little farther is higher, and off into the dark is away. Nothing in the ship does any of this.
@@ -82,6 +95,8 @@ export class Hands {
   }
   /** The winged dot `above` degrees outside a line: see `forDot`. */
   dot(line, above) { this.edge(forDot(this.flight, line, above)); }
+  /** By the hologram alone: see `forBand`. */
+  band(how) { this.edge(this.flight.quarry.main ? forBand(this.flight, how) : 12); } // bound for the other star, they come round to this one
   /** Nose to the dark and everything she has. */
   leave() {
     const up = times(this.flight.view.star.direction, -1); let way = plus(up, unit(this.flight.velocity), 0.25);
@@ -162,9 +177,9 @@ export function arrive(stars, id, { seed = 7, parts = [] } = {}) {
 
 /**
  * Does what the tablet says, to the letter, `late` seconds after it says so, and nothing else: no judgement, no look at a
- * needle. The winged dot is kept `off` degrees above the gold line: a ring's width is 8. Returns every card shown, each with its time `t`, up to `done` or the limit.
+ * needle. `by` is what they fly by: the 'band' of the hologram, `off` bands over its middle, or the winged 'dot', `off` degrees above the gold line. Returns every card shown, each with its time `t`, up to `done` or the limit.
  */
-export function obey(flight, guide, { late = 0.5, off = 8, limit = 400, done = () => false } = {}) {
+export function obey(flight, guide, { late = 0.5, by = 'band', off = by === 'band' ? 0 : 8, limit = 400, done = () => false } = {}) {
   const { ship } = flight, said = [], waiting = [], hands = new Hands(flight);
   let doing = null;
   const seconds = pass(flight, done, (t) => {
@@ -175,8 +190,8 @@ export function obey(flight, guide, { late = 0.5, off = 8, limit = 400, done = (
     Object.assign(c, { pitch: 0, yaw: 0, roll: 0, brake: 0 });
     if (!doing || flight.phase !== 'cruise') return;
     const { id, text } = doing;
-    if (id === 'approach' || id === 'back') { hands.dot('full', off); c.throttle = 0.6; }
-    else if (id === 'skim') { hands.dot('full', text.includes('weak') ? off + 4 : off); c.throttle = 0.6; }
+    if (id === 'approach' || id === 'back') { if (by === 'band') hands.band({ slip: off }); else hands.dot('full', off); c.throttle = 0.6; }
+    else if (id === 'skim') { if (by === 'band') hands.band({ slip: off + (text.includes('weak') ? 0.6 : 0) }); else hands.dot('full', text.includes('weak') ? off + 4 : off); c.throttle = 0.6; }
     else if (id === 'ease') { hands.dot('full', off + 20); c.throttle = 1; }
     else if (['flare', 'leave', 'hot', 'full', 'out'].includes(id)) hands.leave();
     else if (id === 'cool') c.throttle = 0;

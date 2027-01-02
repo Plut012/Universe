@@ -185,14 +185,50 @@ export class Flight {
   }
 
   /**
-   * The nearest thing there is to fall on: `up`, a unit vector away from it, `height` and `closing` in the lengths she flies by, and the heights where its gas begins (`top`), fills the scoop (`full`) and kills (`kill`).
+   * The nearest thing there is to fall on: `up`, a unit vector away from it, `height` and `closing` in the lengths she flies by, and the heights where its gas begins (`top`), comes in fast (`good`), fills the scoop (`full`) and kills (`kill`).
    * At a star also its `radius`, `into`, whether going straight on the way she is going would take her below the height that kills, and `seconds`, how long until she is that low at this rate. Null between planets. */
   get under() {
     if (this.phase !== 'cruise' || this.crossing) return null;
     if (this.beside) return { up: unit(this.at), height: this.pass.height > 1e6 ? size(this.at) - 1 : this.pass.height, closing: this.pass.closing, ...airBands(this.beside.facts) };
-    const near = this.bodies.map((b) => ({ b, to: plus(this.at, b.at, -1) })).sort((p, q) => size(p.to) - p.b.radius - size(q.to) + q.b.radius)[0], { top, full, kill } = bands(near.b.facts), { radius } = near.b, { closing } = this.skim;
-    const far = size(near.to), pace = size(this.velocity), high = far - radius, fatal = kill * radius, lowest = closing > 0 && pace > 0 ? size(cross(near.to, this.velocity)) / pace - radius : high;
-    return { up: unit(near.to), height: size(near.to) - near.b.radius, closing, radius, into: lowest < fatal, seconds: high <= fatal ? 0 : closing > 1e-3 ? (high - fatal) / closing : Infinity, top: top * radius, full: full * radius, kill: kill * radius };
+    return this.#over(this.bodies.reduce((a, b) => (size(plus(this.at, b.at, -1)) - b.radius < size(plus(this.at, a.at, -1)) - a.radius ? b : a)));
+  }
+
+  /** The star she is going to, as `under` gives it, and whether it is the `main` one: of two, not the nearer but the one her way goes closer to. In the gas of one, that one. Null beside a world, and while she crosses. */
+  get quarry() {
+    if (this.phase !== 'cruise' || this.crossing || this.beside) return null;
+    const list = this.bodies.map((b) => this.#over(b)), deep = list.find((o) => o.height < 1.3 * o.top), pace = size(this.velocity);
+    if (deep || list.length === 1 || pace < 0.01) return deep ?? list[0];
+    // How high over each she would pass, going straight on; one she is leaving does not count.
+    const pass = (o) => { const along = -dot(o.up, this.velocity) / pace, far = o.height + o.radius; return along > 0.02 ? far * Math.sqrt(Math.max(0, 1 - along ** 2)) - o.radius + 0.1 * far : Infinity; };
+    return list.reduce((a, b) => (pass(b) < pass(a) ? b : a));
+  }
+
+  #over(b) {
+    const to = plus(this.at, b.at, -1), far = size(to), up = times(to, 1 / far), { radius } = b, { top, good, full, kill } = bands(b.facts);
+    const pace = size(this.velocity), high = far - radius, fatal = kill * radius, closing = -dot(this.velocity, up), lowest = closing > 0 && pace > 0 ? size(cross(to, this.velocity)) / pace - radius : high;
+    return { up, height: high, closing, radius, name: b.facts.name, main: b === this.bodies[0], into: lowest < fatal, seconds: high <= fatal ? 0 : closing > 1e-3 ? (high - fatal) / closing : Infinity, top: top * radius, good: good * radius, full: full * radius, kill: kill * radius };
+  }
+
+  /**
+   * Where she will be, with her nose and her throttle left as they are: down to the star, past it and a little way on, in `points` places from now: { t, height, round }, `height` as
+   * `under` gives it and `round` how far round the star she has gone, in radians. They lie closer together the lower she is, and the lowest is always one of them. At a star only; elsewhere, nothing.
+   */
+  foresee(points = 16) {
+    const { quarry: under, ship, most } = this; if (!under) return [];
+    const t = tuning.flight, { radius } = under, far = radius + under.height, here = under.up, weight = -dot(conditions(this.bodies, this.at).pull, here) * far ** 2;
+    const grip = ((t.thrust * this.quick ** 2 * ship.push) / ship.mass) * Math.min(1, ship.burn / t.gripFrom), drive = times(turned(AHEAD, this.heading), grip * Math.max(ship.burn, t.gripFrom));
+    let at = times(here, far), { velocity } = this, time = 0, low = 0, was = null, round = 0; const all = [];
+    for (let i = 0; i < 260; i++) {
+      const high = size(at) - radius; if (was) round += angle(was, at); was = at;
+      all.push({ t: time, height: high, round }); if (high < all[low].height) low = i;
+      // Done when she is in the star, or well past the lowest of it.
+      if (high < 0.01 * radius || time > 60 || (time > 2.5 && round > all[low].round + 0.9 && i > low)) break;
+      const dt = Math.min(0.5, (0.03 * radius + 0.05 * high) / Math.max(size(velocity), 0.25 * most));
+      velocity = plus(velocity, plus(plus(times(at, -weight / (high + radius) ** 3), drive), velocity, -grip / most), dt); at = plus(at, velocity, dt); time += dt;
+    }
+    // As many as were asked for, the lowest among them.
+    const last = all.length - 1, middle = last ? Math.round((low / last) * (points - 1)) : 0;
+    return Array.from({ length: points }, (_, i) => all[i <= middle ? Math.round((middle ? i / middle : 1) * low) : Math.round(low + ((i - middle) / (points - 1 - middle)) * (last - low))]);
   }
 
   /** Seconds until she is too low to live if she only falls, engine or no engine, looking no more than `ahead` seconds on; or Infinity. At a star only. */

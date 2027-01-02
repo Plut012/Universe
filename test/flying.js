@@ -16,7 +16,7 @@ import { Flight } from '../src/world/flight.js';
 import { arriveAt, bands, conditions, cross, dot, plus, size, times, turned, unit } from '../src/world/near-star.js';
 import { tuning } from '../src/tuning.js';
 import { falling } from './living-ship.js';
-import { arrive, dive, GOOD, GREEDY, Hands, jumpTo, obey, pass, steer, sunward, forDot } from './pilots.js';
+import { arrive, dive, GOOD, GREEDY, Hands, jumpTo, obey, pass, steer, sunward, forBand, forDot } from './pilots.js';
 
 const RAD = Math.PI / 180, f = (v, n = 2) => v.toFixed(n);
 
@@ -28,13 +28,6 @@ export function inGlass(flight) {
   for (let i = 0; i < 120 && !limb; i++) { const a = (i / 60) * Math.PI; limb = glassShows(plus(times(to, Math.cos(edge)), plus(times(u, Math.cos(a)), v, Math.sin(a)), Math.sin(edge))); }
   for (let y = -14; y <= 19; y += 1) for (let x = -30; x <= 30; x += 2) { const d = unit([Math.tan(x * RAD), Math.tan(y * RAD), -1]); if (glassShows(d)) { all++; if (dot(d, to) > Math.cos(edge)) seen++; } }
   return { limb, fills: seen / all };
-}
-/** Whether any of a line the sight draws round a star can be seen through the forward glass: `name` is one of EDGES. */
-export function lineInGlass(flight, name) {
-  const view = seatView(flight.view), now = edgesOf(flight), rim = now?.rims.find((r) => r.name === name); if (!rim?.level) return false;
-  const to = fromSeat(now.down, view), u = unit(cross(to, Math.abs(to[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), v = cross(to, u);
-  for (let i = 0; i < 180; i++) { const a = (i / 90) * Math.PI; if (glassShows(plus(times(to, Math.cos(rim.angle * RAD)), plus(times(u, Math.cos(a)), v, Math.sin(a)), Math.sin(rim.angle * RAD)))) return true; }
-  return false;
 }
 
 export async function flyingTests({ test, ok, near, stars, stage, run }) {
@@ -62,14 +55,6 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       } });
       lines.push(`${id}: coming in, seen ${f((100 * seen) / coming, 0)}% of the time and ${wide.map((v) => f(v, 0)).join(', ')} degrees wide every two and a half seconds; edge in the glass for ${f((100 * limbs) / ticks, 0)}% of ${f(ticks / 90, 0)} s of rich gas a dive`);
       ok(seen / coming > 0.7 && Math.max(...wide) > 1.8 * wide[0], lines.at(-1));
-    }
-    // Flown as the tablet says, the winged dot a ring's width above the gold, a line is often in the glass all the way round, little though there is under the nose: the gold line above it, the red below.
-    for (const id of ['sirius', 'barnards-star', 'sun', 'uv-ceti', 'alpha-centauri']) {
-      const flight = at(id), hands = new Hands(flight); let gas = 0, line = 0;
-      flight.ship.controls.stabiliser = true; flight.nextFlare = 999;
-      pass(flight, () => flight.phase !== 'cruise' || gas > 16 * 30, () => { hands.dot('full', 8); flight.ship.controls.throttle = 0.6; flight.ship.state.fuel = Math.min(flight.ship.state.fuel, 0.8); if (flight.skim.depth > 0.3) { gas++; line += lineInGlass(flight, 'full') || lineInGlass(flight, 'kill'); } }, 90);
-      lines.push(`${id}: the dot a ring's width above the gold, a line is in the glass for ${f((100 * line) / gas, 0)}% of ${f(gas / 30, 0)} s in the gas`);
-      ok(gas > 200 && line / gas > 0.3, lines.at(-1)); // the rest of the time the mark at the sill stands for it
     }
     // Going straight at it there is nothing else to see.
     const flight = at('sirius'), hands = new Hands(flight); let most = 0;
@@ -359,7 +344,7 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
       else if (step.id === 'charge') { hand.push(0, 0); hand.charge(); }
       else if (step.id === 'hold') hand.push(0, 0);
       else if (step.id === 'pull') { hand.push(0, 0); hand.lever(); }
-      else if (step.id === 'approach' || step.id === 'skim' || step.id === 'back') { if (Math.abs(ship.controls.throttle - 0.6) > 0.1) hand.throttle(0.6); to(beside(forDot(flight, 'full', 8))); }
+      else if (step.id === 'approach' || step.id === 'skim' || step.id === 'back') { if (Math.abs(ship.controls.throttle - 0.6) > 0.1) hand.throttle(0.6); to(beside(flight.quarry.main ? forBand(flight, { lead: 1 }) : 12), 0.3); }
       else if (['ease', 'full', 'hot', 'leave', 'flare', 'out'].includes(step.id)) { if (ship.controls.throttle < 0.9) hand.throttle(1); to(step.id === 'ease' ? beside(forDot(flight, 'full', 28)) : up, 6); }
       else if (step.id === 'cool') { if (ship.controls.throttle > 0.05) hand.throttle(0); else hand.push(0, 0); }
       else if (step.id === 'home') { hand.push(0, 0); hand.home(); }
@@ -540,6 +525,37 @@ export async function flyingTests({ test, ok, near, stars, stage, run }) {
     }
     const home = new Flight({ ship: new Ship({ seed: 3 }), stars, seed: 3 }); home.step(0.1); ok(edgesOf(home) === null, 'beside Earth there are none');
     return `${tried} outlines true to a millionth. ${lines.join('; ')}`;
+  });
+
+  await test('The path the hologram draws is the one she takes: with the nose let alone, she comes as low as it said', () => {
+    const lines = []; let worst = 0;
+    for (const id of ['sirius', 'sun', 'lalande-21185', 'wolf-359']) for (const above of [8, 12, 18]) {
+      const flight = at(id, { fuel: 0.4 }), hands = new Hands(flight), c = flight.ship.controls, keep = () => { flight.ship.state.fuel = 0.4; flight.nextFlare = 999; }; c.stabiliser = true;
+      pass(flight, () => flight.skim.height < 2.5, () => { keep(); hands.edge(above); c.throttle = 0.6; }, 90); Object.assign(c, { pitch: 0, yaw: 0, roll: 0 }); flight.turning = [0, 0, 0];
+      const said = Math.min(...flight.foresee(21).map((p) => p.height)); let low = 9;
+      pass(flight, (t) => t > 9 || flight.phase !== 'cruise', () => { keep(); low = Math.min(low, flight.skim.height); });
+      worst = Math.max(worst, Math.abs(said - low)); lines.push(`${id} ${f(said)}, ${f(low)}`); near(said, low, 0.04, `${id}, nose ${above}° over the edge`);
+    }
+    const home = new Flight({ ship: new Ship({ seed: 3 }), stars, seed: 3 }); home.step(0.1); ok(!home.foresee().length, 'beside Earth there is none');
+    return `said and came to, in radii up: ${lines.join('; ')}. At worst ${f(worst, 3)} out`;
+  });
+
+  await test('The hologram comes up by itself at a star with room in the tank, is unsure, locks, tells the truth about height, fuel and heat, and folds away when the tank is full and she is out', () => {
+    stage.enter(game); const c = stage.cockpit, { flight, ship } = c, read = () => c.sight.read().reckoner, system = flight.systems.get('sun');
+    try {
+      c.pilot.update = () => {}; run(0.5); ok(read().state === 'dark' && read().level === 0, 'in the berth it is dark');
+      const q = arriveAt(system.facts), hands = new Hands(flight), fly = (until, seconds = 60) => { for (let t = 0; t < seconds && !until(); t += 1 / 30) { hands.band(); ship.controls.throttle = 0.6; flight.nextFlare = 999; run(1 / 30); } };
+      Object.assign(flight, { beside: null, pass: null, port: false, crossing: null, worlds: [], at: [0.4, 0, q], velocity: [0, 0, -0.5], heading: [0, 0, 0, 1], turning: [0, 0, 0] }); ship.state.fuel = 0.3; ship.controls.stabiliser = ship.controls.cooling = true;
+      run(0.6); ok(read().state === 'dark', 'she is given a moment to look first'); run(1.2); ok(read().state === 'locking' && read().words === 'READING' && read().level > 0.2, `then it looks: ${JSON.stringify(read())}`);
+      run(3); ok(read().state === 'locked' && read().heading === 'SUN', `and is sure: ${read().state}`); ok(read().lean < 0.2, 'far off it shows the whole star');
+      fly(() => flight.skim.depth > 0.6); let r = read(); const { under } = flight; ok(r.state === 'scooping' && /^TAKING FUEL/.test(r.words) && r.lean > 0.8, `low down: ${JSON.stringify(r)}`);
+      ok((under.height > under.top) === (r.ship > r.shells[0]) && (under.height > under.good) === (r.ship > r.shells[1]) && (under.height > under.full) === (r.ship > r.shells[2]) && r.ship > r.kill, `she is drawn between the lines she is between: ${f(r.ship)} among ${r.shells.map((v) => f(v))}, ${f(r.kill)}`);
+      const was = r.fuel; fly(() => false, 2); r = read(); ok(r.fuel > was + 0.03, `her tank fills in it: ${f(was)} to ${f(r.fuel)}`); near(r.fuel, ship.readings.fuel, 0.03, 'fuel'); near(r.heat, ship.readings.core, 0.03, 'heat');
+      ship.state.fuel = 1; run(0.5); ok(read().state === 'full' && read().words === 'TANK FULL', read().words);
+      Object.assign(flight, { at: [0, 0, 3], velocity: [0, 0, 0.9] }); run(4); ok(read().state === 'dark' && read().level < 0.05, `full, and out of the gas, it is gone: ${read().state}`);
+      // Bound for the red, it says so.
+      ship.state.fuel = 0.3; Object.assign(flight, { at: [0, 0, 2.6], velocity: [0, 0, 0.02] }); flight.ship.controls.throttle = 0; run(5); Object.assign(flight, { at: [0, 0, 1.75], velocity: [0, 0, -0.6] }); run(0.2); ok(read().state === 'danger' && read().words === 'PULL UP', `going in: ${read().state}, ${read().words}`);
+    } finally { stage.leave(); }
   });
 
   await test('What the tablet says about fuel, done to the letter by somebody who knows nothing, brings her home better off and not much hurt from every star', () => {
